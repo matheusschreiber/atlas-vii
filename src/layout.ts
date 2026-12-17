@@ -1,0 +1,265 @@
+/**
+ * Dashboard layout, Grafana style: every console section is a tile on a
+ * 24-column grid. In edit mode tiles can be dragged anywhere and resized from
+ * their bottom-right corner; other tiles move out of the way and float up to
+ * close gaps. A tile's controls scale to fill it. The arrangement is saved.
+ */
+import { bus } from './utils';
+import { persist } from './persist';
+import { sfx } from './sfx';
+
+const KEY = 'ui:dash';
+const COLS = 24;
+const ROW = 20; // px per grid row
+const GAP = 8;  // px between cells (matches .dash gap)
+const MIN_W = 2;
+const MIN_H = 2;
+/** How far a tile's contents may shrink or grow to fill it. */
+const SCALE = { min: 0.3, max: 2.4 };
+
+interface Item { id: string; x: number; y: number; w: number; h: number }
+
+/** Default arrangement: the classic three columns. */
+const DEFAULTS: Item[] = [
+  { id: 'SELECTORS', x: 0, y: 0, w: 6, h: 6 },
+  { id: 'TUNING', x: 0, y: 6, w: 6, h: 7 },
+  { id: 'SIGNAL', x: 0, y: 13, w: 6, h: 6 },
+  { id: 'MODES', x: 0, y: 19, w: 6, h: 8 },
+  { id: 'GAUGES', x: 6, y: 0, w: 11, h: 7 },
+  { id: 'DISPLAYS', x: 6, y: 7, w: 11, h: 4 },
+  { id: 'THROTTLES', x: 6, y: 11, w: 5, h: 8 },
+  { id: 'MASTER', x: 11, y: 11, w: 6, h: 8 },
+  { id: 'NAVIGATION', x: 6, y: 19, w: 11, h: 8 },
+  { id: 'SUBSYSTEMS', x: 17, y: 0, w: 7, h: 6 },
+  { id: 'KEYPAD', x: 17, y: 6, w: 7, h: 10 },
+  { id: 'STATUS', x: 17, y: 16, w: 7, h: 3 },
+  { id: 'SIGNAL TRACE', x: 17, y: 19, w: 7, h: 8 },
+];
+
+let dash: HTMLElement;
+let items: Item[] = [];
+const tiles = new Map<string, HTMLElement>();
+let editing = false;
+
+/* ---- grid maths --------------------------------------------------------- */
+
+const overlaps = (a: Item, b: Item) =>
+  a.id !== b.id && a.x < b.x + b.w && b.x < a.x + a.w && a.y < b.y + b.h && b.y < a.y + a.h;
+
+/**
+ * Float every tile up as far as it goes. `fixedId` (the tile being dragged or
+ * resized) keeps its place and the others flow around it.
+ */
+function compact(list: Item[], fixedId?: string): Item[] {
+  const all = list.map((i) => ({ ...i }));
+  const fixed = all.find((i) => i.id === fixedId);
+  const rest = all.filter((i) => i !== fixed).sort((a, b) => a.y - b.y || a.x - b.x);
+  const placed: Item[] = fixed ? [fixed] : [];
+  for (const it of rest) {
+    while (it.y > 0 && !placed.some((p) => overlaps({ ...it, y: it.y - 1 }, p))) it.y--;
+    let hit: Item | undefined;
+    while ((hit = placed.find((p) => overlaps(it, p)))) it.y = hit.y + hit.h;
+    placed.push(it);
+  }
+  return all;
+}
+
+const cell = () => ({ col: (dash.clientWidth + GAP) / COLS, row: ROW + GAP });
+
+/* ---- rendering ---------------------------------------------------------- */
+
+function place(el: HTMLElement, it: Item) {
+  el.style.gridColumn = `${it.x + 1} / span ${it.w}`;
+  el.style.gridRow = `${it.y + 1} / span ${it.h}`;
+}
+
+function render(skip?: string) {
+  for (const it of items) {
+    const t = tiles.get(it.id);
+    if (t && it.id !== skip) place(t, it);
+  }
+}
+
+/** Scale a tile's contents to the largest size that still fits inside it. */
+function fit(tile: HTMLElement) {
+  const body = tile.querySelector<HTMLElement>(':scope > .panel-section');
+  if (!body) return;
+  const cs = getComputedStyle(tile);
+  const W = tile.clientWidth - parseFloat(cs.paddingLeft) - parseFloat(cs.paddingRight);
+  const H = tile.clientHeight - parseFloat(cs.paddingTop) - parseFloat(cs.paddingBottom);
+  if (W <= 0 || H <= 0) return;
+  const fits = (s: number) => {
+    body.style.zoom = String(s);
+    body.style.width = `${W / s}px`;
+    return body.getBoundingClientRect().height <= H + 0.5 && body.scrollWidth <= body.clientWidth + 1;
+  };
+  let lo = SCALE.min;
+  let hi = SCALE.max;
+  if (fits(hi)) return;
+  for (let i = 0; i < 12; i++) {
+    const mid = (lo + hi) / 2;
+    if (fits(mid)) lo = mid; else hi = mid;
+  }
+  fits(lo);
+}
+
+let fitQueued = 0;
+function fitAll() {
+  cancelAnimationFrame(fitQueued);
+  fitQueued = requestAnimationFrame(() => tiles.forEach(fit));
+}
+
+function save() {
+  persist.set(KEY, items);
+  bus.emit({ type: 'layout', source: 'layout' });
+}
+
+/* ---- setup -------------------------------------------------------------- */
+
+/** Turn every `.panel-section` into a tile of `container` and restore the saved arrangement. */
+export function initLayout(container: HTMLElement, sections: HTMLElement[]) {
+  dash = container;
+  dash.classList.add('dash');
+  for (const s of sections) {
+    const id = s.dataset.sectionId!;
+    const tile = document.createElement('section');
+    tile.className = 'panel tile';
+    tile.dataset.tileId = id;
+    const tag = document.createElement('span');
+    tag.className = 'tile-tag';
+    tag.textContent = id;
+    const grip = document.createElement('span');
+    grip.className = 'tile-resize';
+    grip.title = 'Drag to resize';
+    tile.append(s, tag, grip);
+    dash.append(tile);
+    tiles.set(id, tile);
+    tile.addEventListener('pointerdown', (e) => startGesture(e, tile, e.target === grip ? 'resize' : 'move'));
+  }
+
+  const saved = persist.get<Item[] | null>(KEY, null);
+  const known = new Map((Array.isArray(saved) ? saved : []).map((i) => [i.id, i]));
+  // Saved positions where there are any; new tiles (or a first visit) get the defaults.
+  items = [...tiles.keys()].map((id) => {
+    const it = known.get(id) ?? DEFAULTS.find((d) => d.id === id) ?? { id, x: 0, y: 999, w: 6, h: 6 };
+    const w = Math.max(MIN_W, Math.min(COLS, it.w));
+    return { id, w, h: Math.max(MIN_H, it.h), x: Math.max(0, Math.min(COLS - w, it.x)), y: Math.max(0, it.y) };
+  });
+  items = compact(items);
+  render();
+
+  new ResizeObserver(fitAll).observe(dash);
+  void document.fonts?.ready.then(fitAll);
+}
+
+export function resetLayout() {
+  items = compact(DEFAULTS.filter((d) => tiles.has(d.id)).map((d) => ({ ...d })));
+  render();
+  persist.set(KEY, null);
+  bus.emit({ type: 'layout', source: 'layout' });
+  fitAll();
+}
+
+export function isEditingLayout() {
+  return editing;
+}
+
+let banner: HTMLElement | null = null;
+function editBanner(): HTMLElement {
+  if (banner) return banner;
+  banner = document.createElement('div');
+  banner.className = 'layout-banner';
+  banner.innerHTML = `<span class="lb-dot"></span><span class="lb-text">EDIT LAYOUT · drag a tile to move it, drag its corner to resize</span>`;
+  const reset = document.createElement('button');
+  reset.type = 'button';
+  reset.className = 'lb-btn';
+  reset.textContent = 'RESET';
+  reset.addEventListener('click', () => { resetLayout(); sfx.clunk(); });
+  const done = document.createElement('button');
+  done.type = 'button';
+  done.className = 'lb-btn lb-done';
+  done.textContent = 'DONE';
+  done.addEventListener('click', () => { setEditingLayout(false); sfx.tick(); });
+  banner.append(reset, done);
+  document.body.append(banner);
+  document.addEventListener('keydown', (e) => { if (e.key === 'Escape' && editing) setEditingLayout(false); });
+  return banner;
+}
+
+export function setEditingLayout(on: boolean) {
+  editing = on;
+  editBanner().classList.toggle('show', on);
+  document.body.classList.toggle('edit-layout', on);
+  bus.emit({ type: 'layout-edit', source: 'layout', value: on });
+}
+
+/* ---- move / resize ------------------------------------------------------ */
+
+function startGesture(e: PointerEvent, tile: HTMLElement, mode: 'move' | 'resize') {
+  if (!editing || e.button !== 0) return;
+  e.preventDefault();
+  const id = tile.dataset.tileId!;
+  const start = { ...items.find((i) => i.id === id)! };
+  const { col, row } = cell();
+  const x0 = e.clientX;
+  const y0 = e.clientY;
+  let current = start;
+
+  tile.setPointerCapture(e.pointerId);
+  tile.classList.add(mode === 'move' ? 'dragging' : 'resizing');
+  document.body.classList.add('dash-gesture');
+  const ghost = document.createElement('div');
+  ghost.className = 'dash-placeholder';
+  place(ghost, start);
+  dash.append(ghost);
+  sfx.latch();
+
+  const onMove = (ev: PointerEvent) => {
+    const dx = ev.clientX - x0;
+    const dy = ev.clientY - y0;
+    let next: Item;
+    if (mode === 'move') {
+      tile.style.transform = `translate(${dx}px, ${dy}px)`;
+      next = {
+        ...start,
+        x: Math.max(0, Math.min(COLS - start.w, Math.round(start.x + dx / col))),
+        y: Math.max(0, Math.round(start.y + dy / row)),
+      };
+    } else {
+      next = {
+        ...start,
+        w: Math.max(MIN_W, Math.min(COLS - start.x, Math.round(start.w + dx / col))),
+        h: Math.max(MIN_H, Math.round(start.h + dy / row)),
+      };
+    }
+    if (next.x === current.x && next.y === current.y && next.w === current.w && next.h === current.h) return;
+    current = next;
+    items = compact(items.map((i) => (i.id === id ? next : i)), id);
+    place(ghost, items.find((i) => i.id === id)!);
+    if (mode === 'move') {
+      render(id); // the dragged tile follows the pointer instead
+    } else {
+      render();
+      fit(tile);
+    }
+    sfx.tick();
+  };
+
+  const onUp = () => {
+    tile.removeEventListener('pointermove', onMove);
+    tile.removeEventListener('pointerup', onUp);
+    tile.removeEventListener('pointercancel', onUp);
+    tile.classList.remove('dragging', 'resizing');
+    document.body.classList.remove('dash-gesture');
+    tile.style.transform = '';
+    ghost.remove();
+    items = compact(items, id);
+    render();
+    fitAll();
+    save();
+    sfx.clunk();
+  };
+  tile.addEventListener('pointermove', onMove);
+  tile.addEventListener('pointerup', onUp);
+  tile.addEventListener('pointercancel', onUp);
+}

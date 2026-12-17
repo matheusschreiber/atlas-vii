@@ -1,0 +1,406 @@
+/**
+ * Guidebook content. Pure data, so game situations can reference entries by
+ * id (e.g. an alarm can call guidebook.open('core-overheat')).
+ *
+ * Inline markup supported in text fields:
+ *   [MAIN]      → control chip (a button / lever / switch name)
+ *   {CORE TEMP} → instrument chip (a gauge / display / LED name)
+ *   *text*      → emphasis (red ink)
+ *
+ * NOTE: procedures here are a first draft to shape the book's layout. They will
+ * be rewritten once the situation/consequence system is designed.
+ */
+
+export type Severity = 'advisory' | 'caution' | 'critical';
+
+export type TracePattern =
+  | 'nominal'
+  | 'sawtooth'
+  | 'flatline'
+  | 'spikes'
+  | 'growing-oscillation'
+  | 'slow-drift'
+  | 'stairs';
+
+export type Figure =
+  | { kind: 'trace'; pattern: TracePattern; caption: string }
+  | { kind: 'gauge'; label: string; value: number; redline: number; caption: string; max?: number }
+  | { kind: 'radar'; contacts: { angle: number; range: number; lit?: boolean; hostile?: boolean }[]; caption: string }
+  | { kind: 'leds'; leds: { label: string; color: 'red' | 'amber' | 'green' | 'blue'; blink?: 'slow' | 'fast' }[]; caption: string };
+
+export interface Entry {
+  id: string;
+  code: string;          // e.g. "III-2"
+  title: string;
+  severity?: Severity;
+  symptoms: string[];
+  figure?: Figure;
+  steps?: string[];
+  never?: string;        // "Do not" note
+  note?: string;         // marginal note
+}
+
+export interface Glossary {
+  name: string;
+  kind: 'button' | 'switch' | 'lever' | 'knob' | 'key' | 'selector';
+  text: string;
+}
+
+export interface Chapter {
+  id: string;
+  numeral: string;
+  title: string;
+  tab: string;           // short label on the index tab
+  tint: string;          // tab color
+  intro: string;
+  entries?: Entry[];
+  glossary?: Glossary[];
+  pagePerEntry?: boolean; // start every entry on a fresh page
+}
+
+export const chapters: Chapter[] = [
+  {
+    id: 'instruments',
+    numeral: 'I',
+    title: 'Reading the Instruments',
+    tab: 'GAUGES',
+    pagePerEntry: true,
+    tint: '#7c5a2a',
+    intro:
+      'Every needle on this console tells a story. Learn the *normal* posture of each instrument first: you cannot recognise trouble if you do not know what calm looks like.',
+    entries: [
+      {
+        id: 'gauge-thrust',
+        code: 'I-1',
+        title: 'Thrust',
+        symptoms: [
+          'Follows the [MAIN] throttle with a short lag.',
+          'Nominal band: *20 – 70 %*. Sustained readings past the red arc strain the core.',
+        ],
+        figure: { kind: 'gauge', label: 'THRUST', value: 48, redline: 85, caption: 'Fig. 1: Nominal cruise posture.' },
+      },
+      {
+        id: 'gauge-temp',
+        code: 'I-2',
+        title: 'Core Temperature',
+        symptoms: [
+          'Rises with thrust, falls slowly when thrust is reduced.',
+          'Nominal band: *40 – 120°*. The needle should never rest in the red arc.',
+        ],
+        figure: { kind: 'gauge', label: 'CORE TEMP', value: 96, redline: 160, max: 200, caption: 'Fig. 2: Warm but healthy core.' },
+      },
+      {
+        id: 'gauge-power',
+        code: 'I-3',
+        title: 'Power Bus',
+        symptoms: [
+          'Holds near *92 %* with a gentle wobble once online.',
+          'A dead-still needle is as suspicious as a wild one.',
+        ],
+      },
+      {
+        id: 'gauge-fuel',
+        code: 'I-4',
+        title: 'Fuel Reserve',
+        symptoms: [
+          'Drains in proportion to thrust. Cross-check with the {FUEL %} display.',
+          'If the gauge and the display disagree, trust neither: see *III-3*.',
+        ],
+      },
+      {
+        id: 'gauge-radar',
+        code: 'I-5',
+        title: 'Active Radar',
+        symptoms: [
+          'A sweep arm turns clockwise, about one turn every fifteen seconds. Each contact lights up as the arm passes it, and {RADAR STATUS} flashes *CONTACT*.',
+          'Nominal picture: *four* steady contacts at fixed bearings. A contact that moves, appears or vanishes between sweeps deserves attention.',
+          'The radar is switched with its own [RADAR PWR] switch. When off, the screen reads *NO SIGNAL* and {RADAR STATUS} shows *OFFLINE*.',
+        ],
+        figure: {
+          kind: 'radar',
+          contacts: [
+            { angle: 38, range: 0.72, lit: true },
+            { angle: 126, range: 0.78 },
+            { angle: 214, range: 0.7 },
+            { angle: 302, range: 0.72 },
+          ],
+          caption: 'Fig. 2b: Normal sweep, one contact lit.',
+        },
+        note: 'Running dark? Switch the radar off. An active sweep can be seen from far away.',
+      },
+    ],
+  },
+  {
+    id: 'trace',
+    numeral: 'II',
+    title: 'Signal Trace Patterns',
+    tab: 'TRACE',
+    pagePerEntry: true,
+    tint: '#2f5a46',
+    intro:
+      'The {SIGNAL TRACE} screen draws the ship\'s heartbeat. Most faults announce themselves here *before* any gauge moves. Match the shape, then follow the procedure.',
+    entries: [
+      {
+        id: 'trace-nominal',
+        code: 'II-0',
+        title: 'Nominal Trace',
+        severity: 'advisory',
+        symptoms: ['A gently wandering line with fine grain. No repeating shape.'],
+        figure: { kind: 'trace', pattern: 'nominal', caption: 'Fig. 3: All is well. Carry on.' },
+      },
+      {
+        id: 'trace-sawtooth',
+        code: 'II-1',
+        title: 'Sawtooth: Pressure Cycling',
+        severity: 'caution',
+        symptoms: [
+          'Slow climbs that end in sharp drops, repeating at a steady rhythm.',
+          '{STATUS} reads *PRESSURE*.',
+        ],
+        figure: { kind: 'trace', pattern: 'sawtooth', caption: 'Fig. 4: Regular climb-and-drop.' },
+        steps: [
+          'Ease [MIX] down to below *30*. The teeth shrink and {STATUS} reads *MIX OK*.',
+          'Only then, engage [AUTOPILOT] to hold attitude. The trace settles.',
+          'Keep [AUTOPILOT] engaged for three clean cycles. {STATUS} counts them: *HOLD 1/3*, *2/3*, *3/3*, then *NOMINAL*.',
+        ],
+        never: 'Do not touch [MAIN] while the sawtooth persists. Each nudge makes the teeth taller and faster.',
+        note: 'Autopilot engaged too early just fights the pressure. Release it, lower the mix, then engage again. Three mistakes and it goes CRITICAL!',
+      },
+      {
+        id: 'trace-flatline',
+        code: 'II-2',
+        title: 'Flatline: Sensor Dropout',
+        severity: 'caution',
+        symptoms: [
+          'The trace goes perfectly flat. No grain, no wander.',
+          '{SIGNAL %} drops to *00* and {STATUS} reads *NO SIGNAL*.',
+        ],
+        figure: { kind: 'trace', pattern: 'flatline', caption: 'Fig. 5: Dead-flat signal.' },
+        steps: [
+          'Set [BAND] to *SATCOM*. {STATUS} reads *SATCOM*.',
+          'Press [DECODE], then [RELAY]. The relay tries to relink: {STATUS} counts down *RELINK 10*.',
+          'If the trace has not returned when the countdown ends ({STATUS} reads *NO LINK*), key code *0451* on the [KEYPAD] and press [SEND].',
+        ],
+        never: 'Never engage [RELAY] before [DECODE]. An undecoded relay floods the bus.',
+        note: 'Do not send the code while the relay is still counting down, and never change band mid-procedure. Each mistake sinks the line further. Three and it goes CRITICAL!',
+      },
+      {
+        id: 'trace-spikes',
+        code: 'II-3',
+        title: 'Spike Bursts: Hull Strike',
+        severity: 'critical',
+        symptoms: [
+          'Tall, narrow spikes in clusters over a calm line. The console shudders with every strike.',
+          '{HULL} lamp flashes red and {STATUS} reads *BREACH*.',
+        ],
+        figure: { kind: 'trace', pattern: 'spikes', caption: 'Fig. 6: Clustered spikes over a calm line.' },
+        steps: [
+          'Raise [SHIELDS] immediately.',
+          'Pull [MAIN] to *0*.',
+          'Engage [PRIORITY] to route reserve power to the hull plating.',
+          'Hold [BOOST] for *three seconds* ({STATUS} counts *BOOST 1/3* to *3/3*) to clear the debris field. The spikes stop.',
+          'Raise [RCS] to *50* or above to steady the ship.',
+          'Engage [TRACK] to run a hull scan. Touch *nothing* until {STATUS} has counted *SCAN 5* down to the end.',
+        ],
+        never: 'Never engage [CLOAK] during a hull strike. It drops the shields and you start over.',
+        note: 'Every fifteen seconds without progress costs hull plating, and that counts as a mistake. Be quick, but stay in order!',
+      },
+      {
+        id: 'trace-oscillation',
+        code: 'II-4',
+        title: 'Growing Oscillation: Resonance',
+        severity: 'critical',
+        symptoms: [
+          'A wave whose swings grow wider every cycle, half-buried in static.',
+          '{STATUS} reads *RESONANT*.',
+        ],
+        figure: { kind: 'trace', pattern: 'growing-oscillation', caption: 'Fig. 7: Each swing larger than the last.' },
+        steps: [
+          'Engage [NARROW] to filter the static. The wave becomes clean.',
+          'Pull [AUX] to *0* to unload the frame.',
+          'Turn [FINE TUNE] slowly *against* the swing. The wave narrows as you close in. Stop when {STATUS} reads *TUNED*, then leave it alone.',
+          'Switch [GRAV GEN] *off*. {STATUS} counts *DAMP 3* down to the end.',
+          'Only when {STATUS} reads *RESTART*, switch [GRAV GEN] back *on*.',
+          'Set [FLIGHT MODE] to *ORBIT* to settle the frame.',
+        ],
+        never: 'Never touch [MAIN] or [BOOST] while the frame resonates. Thrust feeds the swing.',
+        note: 'If the wave gets wider, you are turning the wrong way! Resonance left alone for fifteen seconds counts as a mistake.',
+      },
+      {
+        id: 'trace-drift',
+        code: 'II-5',
+        title: 'Slow Drift: Altitude Bleed',
+        severity: 'caution',
+        symptoms: [
+          'The line keeps its texture but sinks steadily and never recovers.',
+          '{STATUS} reads *DRIFT*. The secondary bus has lost calibration.',
+        ],
+        figure: { kind: 'trace', pattern: 'slow-drift', caption: 'Fig. 8: Steady loss of height.' },
+        steps: [
+          'Turn the [IGNITION] key back to *ACC* to put the main bus on standby.',
+          'Crank [AUX IGNITION] all the way to *START*. Hands off both keys while {STATUS} counts *RECAL 3* down.',
+          'When {STATUS} reads *RECAL OK*, turn [IGNITION] back to *ON*.',
+        ],
+        never: 'Never crank the main [IGNITION] to START during a drift. A cold restart counts as a mistake.',
+        note: 'Click a key to turn it clockwise, right-click to turn it back, or click a position name to go straight there. If the line hits the floor, that is a mistake too.',
+      },
+    ],
+  },
+  {
+    id: 'emergency',
+    numeral: 'III',
+    title: 'Failure Procedures',
+    tab: 'FAILURES',
+    pagePerEntry: true,
+    tint: '#8a2a1e',
+    intro:
+      'When a red lamp lights, do not think: *act*. Follow each procedure in order. Skipping steps is the most common cause of console loss.',
+    entries: [
+      {
+        id: 'core-overheat',
+        code: 'III-1',
+        title: 'Core Overheat',
+        severity: 'critical',
+        symptoms: [
+          '{CORE TEMP} needle climbs into the red arc.',
+          '{THRM} lamp flashes red and {STATUS} reads *OVERHEAT*.',
+        ],
+        figure: { kind: 'gauge', label: 'CORE TEMP', value: 176, redline: 160, max: 200, caption: 'Fig. 9: Needle in the red. Act now.' },
+        steps: [
+          'Pull [MAIN] below *40*.',
+          'Lean [MIX] to *20* or below.',
+          'Switch [SHIELDS] *off* to divert their coolant to the core. The needle starts to fall.',
+          'Wait. {STATUS} counts the core down (*COOL 154*…) until {CORE TEMP} is below *120°*.',
+          'Switch [SHIELDS] back *on*.',
+          'Restore [MIX] to between *40* and *60*.',
+        ],
+        never: 'Never press [BOOST] during an overheat. It throws more heat at the core.',
+        note: 'Shields back on too early and the coolant goes with them! Six seconds near the top of the dial costs core plating.',
+      },
+      {
+        id: 'radiation',
+        code: 'III-2',
+        title: 'Radiation Alarm',
+        severity: 'critical',
+        symptoms: [
+          'The {RAD} lamp, normally green, flashes rapidly red.',
+          '{STATUS} reads *RAD ALARM*. A radiation storm is passing the ship.',
+        ],
+        figure: {
+          kind: 'leds',
+          leds: [
+            { label: 'O2', color: 'green' },
+            { label: 'HULL', color: 'green' },
+            { label: 'RAD', color: 'red', blink: 'fast' },
+          ],
+          caption: 'Fig. 10: RAD lamp in fast flash.',
+        },
+        steps: [
+          'Confirm [LIFE SUPP] is *ON*.',
+          'Press [ABORT] to seal the bulkheads.',
+          'Turn [RF GAIN] down to *10* or below to protect the receivers.',
+          'Shelter. {STATUS} counts *STORM 8* down while the storm passes. The {RAD} lamp returns to green.',
+          'Release [ABORT] to open the bulkheads.',
+          'Turn [RF GAIN] back up to *50* or above.',
+        ],
+        never: 'Never press [HAIL] during a storm. Transmitting through it doubles the dose and keeps you sheltered longer.',
+        note: 'Open bulkheads soak up a dose every ten seconds, so seal them fast! Opening them mid-storm starts you over.',
+      },
+      {
+        id: 'fuel-mismatch',
+        code: 'III-3',
+        title: 'Fuel Reading Mismatch',
+        severity: 'caution',
+        symptoms: [
+          'The {FUEL} gauge and the {FUEL %} display disagree by more than *10*. The gauge drifts away while the display stays put.',
+          '{STATUS} reads *FUEL ERR*.',
+        ],
+        figure: { kind: 'gauge', label: 'FUEL', value: 60, redline: 100, max: 100, caption: 'Fig. 11: Gauge at 60 while FUEL % reads 88.0.' },
+        steps: [
+          'Set [ROUTE] to *LOCAL* to read the tank sensors directly.',
+          'Crank the [AUX IGNITION] key to *START* once. Leave [ROUTE] alone while {STATUS} counts *SYNC 3* down and the needle returns to the display reading.',
+          'Set [ROUTE] back to *AUTO*.',
+        ],
+        never: 'Never switch [ROUTE] to *REMOTE*. The remote link is the faulty source and the gauge drifts further.',
+        note: 'Trust the display, not the needle! Twenty seconds of doing nothing counts as a mistake.',
+      },
+      {
+        id: 'collision',
+        code: 'III-4',
+        title: 'Collision Course',
+        severity: 'critical',
+        symptoms: [
+          'A red contact with a heading line closes in on the centre of the {RADAR}.',
+          '{RADAR STATUS} and {STATUS} read *COLLISION*. If the radar is dark, you will only feel the impact.',
+        ],
+        figure: {
+          kind: 'radar',
+          contacts: [
+            { angle: 40, range: 0.7 },
+            { angle: 210, range: 0.85 },
+            { angle: 330, range: 0.55, hostile: true },
+          ],
+          caption: 'Fig. 12: Contact in the upper half: dive under it.',
+        },
+        steps: [
+          'Switch [RADAR PWR] on.',
+          'Engage [SCAN] to lock the contact. Brackets close around it.',
+          'Disengage [AUTOPILOT] to take manual control.',
+          'Raise [RCS] to *80* or above for the manoeuvring thrusters.',
+          'Read the {RADAR}: contact in the *upper half*, set [FLIGHT MODE] to *REENTRY* to dive under it. Contact in the *lower half*, set *ORBIT* to climb over it. {STATUS} counts *PASS 4* down.',
+          'When {STATUS} reads *CLEAR*, engage [AUTOPILOT] to resume course.',
+        ],
+        never: 'Never press [BOOST] with a contact closing. It drives you straight at it.',
+        note: 'The wrong way brings it closer! If it reaches the centre, the hull takes the hit and a new contact appears from another side.',
+      },
+    ],
+  },
+  {
+    id: 'controls',
+    numeral: 'IV',
+    title: 'Control Reference',
+    tab: 'CONTROLS',
+    tint: '#33506e',
+    intro: 'A short description of each major control on the console. If you are unsure what something does, *do not press it to find out*.',
+    glossary: [
+      { name: 'MAIN', kind: 'lever', text: 'Primary throttle. Drives thrust, heat and fuel burn.' },
+      { name: 'AUX', kind: 'lever', text: 'Auxiliary lift. Counteracts altitude bleed.' },
+      { name: 'MIX', kind: 'lever', text: 'Fuel/oxidiser ratio. High mix means more pressure.' },
+      { name: 'BOOST', kind: 'button', text: 'Momentary surge. Hold to fire. Generates heavy heat.' },
+      { name: 'ABORT', kind: 'button', text: 'Latching. Seals the bulkheads and halts non-essential systems.' },
+      { name: 'AUTOPILOT', kind: 'button', text: 'Latching. Holds current attitude and dampens trace noise.' },
+      { name: 'SHIELDS', kind: 'switch', text: 'Deflector field. Shares coolant with the core.' },
+      { name: 'GRAV GEN', kind: 'switch', text: 'Gravity generator. Cycling it resets resonant loads.' },
+      { name: 'FINE TUNE', kind: 'knob', text: 'Phase trim. Used to cancel oscillations.' },
+      { name: 'BAND', kind: 'selector', text: 'Radio band. SATCOM reaches the relay satellites.' },
+      { name: 'IGNITION', kind: 'key', text: 'Main bus key: OFF, ACC (standby), ON, START (springs back to ON). Click to turn clockwise, right-click to turn back, or click a position name.' },
+      { name: 'AUX IGNITION', kind: 'key', text: 'Secondary bus key. Cranking it to START restarts the bus and recalibrates the sensors.' },
+    ],
+  },
+];
+
+/**
+ * Which console section (tile) each control / instrument lives in. Shown as a
+ * small location tag the first time an entry mentions it, and in the glossary.
+ * Names match the titles printed on the tiles; tiles can be moved, so these
+ * never say where on screen.
+ */
+const at = (where: string, names: string[]) => Object.fromEntries(names.map((n) => [n, where]));
+export const locations: Record<string, string> = {
+  ...at('SELECTORS', ['BAND', 'CHANNEL']),
+  ...at('TUNING', ['VOLUME', 'SQUELCH', 'FINE TUNE', 'RF GAIN']),
+  ...at('SIGNAL', ['FREQUENCY', 'SIGNAL %']),
+  ...at('MODES', ['AUTO', 'MANUAL', 'MUTE', 'SCAN', 'HAIL', 'JAM', 'RELAY', 'TRACK', 'DECODE', 'PRIORITY', 'NARROW']),
+  ...at('GAUGES', ['THRUST', 'CORE TEMP', 'POWER', 'FUEL']),
+  ...at('DISPLAYS', ['ALTITUDE', 'FUEL %', 'STATUS']),
+  ...at('THROTTLES', ['MAIN', 'AUX', 'RCS', 'MIX']),
+  ...at('MASTER', ['IGNITION', 'AUX IGNITION', 'BOOST', 'ABORT', 'AUTOPILOT', 'LAND']),
+  ...at('NAVIGATION', ['FLIGHT MODE', 'RADAR']),
+  ...at('NAVIGATION › radar header', ['RADAR PWR', 'RADAR STATUS']),
+  ...at('NAVIGATION › globe header', ['GLOBE PWR']),
+  ...at('SUBSYSTEMS', ['LIFE SUPP', 'SHIELDS', 'CLOAK', 'GRAV GEN', 'NAV LIGHT']),
+  ...at('KEYPAD', ['KEYPAD', 'SEND']),
+  ...at('KEYPAD › AUX LINK', ['ROUTE']),
+  ...at('STATUS lamps', ['O2', 'H2O', 'PRESS', 'HULL', 'THRM', 'RAD']),
+  ...at('SIGNAL TRACE', ['SIGNAL TRACE']),
+};
