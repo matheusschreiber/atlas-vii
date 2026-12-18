@@ -3486,8 +3486,6 @@ body {
   transform: rotate(-4deg);
 }
 /* the trigger lamp glows red while a training fault runs */
-.side-drawer.triggers.active .guide-handle-icon svg { stroke: #ff7a5c; filter: drop-shadow(0 0 3px rgba(255, 90, 58, 0.8)); }
-.side-drawer.triggers.active .guide-handle-icon svg circle { fill: #ff7a5c; }
 .side-drawer.triggers.active .guide-handle-label { color: #ff7a5c; text-shadow: 0 0 6px rgba(255, 90, 58, 0.7); animation: trig-blink 1s ease-in-out infinite; }
 @keyframes trig-blink { 50% { opacity: 0.45; } }
 
@@ -4696,7 +4694,6 @@ body .console.ffx-sputter { animation: ffx-sputter 0.7s steps(1); }
 }
 .side-handle.edit-tab:hover { transform: translateX(-3px); }
 .side-handle.edit-tab:active { transform: scaleX(0.94); transform-origin: right; }
-.side-handle.edit-tab.active .guide-handle-icon svg { stroke: var(--tube-green); filter: drop-shadow(0 0 3px rgba(85, 224, 154, 0.8)); }
 .side-handle.edit-tab.active .guide-handle-label { color: var(--tube-green); text-shadow: 0 0 6px rgba(85, 224, 154, 0.7); }
 /* editing works on a dark cabin too: tiles take the drag, the off-watch sign steps aside */
 .edit-layout .tile.powered-off { pointer-events: auto; }

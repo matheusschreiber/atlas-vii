@@ -17,7 +17,6 @@ export function createSideDrawer(o: {
   id: string;            // also the modifier class (.side-drawer.<id>)
   label: string;         // handle text
   key: string;           // keyboard shortcut (single letter)
-  icon: string;          // inline SVG for the handle
   ariaLabel: string;
   onOpen?: () => void;
 }): SideDrawer {
@@ -26,7 +25,6 @@ export function createSideDrawer(o: {
   const tray = el('div', { class: 'side-tray' });
   const handle = el('button', { class: 'side-handle', type: 'button', ariaLabel: `Toggle ${o.ariaLabel.toLowerCase()} (${o.key})` } as any);
   handle.append(
-    el('span', { class: 'guide-handle-icon', innerHTML: o.icon }),
     el('span', { class: 'guide-handle-label', textContent: o.label }),
     el('span', { class: 'guide-handle-key', textContent: o.key }),
   );

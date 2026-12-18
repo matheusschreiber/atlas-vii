@@ -89,32 +89,6 @@
   transition: transform 0.12s;
 }
 .guide-handle:active { transform: translateY(-50%) scaleX(0.94); transform-origin: left; }
-.guide-handle-icon {
-  /* a small glowing amber glyph */
-  display: grid;
-  place-items: center;
-  flex: none;
-  width: 16px;
-  height: 16px;
-  transition: filter 0.2s;
-}
-.guide-handle-icon svg {
-  width: 13px;
-  height: 13px;
-  fill: none;
-  stroke: var(--tube-amber, #ffb33d);
-  stroke-width: 2.2;
-  stroke-linecap: round;
-  stroke-linejoin: round;
-  filter: drop-shadow(0 0 3px rgba(255, 143, 31, 0.75));
-}
-.guide-handle-icon svg circle { fill: var(--tube-amber, #ffb33d); }
-.guide-handle:hover .guide-handle-icon,
-.side-handle:hover .guide-handle-icon { filter: brightness(1.25); }
-.guide-drawer.open .guide-handle-icon svg,
-.side-drawer.open .guide-handle-icon svg { stroke: #9fb0a8; filter: none; }
-.guide-drawer.open .guide-handle-icon svg circle,
-.side-drawer.open .guide-handle-icon svg circle { fill: #9fb0a8; }
 .guide-handle-label {
   margin-top: -3px;       /* letter-spacing leaves a trailing gap; rotated, it sits on top */
   writing-mode: vertical-rl;

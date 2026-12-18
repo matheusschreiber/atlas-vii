@@ -142,7 +142,6 @@ function summary(shifts: readonly ShiftLog[], faults: readonly FaultLog[]): HTML
 export function createStatsBoard(): HTMLElement {
   const d = createSideDrawer({
     id: 'stats', label: 'STATS', key: 'S', ariaLabel: 'Statistics board',
-    icon: '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 20h16"/><path d="M7 20v-6"/><path d="M12 20V8"/><path d="M17 20v-10"/></svg>',
     onOpen: () => render(),
   });
 

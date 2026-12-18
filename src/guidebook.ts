@@ -448,7 +448,6 @@ export function createGuidebook(): Guidebook {
 
   const handle = el('button', { class: 'guide-handle', type: 'button', ariaLabel: "Toggle operator's manual (M)" } as any);
   handle.append(
-    el('span', { class: 'guide-handle-icon', innerHTML: '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 6.5C10 5 7 4.5 4 5v13c3-.5 6 0 8 1.5 2-1.5 5-2 8-1.5V5c-3-.5-6 0-8 1.5z"/><path d="M12 6.5v13"/></svg>' }),
     el('span', { class: 'guide-handle-label', textContent: 'MANUAL' }),
     el('span', { class: 'guide-handle-key', textContent: 'M' }),
   );

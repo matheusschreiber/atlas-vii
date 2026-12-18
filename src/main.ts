@@ -845,7 +845,6 @@ function faultTrigger(name: string, label: string, code: string, severity: strin
 /** Right-edge tab (same look as the left ones) that switches the layout edit mode on and off. Key: E. */
 function createEditTab(): HTMLElement {
   const tab = el('button', { class: 'side-handle edit-tab', type: 'button', ariaLabel: 'Toggle layout edit mode (E)' } as any, [
-    el('span', { class: 'guide-handle-icon', innerHTML: '<svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3.5" y="3.5" width="7" height="7" rx="1"/><rect x="13.5" y="3.5" width="7" height="7" rx="1"/><rect x="3.5" y="13.5" width="7" height="7" rx="1"/><path d="M14 17h6M17 14v6"/></svg>' }),
     el('span', { class: 'guide-handle-label', textContent: 'EDIT' }),
     el('span', { class: 'guide-handle-key', textContent: 'E' }),
   ]);
@@ -873,7 +872,6 @@ function createEditTab(): HTMLElement {
 function createTriggersDrawer(groups: { title: string; caption: string; items: HTMLElement[] }[]): HTMLElement {
   const d = createSideDrawer({
     id: 'triggers', label: 'TRIGGERS', key: 'T', ariaLabel: 'Training triggers',
-    icon: '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 4 2.8 19.5h18.4z"/><path d="M12 10v4.5"/><circle cx="12" cy="17" r=".6"/></svg>',
   });
   d.tray.append(el('div', { class: 'side-head' }, [
     el('span', { class: 'side-title', textContent: 'TRAINING TRIGGERS' }),
