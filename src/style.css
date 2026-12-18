@@ -4855,3 +4855,7 @@ body .console.ffx-sputter { animation: ffx-sputter 0.7s steps(1); }
   background: linear-gradient(180deg, rgba(255, 255, 255, 0.06), transparent 45%), linear-gradient(180deg, #353d3f 0%, #232a2c 55%, #1a2022 100%) !important;
 }
 .tile.powered-off .btn-row.modes-row .push-btn .legend { color: #8d948c !important; }
+
+/* off watch (dark cabin): the throttle levers lose their colour: grip bands, fills and glows go dead grey */
+.tile.powered-off .lever { --lever-color: #4f5755; }
+.tile.powered-off .lever .grip-band { box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.15) !important; }
