@@ -1,6 +1,8 @@
 import './guidebook.css';
 import { sfx } from './sfx';
 import { createPageTurner } from './pageturn';
+import { RANKS, insigniaSvg, titleCase } from './ranks';
+import type { Pattern } from './faults';
 import { bus, el } from './utils';
 import { chapters, locations, type Chapter, type Entry, type Figure, type TracePattern } from './guidebook-content';
 
@@ -197,11 +199,39 @@ function radarFigure(contacts: Extract<Figure, { kind: 'radar' }>['contacts']): 
     </div>`;
 }
 
+/** Each fault type's entry in the manual, for the clearance table. */
+const FAULT_ENTRY: Record<Pattern, { code: string; title: string; id: string }> = {
+  sawtooth: { code: 'II-1', title: 'Sawtooth', id: 'trace-sawtooth' },
+  flatline: { code: 'II-2', title: 'Flatline', id: 'trace-flatline' },
+  spikes: { code: 'II-3', title: 'Hull Strike', id: 'trace-spikes' },
+  oscillation: { code: 'II-4', title: 'Resonance', id: 'trace-oscillation' },
+  drift: { code: 'II-5', title: 'Altitude Bleed', id: 'trace-drift' },
+  overheat: { code: 'III-1', title: 'Core Overheat', id: 'core-overheat' },
+  radiation: { code: 'III-2', title: 'Radiation', id: 'radiation' },
+  fuel: { code: 'III-3', title: 'Fuel Mismatch', id: 'fuel-mismatch' },
+  collision: { code: 'III-4', title: 'Collision', id: 'collision' },
+};
+
+function ranksFigure(): string {
+  const rows = RANKS.map((r, i) => {
+    const clears = r.unlocks.length
+      ? r.unlocks.map((p) => `<button type="button" class="g-rank-fault" data-entry-goto="${FAULT_ENTRY[p].id}"><span class="g-code">${FAULT_ENTRY[p].code}</span> ${esc(FAULT_ENTRY[p].title)}</button>`).join('')
+      : '<span class="g-rank-none">no new faults · the top of the ladder</span>';
+    return `<li class="g-rank">
+      <span class="g-rank-ins">${insigniaSvg(i)}</span>
+      <span class="g-rank-title">${esc(titleCase(r.title))}<em>${r.xp ? `${r.xp.toLocaleString('en-US')} pts` : 'on enlistment'}</em></span>
+      <span class="g-rank-clears">${clears}</span>
+    </li>`;
+  }).join('');
+  return `<div class="g-photo g-ranks-card"><ol class="g-ranks">${rows}</ol></div>`;
+}
+
 function renderFigure(f: Figure): string {
   let art = '';
   if (f.kind === 'trace') art = traceFigure(f.pattern);
   else if (f.kind === 'gauge') art = gaugeFigure(f.label, f.value, f.redline, f.max);
   else if (f.kind === 'radar') art = radarFigure(f.contacts);
+  else if (f.kind === 'ranks') art = ranksFigure();
   else art = ledsFigure(f.leds);
   return `<figure class="g-fig g-fig-${f.kind}">${art}<figcaption>${rich(f.caption)}</figcaption></figure>`;
 }

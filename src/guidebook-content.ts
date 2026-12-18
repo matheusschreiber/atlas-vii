@@ -26,7 +26,8 @@ export type Figure =
   | { kind: 'trace'; pattern: TracePattern; caption: string }
   | { kind: 'gauge'; label: string; value: number; redline: number; caption: string; max?: number }
   | { kind: 'radar'; contacts: { angle: number; range: number; lit?: boolean; hostile?: boolean }[]; caption: string }
-  | { kind: 'leds'; leds: { label: string; color: 'red' | 'amber' | 'green' | 'blue'; blink?: 'slow' | 'fast' }[]; caption: string };
+  | { kind: 'leds'; leds: { label: string; color: 'red' | 'amber' | 'green' | 'blue'; blink?: 'slow' | 'fast' }[]; caption: string }
+  | { kind: 'ranks'; caption: string };
 
 export interface Entry {
   id: string;
@@ -356,8 +357,52 @@ export const chapters: Chapter[] = [
     ],
   },
   {
-    id: 'controls',
+    id: 'ranks',
     numeral: 'IV',
+    title: 'Ranks & Clearance',
+    tab: 'RANKS',
+    tint: '#6b5a2a',
+    intro: 'Every operator starts as a *Cadet*. Good shifts earn *service points*; enough points earn a promotion, and each rank is cleared for more of the faults in this manual. Your current rank is the label bolted under the ATLAS-VII nameplate.',
+    entries: [
+      {
+        id: 'rank-points',
+        code: 'IV-1',
+        title: 'Service Points',
+        symptoms: [
+          'Every fault you clear on shift scores points: about *100* for a caution and *200* for a critical.',
+          'A quick fix scores up to half as much again. Every wrong control costs *30*.',
+          'A clean streak multiplies the score, up to *2×*. One mistake breaks the streak.',
+          'A failed shift (hull breach) banks only *half* its points. Unsolved faults score nothing.',
+          'Training runs from the Triggers tab score no points.',
+        ],
+        note: 'Your points and the bar to your next rank are shown on the shift report and on the first page of the Stats book.',
+      },
+      {
+        id: 'rank-clearance',
+        code: 'IV-2',
+        title: 'Clearance',
+        symptoms: [
+          'Only faults your rank is cleared for can break out during a shift.',
+          'Console sections that only higher-rank faults use are bolted shut behind a *RESTRICTED* plate that names the rank it needs.',
+          'On promotion the bolts come out and the plates drop away. The newly cleared faults can occur from the next shift.',
+          'In the Triggers tab, faults above your clearance are padlocked.',
+        ],
+        never: 'Do not study only the faults you have already met. Read the entries for your next rank *before* the promotion.',
+      },
+      {
+        id: 'rank-ladder',
+        code: 'IV-3',
+        title: 'The Ranks',
+        symptoms: [
+          'From Cadet to Commander. Each rank lists the points it needs and the faults it clears.',
+        ],
+        figure: { kind: 'ranks', caption: 'Fig. 13: Sleeve insignia and clearances. Click a fault to read its entry.' },
+      },
+    ],
+  },
+  {
+    id: 'controls',
+    numeral: 'V',
     title: 'Control Reference',
     tab: 'CONTROLS',
     tint: '#33506e',

@@ -62,3 +62,16 @@ export function unlocksAt(i: number): { faults: Pattern[]; tiles: string[] } {
   const tiles = [...new Set(Object.values(FAULT_TILES).flat())].filter((t) => tileRank(t) === i);
   return { faults: RANKS[i]?.unlocks ?? [], tiles };
 }
+
+/* ---- insignia -------------------------------------------------------------- */
+
+/** Sleeve insignia: a bar for cadets, then chevrons, a rocker for chiefs, a star for commanders. */
+export function insigniaSvg(i: number): string {
+  const chevron = (y: number) => `<path d="M5 ${y + 5} L12 ${y} L19 ${y + 5}"/>`;
+  let body = '';
+  if (i === 0) body = '<path d="M6 12h12"/>';
+  else if (i <= 3) for (let k = 0; k < i; k++) body += chevron(5 + k * 5 + (3 - i) * 2.5);
+  else if (i === 4) body = chevron(3) + chevron(8) + chevron(13) + '<path d="M5 18 Q12 23 19 18"/>';
+  else body = '<path class="ins-star" d="M12 3.5l2.5 5.3 5.8.7-4.3 4 1.1 5.7L12 16.4l-5.1 2.8 1.1-5.7-4.3-4 5.8-.7z"/>';
+  return `<svg viewBox="0 0 24 24" aria-hidden="true">${body}</svg>`;
+}
