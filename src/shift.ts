@@ -118,16 +118,18 @@ export interface ShiftLog {
   failed?: boolean;           // hull reached 0%
   hullStart?: number;
   hullEnd?: number;           // after repairs
+  bestStreak?: number;        // longest run of clean fixes
 }
 interface Career {
   credits: number;
   shifts: number;
   bestGrade: string | null;
+  longestStreak: number;       // most clean fixes in a row, any shift
   hull: number;                // hull integrity %, 0..100
   faultLog: FaultLog[];        // newest first
   shiftLog: ShiftLog[];        // newest first
 }
-const fresh = (): Career => ({ credits: 0, shifts: 0, bestGrade: null, hull: 100, faultLog: [], shiftLog: [] });
+const fresh = (): Career => ({ credits: 0, shifts: 0, bestGrade: null, longestStreak: 0, hull: 100, faultLog: [], shiftLog: [] });
 const career: Career = (() => {
   try {
     return { ...fresh(), ...JSON.parse(localStorage.getItem(CAREER_KEY) || '{}') };
@@ -153,6 +155,7 @@ export const stats = {
   shiftsWorked: () => career.shifts,
   bestGrade: () => career.bestGrade,
   shiftsFailed: () => career.shiftLog.filter((x) => x.failed).length,
+  longestStreak: () => career.longestStreak,
 };
 
 /** Credits ($) earned on shifts. Nothing spends them yet. */
@@ -212,6 +215,9 @@ const WEAR = {
   rookieScale: 0.5,                                      // first two shifts: half damage
 };
 const REPAIR = { routine: 8, clean: 20 };                // after a finished shift
+/** Clean fixes in a row multiply a fault's score and pay: 1×, 1.25×, 1.5× … up to 2×. */
+const streakMult = (n: number) => (n <= 1 ? 1 : Math.min(2, 1 + 0.25 * (n - 1)));
+export const currentStreak = () => ({ count: streak, mult: streakMult(streak) });
 const PATCH_TO = 50;                                     // emergency repairs after a failed shift
 const BLACKOUT_MS = 3600;
 
@@ -224,6 +230,7 @@ interface FaultRecord {
   endedAt: number | null;
   mistakes: number;
   level: number;               // escalation level (3 = CRITICAL)
+  mult: number;                // streak multiplier earned when it was cleared
   outcome: 'resolved' | 'unresolved' | null;
 }
 
@@ -236,6 +243,8 @@ let lastName: Pattern | null = null;
 let tickTimer: number | undefined;
 let failing = false;                   // hull gone: blackout running, report pending
 let hullAtStart = 100;
+let streak = 0;                        // clean fixes in a row this shift
+let bestStreak = 0;
 let lastTick = 0;
 
 const open = (name: Pattern) => records.find((r) => r.name === name && r.outcome === null);
@@ -269,7 +278,7 @@ function trigger(f: FaultInfo) {
   f.scramble();
   startFault(f.name);
   lastName = f.name;
-  records.push({ name: f.name, severity: f.severity, startedAt: performance.now(), endedAt: null, mistakes: 0, level: 0, outcome: null });
+  records.push({ name: f.name, severity: f.severity, startedAt: performance.now(), endedAt: null, mistakes: 0, level: 0, mult: 1, outcome: null });
 }
 
 /** Take hull damage during a shift; at 0% the shift fails. */
@@ -303,12 +312,41 @@ function tick() {
   }
 }
 
-// Training fixes go in the log too (they pay nothing).
+/** What the per-fault feedback (stamp, crew radio) shows for one cleared fault. */
+export interface ClearedFault {
+  name: Pattern;
+  mode: 'shift' | 'training';
+  ms: number;
+  mistakes: number;
+  grade: string;
+  streak: number;    // clean fixes in a row, this one included (0 if it was not clean)
+  mult: number;      // streak multiplier applied to its score and pay
+  pay: number;       // credits it earned (training pays nothing)
+}
+
+// A fault was cleared: grade it, run the streak, and tell the feedback layer.
+// (This runs before the 'fault-ended' handler below, which logs it.)
 bus.on((e) => {
-  if (running || e.type !== 'fault-resolved') return;
+  if (e.type !== 'fault-resolved') return;
   const v = e.value as { ms: number; mistakes: number };
   const name = e.source as Pattern;
-  logFault({ at: Date.now(), name, mode: 'training', outcome: 'resolved', ms: v.ms, mistakes: v.mistakes, grade: faultGrade(name, v.ms, v.mistakes), pay: 0 });
+  if (!running || failing) {
+    // training: graded and logged, but no streak and no pay
+    logFault({ at: Date.now(), name, mode: 'training', outcome: 'resolved', ms: v.ms, mistakes: v.mistakes, grade: faultGrade(name, v.ms, v.mistakes), pay: 0 });
+    bus.emit({ type: 'fault-cleared', source: name, value: { name, mode: 'training', ms: v.ms, mistakes: v.mistakes, grade: faultGrade(name, v.ms, v.mistakes), streak: 0, mult: 1, pay: 0 } satisfies ClearedFault });
+    return;
+  }
+  const r = open(name);
+  const ms = r ? performance.now() - r.startedAt : v.ms;
+  const clean = v.mistakes === 0;
+  streak = clean ? streak + 1 : 0;
+  bestStreak = Math.max(bestStreak, streak);
+  if (bestStreak > career.longestStreak) { career.longestStreak = bestStreak; saveCareer(); }
+  const mult = clean ? streakMult(streak) : 1;
+  if (r) r.mult = mult;
+  const severity = info(name).severity;
+  bus.emit({ type: 'streak', source: 'shift', value: { count: streak, mult: streakMult(streak) } });
+  bus.emit({ type: 'fault-cleared', source: name, value: { name, mode: 'shift', ms, mistakes: v.mistakes, grade: faultGrade(name, ms, v.mistakes), streak, mult, pay: Math.round(faultPay(severity, ms, v.mistakes) * mult) } satisfies ClearedFault });
 });
 
 bus.on((e) => {
@@ -318,6 +356,12 @@ bus.on((e) => {
     if (!r) return;
     r.mistakes++;
     r.level = Number(e.value);
+    if (streak > 0) {
+      // a mistake breaks the clean streak
+      bus.emit({ type: 'streak-broken', source: 'shift', value: streak });
+      streak = 0;
+      bus.emit({ type: 'streak', source: 'shift', value: { count: 0, mult: 1 } });
+    }
     damage(WEAR.mistake[r.severity] + (r.level >= 3 ? WEAR.criticalHit : 0), 'mistake');
   }
   if (e.type === 'fault-ended') {
@@ -327,7 +371,7 @@ bus.on((e) => {
     r.outcome = e.value === 'resolved' ? 'resolved' : 'unresolved';
     const ms = r.endedAt - r.startedAt;
     if (r.outcome === 'resolved') {
-      logFault({ at: Date.now(), name: r.name, mode: 'shift', outcome: 'resolved', ms, mistakes: r.mistakes, grade: faultGrade(r.name, ms, r.mistakes), pay: faultPay(r.severity, ms, r.mistakes) });
+      logFault({ at: Date.now(), name: r.name, mode: 'shift', outcome: 'resolved', ms, mistakes: r.mistakes, grade: faultGrade(r.name, ms, r.mistakes), pay: Math.round(faultPay(r.severity, ms, r.mistakes) * r.mult) });
     } else {
       logFault({ at: Date.now(), name: r.name, mode: 'shift', outcome: 'unresolved', ms, mistakes: r.mistakes, grade: null, pay: 0 });
     }
@@ -347,6 +391,8 @@ export function startShift() {
   failing = false;
   lastTick = 0;
   hullAtStart = career.hull;
+  streak = 0;
+  bestStreak = 0;
   startedAt = performance.now();
   nextAt = startedAt + FIRST_FAULT_MS;
   document.body.classList.add('shift-running');
@@ -401,7 +447,7 @@ export function finish(early: boolean, failed = false) {
     at: Date.now(), shiftNo, durationMs: report.durationMs, early, total: report.total, resolved: report.resolved,
     avgResponseMs: report.avgResponseMs, mistakes: report.mistakes, damage: report.damage, grade: report.grade,
     basePay: report.basePay, bonusPay: report.bonusPay, pay: report.pay,
-    failed, hullStart: report.hullStart, hullEnd: report.hullEnd,
+    failed, hullStart: report.hullStart, hullEnd: report.hullEnd, bestStreak,
   });
   career.shiftLog.length = Math.min(career.shiftLog.length, HISTORY_MAX);
   if (report.grade !== '—' && report.grade !== 'F' && (!career.bestGrade || GRADES.indexOf(report.grade) < GRADES.indexOf(career.bestGrade))) career.bestGrade = report.grade;
@@ -441,6 +487,7 @@ interface Report {
   avgResponseMs: number | null;
   mistakes: number;
   damage: number;      // hull integrity lost this shift (percentage points)
+  bestStreak: number;
   failed: boolean;
   hullStart: number;
   hullEnd: number;
@@ -464,8 +511,8 @@ function grade(list: FaultRecord[], early: boolean, durationMs: number, failed: 
     if (r.outcome === 'resolved') {
       resolved++;
       respSum += ms;
-      score += Math.max(0, BASE_SCORE[r.severity] * (1 + 0.5 * speedOf(r.severity, ms)) - r.mistakes * 30);
-      pay = faultPay(r.severity, ms, r.mistakes);
+      score += Math.max(0, BASE_SCORE[r.severity] * (1 + 0.5 * speedOf(r.severity, ms)) - r.mistakes * 30) * r.mult;
+      pay = faultPay(r.severity, ms, r.mistakes) * r.mult;
     }
     pay = Math.round(pay);
     basePay += pay;
@@ -483,7 +530,7 @@ function grade(list: FaultRecord[], early: boolean, durationMs: number, failed: 
   return {
     shiftNo, early, durationMs, total: list.length, resolved,
     avgResponseMs: resolved ? respSum / resolved : null,
-    mistakes, damage: 0, failed, hullStart: 0, hullEnd: 0, repair: 0, repairKind: '', grade: g,
+    mistakes, damage: 0, bestStreak, failed, hullStart: 0, hullEnd: 0, repair: 0, repairKind: '', grade: g,
     basePay, bonusPay, pay: basePay + bonusPay, lines,
   };
 }
@@ -565,7 +612,9 @@ export function createShiftButton(): HTMLElement {
       btn.innerHTML = '<span class="sh-icon">■</span> END SHIFT?';
       btn.title = 'Click again to stand down early';
     } else {
-      btn.innerHTML = '<span class="sh-icon sh-rec">●</span> SHIFT <span class="sh-clock"></span>';
+      const st = currentStreak();
+      btn.innerHTML = '<span class="sh-icon sh-rec">●</span> SHIFT <span class="sh-clock"></span>'
+        + (st.count >= 2 ? ` <span class="sh-streak">${st.count}× CLEAN</span>` : '');
       btn.title = 'On watch · click to end the shift early';
       clockText = btn.querySelector('.sh-clock');
       paintClock(Math.max(0, SHIFT_MS - (performance.now() - startedAt)));
@@ -585,7 +634,10 @@ export function createShiftButton(): HTMLElement {
     confirming = false;
     finish(true);
   });
-  bus.on((e) => { if (e.type === 'shift') { confirming = false; window.clearTimeout(confirmTimer); paint(); } });
+  bus.on((e) => {
+    if (e.type === 'shift') { confirming = false; window.clearTimeout(confirmTimer); paint(); }
+    if (e.type === 'streak' && running && !confirming) paint();
+  });
   paint();
   return btn;
 }
@@ -625,6 +677,7 @@ function showReport(r: Report) {
     row('FAULTS HANDLED', `${r.resolved} / ${r.total}`),
     row('AVG RESPONSE', r.avgResponseMs == null ? '—' : secs(r.avgResponseMs)),
     row('MISTAKES', String(r.mistakes)),
+    row('BEST CLEAN STREAK', r.bestStreak > 1 ? `${r.bestStreak}× (pay ×${streakMult(r.bestStreak).toFixed(2)})` : String(r.bestStreak)),
     row('HULL DAMAGE', `−${r.damage.toFixed(1)}%`),
     row(`HULL · ${r.repairKind}`, `${r.hullStart.toFixed(1)}% → ${r.hullEnd.toFixed(1)}%`),
   );

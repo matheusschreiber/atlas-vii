@@ -76,7 +76,81 @@ function noise(duration = 0.06, gain = 0.05, filterHz = 1200) {
   src.stop(a.currentTime + duration + 0.02);
 }
 
+/** Vowel formants (F1, F2) used to make radio babble sound vaguely like speech. */
+const VOWELS: [number, number][] = [[730, 1090], [530, 1840], [270, 2290], [570, 840], [300, 870], [660, 1720], [440, 1020]];
+
+/**
+ * Radio gibberish: syllables of a buzzy voice pushed through random vowel
+ * formants and a narrow "radio" band, over a bed of static, with a squelch
+ * click at each end. `pitch` sets the speaker's voice (Hz), `seconds` the length.
+ */
+function babble(seconds: number, pitch: number) {
+  if (muted) return;
+  const a = ac();
+  const t0 = a.currentTime + 0.02;
+  const out = a.createGain();
+  out.gain.value = volume;
+  // the radio: a narrow band, slightly overdriven
+  const hp = a.createBiquadFilter(); hp.type = 'highpass'; hp.frequency.value = 380;
+  const lp = a.createBiquadFilter(); lp.type = 'lowpass'; lp.frequency.value = 2800;
+  const drive = a.createWaveShaper();
+  const curve = new Float32Array(256);
+  for (let i = 0; i < 256; i++) { const x = (i / 128) - 1; curve[i] = Math.tanh(x * 2.2); }
+  drive.curve = curve;
+  hp.connect(lp).connect(drive).connect(out).connect(a.destination);
+
+  // static bed + squelch clicks
+  const len = seconds + 0.25;
+  const buf = a.createBuffer(1, Math.floor(a.sampleRate * len), a.sampleRate);
+  const d = buf.getChannelData(0);
+  const sq = Math.floor(a.sampleRate * 0.05);
+  for (let i = 0; i < d.length; i++) {
+    const edge = i < sq || i > d.length - sq ? 0.9 : 0.06;   // loud burst at key-up / key-down
+    d[i] = (Math.random() * 2 - 1) * edge;
+  }
+  const hiss = a.createBufferSource();
+  hiss.buffer = buf;
+  const hissGain = a.createGain(); hissGain.gain.value = 0.05;
+  hiss.connect(hissGain).connect(hp);
+  hiss.start(t0);
+
+  // syllables
+  let t = t0 + 0.07;
+  const end = t0 + seconds;
+  while (t < end - 0.05) {
+    const dur = 0.06 + Math.random() * 0.12;
+    const [f1, f2] = VOWELS[Math.floor(Math.random() * VOWELS.length)];
+    const osc = a.createOscillator();
+    osc.type = 'sawtooth';
+    const p = pitch * (0.85 + Math.random() * 0.35);
+    osc.frequency.setValueAtTime(p, t);
+    osc.frequency.linearRampToValueAtTime(p * (0.9 + Math.random() * 0.25), t + dur);
+    const g = a.createGain();
+    g.gain.setValueAtTime(0, t);
+    g.gain.linearRampToValueAtTime(0.11, t + 0.015);
+    g.gain.setValueAtTime(0.11, t + dur * 0.7);
+    g.gain.linearRampToValueAtTime(0, t + dur);
+    for (const [f, q, lvl] of [[f1, 6, 1], [f2, 9, 0.6]] as const) {
+      const bp = a.createBiquadFilter();
+      bp.type = 'bandpass';
+      bp.frequency.value = f * (0.9 + Math.random() * 0.2);
+      bp.Q.value = q;
+      const fg = a.createGain(); fg.gain.value = lvl * 3;
+      osc.connect(bp).connect(fg).connect(g);
+    }
+    g.connect(hp);
+    osc.start(t);
+    osc.stop(t + dur + 0.02);
+    // short gaps between syllables, longer ones between "words"
+    t += dur + (Math.random() < 0.25 ? 0.09 + Math.random() * 0.08 : 0.015);
+  }
+}
+
 export const sfx = {
+  /** Crew radio transmission: gibberish speech for `seconds`, in a voice at `pitch` Hz. */
+  babble(seconds: number, pitch = 140) {
+    babble(seconds, pitch);
+  },
   buttonDown() {
     tone({ freq: 320, type: 'square', duration: 0.03, gain: 0.06 });
     noise(0.03, 0.03, 2400);

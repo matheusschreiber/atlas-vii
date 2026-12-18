@@ -1,0 +1,160 @@
+/**
+ * Per-fault feedback (rewards todo, part 3):
+ *  - a rubber stamp in the manual's style when a fault clears:
+ *    "RESOLVED · 0 errors · 14 s", its grade (S/A/B/C), the clean streak
+ *    ("3× CLEAN") and what it paid
+ *  - crew radio chatter: praise after a clean fix, a sharp word after a
+ *    sloppy one, a shout when a fault goes CRITICAL or a streak breaks
+ */
+import { bus, el } from './utils';
+import { sfx } from './sfx';
+import { formatCredits, info, type ClearedFault } from './shift';
+import type { Pattern } from './faults';
+
+/* ---- stamp ---------------------------------------------------------------- */
+
+function stamp(c: ClearedFault) {
+  const f = info(c.name);
+  const wash = el('div', { class: 'screen-flash ok' });
+  wash.addEventListener('animationend', () => wash.remove());
+
+  // a paper slip with an inked rubber stamp on it, like the manual's stamps
+  const s = el('div', { class: `resolve-stamp g-${c.grade}`, role: 'status' } as any);
+  const ink = el('div', { class: 'rs-ink' }, [
+    el('span', { class: 'rs-grade', textContent: c.grade }),
+    el('span', { class: 'rs-body' }, [
+      el('span', { class: 'rs-title', textContent: 'RESOLVED' }),
+      el('span', { class: 'rs-meta', textContent: `${c.mistakes} ${c.mistakes === 1 ? 'error' : 'errors'} · ${Math.round(c.ms / 1000)} s` }),
+    ]),
+  ]);
+  s.append(el('span', { class: 'rs-fault', textContent: `${f.code} · ${f.label}${c.mode === 'training' ? ' · training' : ''}` }), ink);
+  if (c.streak >= 2) s.append(el('span', { class: 'rs-clean', textContent: `${c.streak}× CLEAN` }));
+  else if (c.mistakes === 0) s.append(el('span', { class: 'rs-clean', textContent: 'CLEAN' }));
+  if (c.mode === 'shift' && c.pay > 0) {
+    s.append(el('span', { class: 'rs-pay', textContent: `+${formatCredits(c.pay)}${c.mult > 1 ? ` (streak ×${c.mult.toFixed(2)})` : ''}` }));
+  }
+  s.addEventListener('animationend', (e) => { if (e.animationName === 'rs-out') s.remove(); });
+  document.querySelectorAll('.resolve-stamp').forEach((old) => old.remove());
+  document.body.append(wash, s);
+
+  const con = document.querySelector<HTMLElement>('.console');
+  con?.classList.remove('resolved-glow');
+  void con?.offsetWidth;
+  con?.classList.add('resolved-glow');
+}
+
+/* ---- crew radio --------------------------------------------------------------- */
+
+const CREW = {
+  captain: 'CAPT. OYELARAN',
+  engineer: 'CHIEF ENG. VASQUEZ',
+  nav: 'NAV. LINDQVIST',
+  comms: 'COMMS. HARUKI',
+};
+/** Each crew member's voice pitch (Hz) for the radio babble. */
+const VOICE: Record<keyof typeof CREW, number> = { captain: 105, engineer: 135, nav: 190, comms: 230 };
+type Who = keyof typeof CREW;
+
+/** Who answers for which fault. */
+const OWNER: Record<Pattern, Who> = {
+  sawtooth: 'engineer', flatline: 'comms', spikes: 'captain', oscillation: 'engineer', drift: 'engineer',
+  overheat: 'engineer', radiation: 'captain', fuel: 'nav', collision: 'nav',
+};
+
+const LINES = {
+  clean: [
+    'Textbook. That is how it is done.',
+    'Clean work, operator. Not a wasted move.',
+    'Nice and tidy. I could get used to this.',
+    'By the book and quick about it. Good.',
+    'Smooth. You read that procedure like a native.',
+  ],
+  streak: [
+    '{n} clean in a row. Keep that rhythm.',
+    'That is {n} without a slip. The crew is watching.',
+    '{n} straight. Do not get cocky now.',
+  ],
+  okay: [
+    'Cleared. Took the long way round, but cleared.',
+    'Fixed. Tighten it up next time.',
+    'Stable again. Check the manual on that one.',
+  ],
+  sloppy: [
+    'That was ugly, operator. You are burning hull.',
+    'Cleared, but you fought the panel the whole way. Read the procedure.',
+    'Too many slips. Next time it might not hold.',
+    'We felt every one of those mistakes back here. Sharpen up.',
+  ],
+  critical: [
+    'It is going critical! Get it under control!',
+    'Alarms everywhere up here. Do something!',
+    'This is getting dangerous. Follow the manual, now!',
+  ],
+  streakLost: [
+    'And there goes the streak.',
+    'Streak broken. Shake it off.',
+  ],
+};
+const pickLine = (list: string[], n = 0) => list[Math.floor(Math.random() * list.length)].replace('{n}', String(n));
+
+let radioBox: HTMLElement | null = null;
+let radioTimer: number | undefined;
+let typeTimer: number | undefined;
+let lastCriticalAt = 0;
+
+function radio(who: Who, text: string, tone: 'good' | 'warn' | 'bad' | 'info') {
+  if (!radioBox) {
+    radioBox = el('div', { class: 'crew-radio', role: 'status', ariaLive: 'polite' } as any);
+    document.body.append(radioBox);
+  }
+  const box = radioBox;
+  window.clearTimeout(radioTimer);
+  window.clearInterval(typeTimer);
+  const body = el('span', { class: 'cr-text' });
+  box.className = `crew-radio show tone-${tone}`;
+  box.replaceChildren(
+    el('span', { class: 'cr-head' }, [el('span', { class: 'cr-dot' }), el('span', { textContent: `RADIO · ${CREW[who]}` })]),
+    body,
+  );
+  // garbled speech for about as long as the line takes to type out
+  const talk = Math.min(3.2, Math.max(0.8, text.length * 0.045));
+  sfx.babble(talk, VOICE[who] * (tone === 'bad' ? 1.12 : 1));
+  // type it out like a crackly transmission, in step with the voice
+  const step = Math.max(1, Math.round(text.length / ((talk * 1000) / 28)));
+  let i = 0;
+  typeTimer = window.setInterval(() => {
+    i += step;
+    body.textContent = `“${text.slice(0, i)}${i < text.length ? '' : '”'}`;
+    if (i >= text.length) window.clearInterval(typeTimer);
+  }, 28);
+  radioTimer = window.setTimeout(() => box.classList.remove('show'), 1800 + text.length * 55);
+}
+
+/* ---- wiring -------------------------------------------------------------------- */
+
+export function initFeedback() {
+  bus.on((e) => {
+    if (e.type === 'fault-cleared') {
+      const c = e.value as ClearedFault;
+      stamp(c);
+      const who = OWNER[c.name];
+      // let the stamp land before the radio cuts in
+      window.setTimeout(() => {
+        if (c.mistakes === 0 && c.streak >= 3) radio('captain', pickLine(LINES.streak, c.streak), 'good');
+        else if (c.mistakes === 0) radio(who, pickLine(LINES.clean), 'good');
+        else if (c.mistakes >= 2 || c.grade === 'C') radio(who, pickLine(LINES.sloppy), 'bad');
+        else if (Math.random() < 0.6) radio(who, pickLine(LINES.okay), 'info');
+      }, 700);
+    }
+    if (e.type === 'fault-escalated' && Number(e.value) >= 3) {
+      const now = performance.now();
+      if (now - lastCriticalAt > 8000) {
+        lastCriticalAt = now;
+        radio(OWNER[e.source as Pattern] ?? 'captain', pickLine(LINES.critical), 'bad');
+      }
+    }
+    if (e.type === 'streak-broken' && Number(e.value) >= 2) {
+      radio('captain', pickLine(LINES.streakLost), 'warn');
+    }
+  });
+}
