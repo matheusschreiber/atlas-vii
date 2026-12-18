@@ -1,6 +1,6 @@
 /**
  * Fault controller: turns guidebook procedures into real game logic.
- * One fault is active at a time. Each fault is a small state machine fed by
+ * One fault runs at a time. Each fault is a small state machine fed by
  * the real controls (via the bus). Mistakes escalate the fault; three
  * mistakes make it CRITICAL (console alarm) until it is solved.
  *
@@ -55,7 +55,9 @@ export const fuelSensor = { offset: 0 };
 export const radarThreat = { active: false, bearing: 0, range: 1, locked: false, label: '' };
 
 /** True while any fault or emergency is running. */
-export const isFaultActive = () => current !== null;
+export const isFaultActive = () => active.size > 0;
+/** Names of the faults running right now, oldest first. */
+export const activeFaults = (): Pattern[] => [...active.keys()];
 
 /* Spikes are event-driven: the controller emits 'impact' (value = spike
    height) and the chart draws one burst per impact. */
@@ -101,16 +103,31 @@ const inputs = {
   flight: ['LAUNCH', 'ORBIT', 'CRUISE', 'REENTRY', 'DOCK'][persist.get('radio:FLIGHT MODE', 2)] ?? 'CRUISE',
 };
 
-let current: Fault | null = null;
-let escalation = 0;
+/** Trace faults all draw on the one signal trace, so only one runs at a time. */
+const TRACE: Pattern[] = ['sawtooth', 'flatline', 'spikes', 'oscillation', 'drift'];
+interface Run { fault: Fault; escalation: number; startedAt: number; mistakes: number }
+const active = new Map<Pattern, Run>();
+let alarmOn = false;
 let alarmTimer: number | undefined;
 let statusTimer: number | undefined;
 
 /* ---- shared feedback --------------------------------------------------- */
 
+/** What one fault's procedure uses to talk to the controller. */
+function ctxFor(name: Pattern) {
+  return {
+    lvl: () => active.get(name)?.escalation ?? 0,
+    escalate: (reason: string) => escalate(name, reason),
+    end: (how: 'resolved' | 'cancelled') => end(name, how),
+    label: () => faults[name].label(),
+  };
+}
+
 function stageLabel(): string | null {
   // Progress stays readable even when critical; the console alarm shows that.
-  return current ? current.label() : null;
+  // With two faults running, the newest one owns the display.
+  const runs = [...active.values()];
+  return runs.length ? runs[runs.length - 1].fault.label() : null;
 }
 
 /** Message on the STATUS display; null restores the normal reading. */
@@ -120,60 +137,82 @@ function status(text: string | null, revertMs?: number) {
   if (revertMs) statusTimer = window.setTimeout(() => bus.emit({ type: 'status', source: 'fault', value: stageLabel() }), revertMs);
 }
 
-function setAlarm(on: boolean) {
+/** The console alarm sounds while any running fault is CRITICAL. */
+function updateAlarm() {
+  const on = [...active.values()].some((r) => r.escalation >= MAX_ESCALATION);
+  if (on === alarmOn) return;
+  alarmOn = on;
   window.clearInterval(alarmTimer);
   alarmTimer = undefined;
   if (on) alarmTimer = window.setInterval(() => sfx.warn(), 2400);
   bus.emit({ type: 'alarm', source: 'fault', value: on });
 }
 
-function escalate(reason: string) {
-  if (!current) return;
-  escalation = Math.min(MAX_ESCALATION, escalation + 1);
-  current.onEscalate();
+function escalate(name: Pattern, reason: string) {
+  const run = active.get(name);
+  if (!run) return;
+  run.escalation = Math.min(MAX_ESCALATION, run.escalation + 1);
+  run.mistakes++;
+  run.fault.onEscalate();
   sfx.warn();
-  bus.emit({ type: 'fault-escalated', source: current.name, value: escalation });
-  if (escalation >= MAX_ESCALATION) {
-    setAlarm(true);
+  bus.emit({ type: 'fault-escalated', source: name, value: run.escalation });
+  if (run.escalation >= MAX_ESCALATION) {
+    updateAlarm();
     status(`${reason}`, 900);
-    window.setTimeout(() => { if (current) status('CRITICAL', 1200); }, 900);
+    window.setTimeout(() => { if (active.has(name)) status('CRITICAL', 1200); }, 900);
   } else {
     status(reason, 1200);
   }
 }
 
-function begin(f: Fault) {
-  if (current) end('cancelled');
-  current = f;
-  escalation = 0;
-  setAlarm(false);
-  traceFault.pattern = f.name;
+/** Start a fault. Exclusive (training) cancels whatever else is running. */
+function begin(f: Fault, exclusive: boolean) {
+  if (exclusive) for (const n of [...active.keys()]) end(n, 'cancelled');
+  else if (active.has(f.name)) end(f.name, 'cancelled');
+  active.set(f.name, { fault: f, escalation: 0, startedAt: performance.now(), mistakes: 0 });
+  if (TRACE.includes(f.name)) traceFault.pattern = f.name;
+  bus.emit({ type: 'fault-started', source: f.name });   // before start(): listeners then see its first status
   f.start();
 }
 
-function end(how: 'resolved' | 'cancelled') {
-  const f = current;
-  if (!f) return;
-  f.stop();
-  current = null;
-  escalation = 0;
-  setAlarm(false);
-  traceFault.strength = 0;   // pattern is kept so the chart can fade it out
-  persist.set(`fault:${f.name}`, false);
+function end(name: Pattern, how: 'resolved' | 'cancelled') {
+  const run = active.get(name);
+  if (!run) return;
+  run.fault.stop();
+  active.delete(name);
+  if (TRACE.includes(name)) traceFault.strength = 0;   // pattern is kept so the chart can fade it out
+  updateAlarm();
+  persist.set(`fault:${name}`, false);
   if (how === 'resolved') {
-    sfx.beep();
-    window.setTimeout(() => sfx.beep(), 140);
-    status('NOMINAL');
-    statusTimer = window.setTimeout(() => status(null), 2500);
+    sfx.resolved(run.mistakes === 0);
+    bus.emit({ type: 'fault-resolved', source: name, value: { ms: performance.now() - run.startedAt, mistakes: run.mistakes } });
+    if (active.size) {
+      status('CLEARED', 1500);   // then back to the fault still running
+    } else {
+      status('NOMINAL');
+      statusTimer = window.setTimeout(() => status(null), 2500);
+    }
   } else {
-    status(null);
+    status(stageLabel());
   }
-  bus.emit({ type: 'fault-ended', source: f.name, value: how });
+  bus.emit({ type: 'fault-ended', source: name, value: how });
+}
+
+/** Start a fault (used by shifts, which only call it when none is running). */
+export function startFault(name: Pattern) {
+  const f = faults[name];
+  if (f) begin(f, false);
+}
+
+/** Cancel every running fault. */
+export function cancelAllFaults() {
+  for (const n of [...active.keys()]) end(n, 'cancelled');
 }
 
 /* ---- II-1 sawtooth ----------------------------------------------------- */
 
 const sawtooth: Fault = (() => {
+  const ctx = ctxFor('sawtooth');
   type Stage = 'active' | 'damped' | 'stabilizing';
   const MIX_LIMIT = 30;
   const CYCLE_MS = 2500;
@@ -186,9 +225,9 @@ const sawtooth: Fault = (() => {
 
   const apply = () => {
     traceFault.strength = stage === 'stabilizing' ? 0 : 1;
-    const worse = 1 + escalation * 0.3;
+    const worse = 1 + ctx.lvl() * 0.3;
     traceFault.amp = Math.min(0.68, 0.46 * (stage === 'active' ? 1 : 0.5) * worse);
-    traceFault.period = Math.max(6, Math.round(15 / (1 + escalation * 0.35)));
+    traceFault.period = Math.max(6, Math.round(15 / (1 + ctx.lvl() * 0.35)));
   };
 
   const setStage = (next: Stage) => {
@@ -201,18 +240,18 @@ const sawtooth: Fault = (() => {
         const n = Math.floor((performance.now() - holdStart) / CYCLE_MS);
         if (n === holdShown) return;
         holdShown = n;
-        if (n >= CYCLES) { end('resolved'); return; }
+        if (n >= CYCLES) { ctx.end('resolved'); return; }
         sfx.beep();
-        status(stageLabel());
+        status(ctx.label());
       }, 200);
     }
     apply();
-    status(stageLabel());
+    status(ctx.label());
   };
 
   const relapse = (reason: string) => {
     setStage(inputs.mix < MIX_LIMIT ? 'damped' : 'active');
-    escalate(reason);
+    ctx.escalate(reason);
   };
 
   return {
@@ -232,12 +271,12 @@ const sawtooth: Fault = (() => {
         if (now - lastMainStrike < 1500) return; // one drag = one strike
         lastMainStrike = now;
         if (stage === 'stabilizing') relapse('THROTTLE');
-        else escalate('THROTTLE');
+        else ctx.escalate('THROTTLE');
       }
       if (e.type === 'button' && e.source === 'AUTOPILOT') {
         const on = Boolean(e.value);
         if (on && stage === 'damped') setStage('stabilizing');
-        else if (on && stage === 'active') escalate('AP FIGHT');
+        else if (on && stage === 'active') ctx.escalate('AP FIGHT');
         else if (!on && stage === 'stabilizing') relapse('AP EARLY');
       }
     },
@@ -247,6 +286,7 @@ const sawtooth: Fault = (() => {
 /* ---- II-2 flatline ----------------------------------------------------- */
 
 const flatline: Fault = (() => {
+  const ctx = ctxFor('flatline');
   type Stage = 'dropout' | 'band' | 'decoded' | 'relink' | 'nolink';
   const RELINK_MS = 10000;
   const CODE = '0451';
@@ -258,7 +298,7 @@ const flatline: Fault = (() => {
   const apply = () => {
     traceFault.strength = 1;
     // Each mistake drops the dead line lower.
-    traceFault.level = Math.max(0.1, 0.38 - escalation * 0.09);
+    traceFault.level = Math.max(0.1, 0.38 - ctx.lvl() * 0.09);
   };
 
   const setStage = (next: Stage) => {
@@ -266,29 +306,29 @@ const flatline: Fault = (() => {
     window.clearInterval(relinkTimer);
     if (stage === 'relink') {
       // The relay does not always get through: that is what the code is for.
-      const succeeds = Math.random() < Math.max(0.15, 0.5 - escalation * 0.12);
+      const succeeds = Math.random() < Math.max(0.15, 0.5 - ctx.lvl() * 0.12);
       const succeedAt = 2500 + Math.random() * 5000;
       relinkStart = performance.now();
       relinkShown = 0;
       relinkTimer = window.setInterval(() => {
         const t = performance.now() - relinkStart;
-        if (succeeds && t >= succeedAt) { end('resolved'); return; }
+        if (succeeds && t >= succeedAt) { ctx.end('resolved'); return; }
         if (t >= RELINK_MS) { sfx.warn(); setStage('nolink'); return; }
         const sec = Math.floor(t / 1000);
         if (sec !== relinkShown) {
           relinkShown = sec;
           sfx.tick();
-          status(stageLabel());
+          status(ctx.label());
         }
       }, 100);
     }
     apply();
-    status(stageLabel());
+    status(ctx.label());
   };
 
   const fallBack = (to: Stage, reason: string) => {
     setStage(to);
-    escalate(reason);
+    ctx.escalate(reason);
   };
 
   return {
@@ -320,22 +360,22 @@ const flatline: Fault = (() => {
       if (e.type === 'button' && e.source === 'DECODE') {
         const on = Boolean(e.value);
         if (on && stage === 'band') { sfx.beep(); setStage('decoded'); }
-        else if (on && stage === 'dropout') escalate('NO BAND');
+        else if (on && stage === 'dropout') ctx.escalate('NO BAND');
         else if (!on && (stage === 'decoded' || stage === 'relink' || stage === 'nolink')) fallBack('band', 'DECODE OFF');
       }
       if (e.type === 'button' && e.source === 'RELAY') {
         const on = Boolean(e.value);
         if (on && stage === 'decoded') setStage('relink');
-        else if (on && (stage === 'dropout' || stage === 'band')) escalate('RELAY ERR'); // DECODE first
+        else if (on && (stage === 'dropout' || stage === 'band')) ctx.escalate('RELAY ERR'); // DECODE first
         else if (!on && (stage === 'relink' || stage === 'nolink')) fallBack('decoded', 'RELAY OFF');
       }
       if (e.type === 'keypad-send') {
         const code = String(e.value ?? '');
         if (stage === 'nolink') {
-          if (code === CODE) end('resolved');
-          else escalate('CODE ERR');
+          if (code === CODE) ctx.end('resolved');
+          else ctx.escalate('CODE ERR');
         } else if (stage === 'relink') {
-          escalate('WAIT'); // the manual says: only once the countdown has run out
+          ctx.escalate('WAIT'); // the manual says: only once the countdown has run out
         }
       }
     },
@@ -345,6 +385,7 @@ const flatline: Fault = (() => {
 /* ---- II-3 hull strike (critical) -------------------------------------- */
 
 const spikes: Fault = (() => {
+  const ctx = ctxFor('spikes');
   // stage = number of completed steps (0..6)
   const MAIN_IDLE = 5;
   const RCS_MIN = 50;
@@ -379,9 +420,9 @@ const spikes: Fault = (() => {
   const scheduleImpact = () => {
     window.clearTimeout(impactTimer);
     if (stage >= 4) return;
-    const wait = (2200 + Math.random() * 1800) / (1 + escalation * 0.3);
+    const wait = (2200 + Math.random() * 1800) / (1 + ctx.lvl() * 0.3);
     impactTimer = window.setTimeout(() => {
-      bus.emit({ type: 'impact', source: 'spikes', value: Math.min(0.97, 0.82 + escalation * 0.05) });
+      bus.emit({ type: 'impact', source: 'spikes', value: Math.min(0.97, 0.82 + ctx.lvl() * 0.05) });
       scheduleImpact();
     }, wait);
   };
@@ -395,13 +436,13 @@ const spikes: Fault = (() => {
     scanShown = -1;
     apply();
     scheduleImpact();
-    status(stageLabel());
+    status(ctx.label());
   };
 
   const fallBack = (to: number, reason: string) => {
     lastProgress = performance.now();
     goTo(to);
-    escalate(reason);
+    ctx.escalate(reason);
   };
 
   const tick = () => {
@@ -415,18 +456,18 @@ const spikes: Fault = (() => {
         goTo(4);
         return;
       }
-      if (n !== boostShown) { boostShown = n; sfx.tick(); status(stageLabel()); }
+      if (n !== boostShown) { boostShown = n; sfx.tick(); status(ctx.label()); }
     }
     // Hull scan running?
     if (scanStart && stage === 5) {
       const n = Math.floor((now - scanStart) / 1000);
-      if (now - scanStart >= SCAN_MS) { scanStart = 0; end('resolved'); return; }
-      if (n !== scanShown) { scanShown = n; sfx.tick(); status(stageLabel()); }
+      if (now - scanStart >= SCAN_MS) { scanStart = 0; ctx.end('resolved'); return; }
+      if (n !== scanShown) { scanShown = n; sfx.tick(); status(ctx.label()); }
     }
     // Hull damage while the debris is still hitting us.
     if (stage < 4 && now - lastProgress > DAMAGE_MS) {
       lastProgress = now;
-      escalate('HULL DMG');
+      ctx.escalate('HULL DMG');
     }
   };
 
@@ -483,33 +524,33 @@ const spikes: Fault = (() => {
       }
       if (e.type === 'button' && e.source === 'PRIORITY') {
         if (inputs.priority && stage === 2) { sfx.beep(); goTo(3); }
-        else if (inputs.priority && stage < 2) escalate('ORDER');
+        else if (inputs.priority && stage < 2) ctx.escalate('ORDER');
         else if (!inputs.priority && stage > 2) fallBack(2, 'PRIORITY');
         return;
       }
       if (e.type === 'button' && e.source === 'BOOST') {
-        if (e.value && stage === 3) { boostStart = performance.now(); boostShown = -1; status(stageLabel()); }
+        if (e.value && stage === 3) { boostStart = performance.now(); boostShown = -1; status(ctx.label()); }
         else if (!e.value && stage === 3 && boostStart) { boostStart = 0; status('BOOST 0/3', 900); }
-        else if (e.value && stage < 3) escalate('ORDER'); // boosting into the debris unshielded
+        else if (e.value && stage < 3) ctx.escalate('ORDER'); // boosting into the debris unshielded
         return;
       }
       if (e.type === 'lever' && e.source === 'RCS') {
         if (stage === 4 && inputs.rcs >= RCS_MIN) { sfx.beep(); goTo(5); }
         else if (stage === 5 && inputs.rcs < RCS_MIN) { scanStart = 0; fallBack(4, 'RCS LOW'); }
-        else if (scanning) { scanStart = performance.now(); escalate('MOVED'); }
+        else if (scanning) { scanStart = performance.now(); ctx.escalate('MOVED'); }
         return;
       }
       if (e.type === 'button' && e.source === 'TRACK') {
-        if (inputs.track && stage === 5) { scanStart = performance.now(); scanShown = -1; status(stageLabel()); }
-        else if (inputs.track && stage < 5) escalate('ORDER');
-        else if (!inputs.track && scanning) { scanStart = 0; escalate('SCAN OFF'); }
+        if (inputs.track && stage === 5) { scanStart = performance.now(); scanShown = -1; status(ctx.label()); }
+        else if (inputs.track && stage < 5) ctx.escalate('ORDER');
+        else if (!inputs.track && scanning) { scanStart = 0; ctx.escalate('SCAN OFF'); }
         return;
       }
       // Anything else touched during the hull scan spoils it.
       if (scanning && (e.type === 'lever' || e.type === 'toggle' || e.type === 'knob' || e.type === 'button' || e.type === 'radio')) {
         scanStart = performance.now();
         scanShown = -1;
-        escalate('MOVED');
+        ctx.escalate('MOVED');
       }
     },
   };
@@ -518,6 +559,7 @@ const spikes: Fault = (() => {
 /* ---- II-4 growing oscillation (critical) ------------------------------- */
 
 const oscillation: Fault = (() => {
+  const ctx = ctxFor('oscillation');
   // stage = number of completed steps (0..5); step 6 (ORBIT) resolves.
   const AUX_IDLE = 5;
   const TUNE_TOLERANCE = 4;
@@ -549,26 +591,26 @@ const oscillation: Fault = (() => {
     const advanced = next > stage;
     stage = next;
     while (stage < 5 && satisfied(stage)) stage++;
-    if (stage >= 5) { end('resolved'); return; }
+    if (stage >= 5) { ctx.end('resolved'); return; }
     if (advanced) lastProgress = performance.now();
     if (stage !== 3) { dampStart = 0; dampDone = false; }
-    status(stageLabel());
+    status(ctx.label());
   };
 
   const fallBack = (to: number, reason: string) => {
     lastProgress = performance.now();
     goTo(to);
-    escalate(reason);
+    ctx.escalate(reason);
   };
 
   const tick = () => {
     const now = performance.now();
     // The swing keeps growing until the frame is tuned; afterwards it decays.
-    if (stage < 3) ampRaw = Math.min(0.46, ampRaw + 0.0022 * (1 + escalation * 0.35));
+    if (stage < 3) ampRaw = Math.min(0.46, ampRaw + 0.0022 * (1 + ctx.lvl() * 0.35));
     else ampRaw = Math.max(stage >= 4 ? 0.02 : 0.06, ampRaw * 0.97);
     traceFault.amp = ampRaw * (1 - 0.85 * closeness());
     traceFault.noise = inputs.narrow ? 0 : 0.22;
-    traceFault.period = Math.max(8, 13 - escalation);
+    traceFault.period = Math.max(8, 13 - ctx.lvl());
 
     if (stage === 3 && dampStart) {
       const n = Math.floor((now - dampStart) / 1000);
@@ -579,12 +621,12 @@ const oscillation: Fault = (() => {
       } else if (!dampDone && n !== dampShown) {
         dampShown = n;
         sfx.tick();
-        status(stageLabel());
+        status(ctx.label());
       }
     }
     if (stage < 3 && now - lastProgress > IDLE_MS) {
       lastProgress = now;
-      escalate('RESONANCE');
+      ctx.escalate('RESONANCE');
     }
   };
 
@@ -631,16 +673,16 @@ const oscillation: Fault = (() => {
         return;
       }
       if (e.type === 'toggle' && e.source === 'GRAV GEN') {
-        if (!inputs.grav && stage === 3) { dampStart = performance.now(); dampShown = -1; dampDone = false; status(stageLabel()); }
-        else if (inputs.grav && stage === 3 && dampStart && !dampDone) { dampStart = 0; escalate('EARLY'); }
+        if (!inputs.grav && stage === 3) { dampStart = performance.now(); dampShown = -1; dampDone = false; status(ctx.label()); }
+        else if (inputs.grav && stage === 3 && dampStart && !dampDone) { dampStart = 0; ctx.escalate('EARLY'); }
         else if (inputs.grav && stage === 3 && dampDone) { sfx.beep(); goTo(4); }
-        else if (!inputs.grav && stage < 3) escalate('ORDER');
+        else if (!inputs.grav && stage < 3) ctx.escalate('ORDER');
         else if (!inputs.grav && stage === 4) fallBack(3, 'GRAV OFF');
         return;
       }
       if (e.type === 'radio' && e.source === 'FLIGHT MODE') {
         if (stage === 4 && inputs.flight === 'ORBIT') goTo(5);
-        else if (stage < 4 && inputs.flight === 'ORBIT') escalate('ORDER');
+        else if (stage < 4 && inputs.flight === 'ORBIT') ctx.escalate('ORDER');
         return;
       }
       // The manual's "never": thrust feeds the swing.
@@ -649,7 +691,7 @@ const oscillation: Fault = (() => {
         if (now - lastFeed < 1500) return;
         lastFeed = now;
         ampRaw = Math.min(0.46, ampRaw + 0.08);
-        escalate('FEED');
+        ctx.escalate('FEED');
       }
     },
   };
@@ -658,6 +700,7 @@ const oscillation: Fault = (() => {
 /* ---- II-5 slow drift (caution) ----------------------------------------- */
 
 const drift: Fault = (() => {
+  const ctx = ctxFor('drift');
   // stage 0: IGNITION → ACC · stage 1: crank AUX IGNITION, RECAL 3…0 ·
   // stage 2: IGNITION → ON resolves.
   const RECAL_MS = 3000;
@@ -673,17 +716,17 @@ const drift: Fault = (() => {
     stage = next;
     if (stage === 0 && inputs.ign === 'ACC') stage = 1;
     recalStart = 0;
-    status(stageLabel());
+    status(ctx.label());
   };
 
   const tick = () => {
     const now = performance.now();
     if (stage < 2 && !recalStart) {
       // the line keeps bleeding height until the aux bus is recalibrated
-      traceFault.level -= 0.0012 * (1 + escalation * 0.4);
+      traceFault.level -= 0.0012 * (1 + ctx.lvl() * 0.4);
       if (traceFault.level <= FLOOR) {
         traceFault.level = 0.3;
-        escalate('BLEED');
+        ctx.escalate('BLEED');
       }
     } else if (stage === 2) {
       traceFault.level += (0.5 - traceFault.level) * 0.03;
@@ -696,7 +739,7 @@ const drift: Fault = (() => {
       } else if (n !== recalShown) {
         recalShown = n;
         sfx.tick();
-        status(stageLabel());
+        status(ctx.label());
       }
     }
   };
@@ -720,21 +763,21 @@ const drift: Fault = (() => {
       if (e.type !== 'ignition') return;
       const v = String(e.value);
       if (e.source === 'IGNITION') {
-        if (v === 'START') { escalate('COLD START'); if (stage === 1) goTo(0); return; }
+        if (v === 'START') { ctx.escalate('COLD START'); if (stage === 1) goTo(0); return; }
         if (stage === 0 && v === 'ACC') { sfx.beep(); goTo(1); }
-        else if (stage === 1 && v !== 'ACC') { goTo(0); escalate('MAIN KEY'); }
-        else if (stage === 2 && v === 'ON') end('resolved');
-        else if (stage === 2 && v === 'OFF') escalate('MAIN OFF');
+        else if (stage === 1 && v !== 'ACC') { goTo(0); ctx.escalate('MAIN KEY'); }
+        else if (stage === 2 && v === 'ON') ctx.end('resolved');
+        else if (stage === 2 && v === 'OFF') ctx.escalate('MAIN OFF');
         return;
       }
       if (e.source === 'AUX IGNITION') {
         if (v === 'START') {
-          if (stage === 1) { recalStart = performance.now(); recalShown = -1; status(stageLabel()); }
-          else if (stage === 0) escalate('ORDER');
+          if (stage === 1) { recalStart = performance.now(); recalShown = -1; status(ctx.label()); }
+          else if (stage === 0) ctx.escalate('ORDER');
         } else if (recalStart && v !== 'ON') {
           recalStart = 0;
-          status(stageLabel());
-          escalate('MOVED');
+          status(ctx.label());
+          ctx.escalate('MOVED');
         }
       }
     },
@@ -744,6 +787,7 @@ const drift: Fault = (() => {
 /* ---- III-1 core overheat (critical emergency) ---------------------------- */
 
 const overheat: Fault = (() => {
+  const ctx = ctxFor('overheat');
   // stage = completed steps (0..5); step 6 (MIX back to 40–60) resolves.
   const MAIN_SAFE = 40;
   const MIX_LEAN = 20;
@@ -768,35 +812,34 @@ const overheat: Fault = (() => {
     (s === 5 && mixOk());
 
   const apply = () => {
-    core.heat = HEAT[stage] + (stage < 3 ? escalation * 8 : 0);
+    core.heat = HEAT[stage] + (stage < 3 ? ctx.lvl() * 8 : 0);
     bus.emit({ type: 'core-alert', source: 'overheat', value: stage < 4 });
   };
   const goTo = (next: number) => {
     stage = next;
     while (stage < 6 && satisfied(stage)) stage++;
-    if (stage >= 6) { end('resolved'); return; }
+    if (stage >= 6) { ctx.end('resolved'); return; }
     apply();
-    status(stageLabel());
+    status(ctx.label());
   };
-  const fallBack = (to: number, reason: string) => { goTo(to); escalate(reason); };
+  const fallBack = (to: number, reason: string) => { goTo(to); ctx.escalate(reason); };
 
   const tick = () => {
     const now = performance.now();
     if (stage === 3) {
       if (core.temp < COOL_TO) { sfx.beep(); goTo(4); }
-      else status(stageLabel());
+      else status(ctx.label());
     }
     // Sitting in the red too long damages the core.
     if (core.temp >= MELT_AT) {
       if (!meltSince) meltSince = now;
-      else if (now - meltSince > 6000) { meltSince = now; escalate('MELTDOWN'); apply(); }
+      else if (now - meltSince > 6000) { meltSince = now; ctx.escalate('MELTDOWN'); apply(); }
     } else meltSince = 0;
   };
 
   return {
     name: 'overheat',
     start() {
-      traceFault.strength = 0; // the trace stays normal: this one is read on the gauge
       core.slow = true;
       meltSince = 0;
       // the alarm finds the core already hot and climbing
@@ -830,7 +873,7 @@ const overheat: Fault = (() => {
       }
       if (e.type === 'toggle' && e.source === 'SHIELDS') {
         if (!inputs.shields && stage === 2) { sfx.beep(); goTo(3); }
-        else if (!inputs.shields && stage < 2) escalate('ORDER');
+        else if (!inputs.shields && stage < 2) ctx.escalate('ORDER');
         else if (inputs.shields && stage === 3) fallBack(2, 'EARLY');
         else if (inputs.shields && stage === 4) { sfx.beep(); goTo(5); }
         else if (!inputs.shields && stage === 5) fallBack(4, 'SHIELDS');
@@ -842,7 +885,7 @@ const overheat: Fault = (() => {
         if (now - lastFeed < 1500) return;
         lastFeed = now;
         bus.emit({ type: 'core-kick', source: 'overheat', value: 15 });
-        escalate('BOOST');
+        ctx.escalate('BOOST');
         apply();
       }
     },
@@ -852,6 +895,7 @@ const overheat: Fault = (() => {
 /* ---- III-2 radiation alarm (critical emergency) ------------------------- */
 
 const radiation: Fault = (() => {
+  const ctx = ctxFor('radiation');
   // stage = completed steps (0..5); step 6 (RF GAIN back up) resolves.
   const RF_SAFE = 10;
   const RF_RESTORE = 50;
@@ -875,34 +919,33 @@ const radiation: Fault = (() => {
   const goTo = (next: number) => {
     stage = next;
     while (stage < 6 && stage !== 3 && satisfied(stage)) stage++;
-    if (stage >= 6) { end('resolved'); return; }
+    if (stage >= 6) { ctx.end('resolved'); return; }
     if (stage === 3 && !stormEnd) { stormEnd = performance.now() + STORM_MS; stormShown = -1; }
     if (stage !== 3) stormEnd = 0;
     if (stage >= 2) unsealedSince = 0;
     else if (!unsealedSince) unsealedSince = performance.now();
     bus.emit({ type: 'rad-alert', source: 'radiation', value: stage < 4 });
-    status(stageLabel());
+    status(ctx.label());
   };
-  const fallBack = (to: number, reason: string) => { goTo(to); escalate(reason); };
+  const fallBack = (to: number, reason: string) => { goTo(to); ctx.escalate(reason); };
 
   const tick = () => {
     const now = performance.now();
     if (stage === 3 && stormEnd) {
       const left = Math.ceil((stormEnd - now) / 1000);
       if (left <= 0) { sfx.beep(); goTo(4); }
-      else if (left !== stormShown) { stormShown = left; sfx.tick(); status(stageLabel()); }
+      else if (left !== stormShown) { stormShown = left; sfx.tick(); status(ctx.label()); }
     }
     // Every ten seconds with the bulkheads open costs a dose.
-    if (stage < 2 && unsealedSince && now - unsealedSince > DOSE_MS / (1 + escalation * 0.3)) {
+    if (stage < 2 && unsealedSince && now - unsealedSince > DOSE_MS / (1 + ctx.lvl() * 0.3)) {
       unsealedSince = now;
-      escalate('DOSE');
+      ctx.escalate('DOSE');
     }
   };
 
   return {
     name: 'radiation',
     start() {
-      traceFault.strength = 0; // read on the RAD lamp, not the trace
       stormEnd = 0;
       unsealedSince = performance.now();
       window.clearInterval(tickTimer);
@@ -926,7 +969,7 @@ const radiation: Fault = (() => {
       }
       if (e.type === 'button' && e.source === 'ABORT') {
         if (inputs.abort && stage === 1) { sfx.beep(); goTo(2); }
-        else if (inputs.abort && stage === 0) escalate('ORDER');
+        else if (inputs.abort && stage === 0) ctx.escalate('ORDER');
         else if (!inputs.abort && stage >= 2 && stage <= 3) fallBack(1, 'BREACH');
         else if (!inputs.abort && stage === 4) { sfx.beep(); goTo(5); }
         else if (inputs.abort && stage === 5) fallBack(4, 'SEALED');
@@ -941,7 +984,7 @@ const radiation: Fault = (() => {
       // The manual's "never": transmitting through the storm.
       if (e.type === 'button' && e.source === 'HAIL' && e.value && stage < 4) {
         if (stormEnd) stormEnd += 3000;
-        escalate('HAIL');
+        ctx.escalate('HAIL');
       }
     },
   };
@@ -950,6 +993,7 @@ const radiation: Fault = (() => {
 /* ---- III-3 fuel reading mismatch (caution emergency) -------------------- */
 
 const fuel: Fault = (() => {
+  const ctx = ctxFor('fuel');
   // stage 0: ROUTE → LOCAL · stage 1: crank AUX IGNITION, SYNC 3…1 ·
   // stage 2: ROUTE → AUTO resolves.
   const SYNC_MS = 3000;
@@ -968,30 +1012,29 @@ const fuel: Fault = (() => {
     if (stage === 0 && inputs.route === 'LOCAL') stage = 1;
     syncStart = 0;
     lastProgress = performance.now();
-    status(stageLabel());
+    status(ctx.label());
   };
-  const fallBack = (to: number, reason: string) => { goTo(to); escalate(reason); };
+  const fallBack = (to: number, reason: string) => { goTo(to); ctx.escalate(reason); };
 
   const tick = () => {
     const now = performance.now();
     // the gauge creeps toward the bad reading until resynced
-    const goal = stage === 2 || syncStart ? 0 : target - escalation * 4;
+    const goal = stage === 2 || syncStart ? 0 : target - ctx.lvl() * 4;
     fuelSensor.offset += (goal - fuelSensor.offset) * (syncStart ? 0.12 : 0.05);
     if (syncStart) {
       const left = Math.ceil((syncStart + SYNC_MS - now) / 1000);
       if (left <= 0) { sfx.beep(); goTo(2); }
-      else if (left !== syncShown) { syncShown = left; sfx.tick(); status(stageLabel()); }
+      else if (left !== syncShown) { syncShown = left; sfx.tick(); status(ctx.label()); }
     }
     if (stage < 2 && !syncStart && now - lastProgress > IDLE_MS) {
       lastProgress = now;
-      escalate('SENSOR');
+      ctx.escalate('SENSOR');
     }
   };
 
   return {
     name: 'fuel',
     start() {
-      traceFault.strength = 0; // read on the FUEL gauge vs. FUEL % display
       target = -(24 + Math.round(Math.random() * 8));
       window.clearInterval(tickTimer);
       tickTimer = window.setInterval(tick, 100);
@@ -1013,15 +1056,15 @@ const fuel: Fault = (() => {
     onEvent(e) {
       if (e.type === 'radio' && e.source === 'ROUTE') {
         const v = String(e.value);
-        if (v === 'REMOTE') { fuelSensor.offset -= 8; if (stage > 0) goTo(0); escalate('REMOTE'); return; }
+        if (v === 'REMOTE') { fuelSensor.offset -= 8; if (stage > 0) goTo(0); ctx.escalate('REMOTE'); return; }
         if (stage === 0 && v === 'LOCAL') { sfx.beep(); goTo(1); }
         else if (stage === 1 && v !== 'LOCAL') fallBack(0, 'ROUTE');
-        else if (stage === 2 && v === 'AUTO') end('resolved');
+        else if (stage === 2 && v === 'AUTO') ctx.end('resolved');
         return;
       }
       if (e.type === 'ignition' && e.source === 'AUX IGNITION' && e.value === 'START') {
-        if (stage === 1 && !syncStart) { syncStart = performance.now(); syncShown = -1; status(stageLabel()); }
-        else if (stage === 0) escalate('ORDER');
+        if (stage === 1 && !syncStart) { syncStart = performance.now(); syncShown = -1; status(ctx.label()); }
+        else if (stage === 0) ctx.escalate('ORDER');
       }
     },
   };
@@ -1030,6 +1073,7 @@ const fuel: Fault = (() => {
 /* ---- III-4 collision course (critical failure) --------------------------- */
 
 const collision: Fault = (() => {
+  const ctx = ctxFor('collision');
   // stage = completed steps (0..5); step 6 (AUTOPILOT back on) resolves.
   const RCS_EVADE = 80;
   const APPROACH_MS = 28000;   // edge of the scope to the ship
@@ -1065,12 +1109,12 @@ const collision: Fault = (() => {
   const goTo = (next: number) => {
     stage = next;
     while (stage < 4 && satisfied(stage)) stage++;
-    if (stage >= 6) { end('resolved'); return; }
+    if (stage >= 6) { ctx.end('resolved'); return; }
     if (stage !== 4) passStart = 0;
     radarThreat.locked = stage >= 2;
-    status(stageLabel());
+    status(ctx.label());
   };
-  const fallBack = (to: number, reason: string) => { goTo(to); escalate(reason); };
+  const fallBack = (to: number, reason: string) => { goTo(to); ctx.escalate(reason); };
 
   const tick = () => {
     const now = performance.now();
@@ -1082,12 +1126,12 @@ const collision: Fault = (() => {
       radarThreat.bearing += (evadeMode() === 'REENTRY' ? -1 : 1) * dt * 0.012;
       const left = Math.ceil((passStart + PASS_MS - now) / 1000);
       if (left <= 0) { passStart = 0; radarThreat.active = false; sfx.beep(); goTo(5); }
-      else if (left !== passShown) { passShown = left; sfx.tick(); status(stageLabel()); }
+      else if (left !== passShown) { passShown = left; sfx.tick(); status(ctx.label()); }
     } else if (stage < 5) {
-      radarThreat.range -= (dt / APPROACH_MS) * (1 + escalation * 0.3);
+      radarThreat.range -= (dt / APPROACH_MS) * (1 + ctx.lvl() * 0.3);
       if (radarThreat.range <= 0.06) {
         bus.emit({ type: 'impact', source: 'collision', value: 0.9 });
-        escalate('IMPACT');
+        ctx.escalate('IMPACT');
         spawn(); // a new contact, from a new bearing
       }
     }
@@ -1097,7 +1141,6 @@ const collision: Fault = (() => {
   return {
     name: 'collision',
     start() {
-      traceFault.strength = 0; // read on the radar
       spawn();
       radarThreat.active = true;
       passStart = 0;
@@ -1125,7 +1168,7 @@ const collision: Fault = (() => {
       }
       if (e.type === 'button' && e.source === 'SCAN') {
         if (inputs.scan && stage === 1) { sfx.beep(); goTo(2); }
-        else if (inputs.scan && stage === 0) escalate('ORDER');
+        else if (inputs.scan && stage === 0) ctx.escalate('ORDER');
         else if (!inputs.scan && stage > 1 && stage < 5) fallBack(1, 'LOCK LOST');
         return;
       }
@@ -1143,9 +1186,9 @@ const collision: Fault = (() => {
       if (e.type === 'radio' && e.source === 'FLIGHT MODE') {
         const v = String(e.value);
         if (stage === 4 && !passStart) {
-          if (v === evadeMode()) { sfx.beep(); passStart = performance.now(); passShown = -1; status(stageLabel()); }
-          else if (v === 'REENTRY' || v === 'ORBIT') { radarThreat.range = Math.max(0.1, radarThreat.range - 0.15); escalate('WRONG WAY'); }
-        } else if (stage < 4 && (v === 'REENTRY' || v === 'ORBIT')) escalate('ORDER');
+          if (v === evadeMode()) { sfx.beep(); passStart = performance.now(); passShown = -1; status(ctx.label()); }
+          else if (v === 'REENTRY' || v === 'ORBIT') { radarThreat.range = Math.max(0.1, radarThreat.range - 0.15); ctx.escalate('WRONG WAY'); }
+        } else if (stage < 4 && (v === 'REENTRY' || v === 'ORBIT')) ctx.escalate('ORDER');
         return;
       }
       // The manual's "never": BOOST drives straight at the contact.
@@ -1154,7 +1197,7 @@ const collision: Fault = (() => {
         if (now - lastFeed < 1500) return;
         lastFeed = now;
         radarThreat.range = Math.max(0.1, radarThreat.range - 0.2);
-        escalate('BOOST');
+        ctx.escalate('BOOST');
       }
     },
   };
@@ -1192,9 +1235,11 @@ bus.on((e) => {
   if (e.type === 'fault') {
     const f = faults[e.source as Pattern];
     if (!f) return;
-    if (e.value) begin(f);
-    else if (current === f) end('cancelled');
+    if (e.value) begin(f, true);
+    else if (active.has(f.name)) end(f.name, 'cancelled');
     return;
   }
-  current?.onEvent(e);
+  for (const run of [...active.values()]) {
+    if (active.get(run.fault.name) === run) run.fault.onEvent(e);
+  }
 });

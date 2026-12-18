@@ -1,0 +1,671 @@
+/**
+ * Shifts: the core loop. A shift is a timed watch during which faults
+ * trigger on their own. Difficulty ramps inside the shift (cautions early,
+ * criticals later). Only one fault runs at a time, with at least
+ * MIN_GAP_MS of calm between two of them.
+ * Each shift ends with a report card and pays credits into the wallet.
+ *
+ * Stakes: the ship's hull integrity carries over from shift to shift. Slow
+ * responses, mistakes and escalations wear it down (criticals much faster
+ * than cautions); at 0% the shift fails with a console blackout. Finished
+ * shifts buy routine repairs, clean shifts a lot more.
+ *
+ * The TRACES / FAILURES menus stay as a separate training mode and are
+ * locked while a shift runs.
+ */
+import { bus, el } from './utils';
+import { sfx } from './sfx';
+import { controls } from './widgets';
+import { activeFaults, cancelAllFaults, startFault, type Pattern } from './faults';
+
+/* ---- fault catalog ------------------------------------------------------ */
+
+export type Severity = 'caution' | 'critical';
+export interface FaultInfo {
+  name: Pattern;
+  label: string;
+  code: string;        // manual entry
+  severity: Severity;
+  /** Knock the procedure's controls out of position. */
+  scramble: () => void;
+}
+
+export const CATALOG: FaultInfo[] = [
+  { name: 'sawtooth', label: 'SAWTOOTH', code: 'II-1', severity: 'caution', scramble: () => {
+    controls.get('lever:MIX')?.(78);
+    controls.get('btn:AUTOPILOT')?.(false);
+  } },
+  { name: 'flatline', label: 'FLATLINE', code: 'II-2', severity: 'caution', scramble: () => {
+    controls.get('radio:BAND')?.(0); // VHF
+    controls.get('btn:DECODE')?.(false);
+    controls.get('btn:RELAY')?.(false);
+  } },
+  { name: 'spikes', label: 'HULL STRIKE', code: 'II-3', severity: 'critical', scramble: () => {
+    controls.get('tog:SHIELDS')?.(false);
+    controls.get('tog:CLOAK')?.(false);
+    controls.get('lever:MAIN')?.(65);
+    controls.get('btn:PRIORITY')?.(false);
+    controls.get('lever:RCS')?.(10);
+    controls.get('btn:TRACK')?.(false);
+  } },
+  { name: 'oscillation', label: 'RESONANCE', code: 'II-4', severity: 'critical', scramble: () => {
+    controls.get('btn:NARROW')?.(false);
+    controls.get('lever:AUX')?.(70);
+    controls.get('knob:FINE TUNE')?.(0);
+    controls.get('tog:GRAV GEN')?.(true);
+    controls.get('radio:FLIGHT MODE')?.(2); // CRUISE
+  } },
+  { name: 'drift', label: 'DRIFT', code: 'II-5', severity: 'caution', scramble: () => {
+    controls.get('ign:IGNITION')?.(2);      // ON
+    controls.get('ign:AUX IGNITION')?.(0);  // OFF: must be turned through to START
+  } },
+  { name: 'overheat', label: 'OVERHEAT', code: 'III-1', severity: 'critical', scramble: () => {
+    controls.get('lever:MAIN')?.(70);
+    controls.get('lever:MIX')?.(70);
+    controls.get('tog:SHIELDS')?.(true);
+  } },
+  { name: 'radiation', label: 'RADIATION', code: 'III-2', severity: 'critical', scramble: () => {
+    controls.get('tog:LIFE SUPP')?.(false);
+    controls.get('btn:ABORT')?.(false);
+    controls.get('knob:RF GAIN')?.(80);
+  } },
+  { name: 'fuel', label: 'FUEL MISMATCH', code: 'III-3', severity: 'caution', scramble: () => {
+    controls.get('radio:ROUTE')?.(2);        // AUTO
+    controls.get('ign:AUX IGNITION')?.(2);   // ON
+  } },
+  { name: 'collision', label: 'COLLISION', code: 'III-4', severity: 'critical', scramble: () => {
+    controls.get('radar:on')?.(false);
+    controls.get('btn:SCAN')?.(false);
+    controls.get('btn:AUTOPILOT')?.(true);
+    controls.get('lever:RCS')?.(15);
+    controls.get('radio:FLIGHT MODE')?.(2); // CRUISE
+  } },
+];
+export const info = (name: Pattern) => CATALOG.find((f) => f.name === name)!;
+
+/* ---- career storage (kept apart from control positions, so a panel reset
+        does not wipe the player's money) ----------------------------------- */
+
+const CAREER_KEY = 'atlas-vii:career:v1';
+const HISTORY_MAX = 60;
+
+/** One fault in the service log (solved, or left burning at the end of a shift). */
+export interface FaultLog {
+  at: number;                 // Date.now() when it ended
+  name: Pattern;
+  mode: 'shift' | 'training';
+  outcome: 'resolved' | 'unresolved';
+  ms: number;
+  mistakes: number;
+  grade: string | null;       // S / A / B / C, null if unresolved
+  pay: number;                // credits earned (training pays nothing)
+}
+/** One finished shift in the service log. */
+export interface ShiftLog {
+  at: number;
+  shiftNo: number;
+  durationMs: number;
+  early: boolean;
+  total: number;
+  resolved: number;
+  avgResponseMs: number | null;
+  mistakes: number;
+  damage: number;
+  grade: string;
+  basePay: number;
+  bonusPay: number;
+  pay: number;
+  failed?: boolean;           // hull reached 0%
+  hullStart?: number;
+  hullEnd?: number;           // after repairs
+}
+interface Career {
+  credits: number;
+  shifts: number;
+  bestGrade: string | null;
+  hull: number;                // hull integrity %, 0..100
+  faultLog: FaultLog[];        // newest first
+  shiftLog: ShiftLog[];        // newest first
+}
+const fresh = (): Career => ({ credits: 0, shifts: 0, bestGrade: null, hull: 100, faultLog: [], shiftLog: [] });
+const career: Career = (() => {
+  try {
+    return { ...fresh(), ...JSON.parse(localStorage.getItem(CAREER_KEY) || '{}') };
+  } catch {
+    return fresh();
+  }
+})();
+const saveCareer = () => {
+  try { localStorage.setItem(CAREER_KEY, JSON.stringify(career)); } catch { /* storage blocked */ }
+};
+
+function logFault(entry: FaultLog) {
+  career.faultLog.unshift(entry);
+  career.faultLog.length = Math.min(career.faultLog.length, HISTORY_MAX);
+  saveCareer();
+  bus.emit({ type: 'stats', source: 'fault' });
+}
+
+/** Read-only view of the service record for the statistics board. */
+export const stats = {
+  faults: (): readonly FaultLog[] => career.faultLog,
+  shifts: (): readonly ShiftLog[] => career.shiftLog,
+  shiftsWorked: () => career.shifts,
+  bestGrade: () => career.bestGrade,
+  shiftsFailed: () => career.shiftLog.filter((x) => x.failed).length,
+};
+
+/** Credits ($) earned on shifts. Nothing spends them yet. */
+export const wallet = {
+  get: () => career.credits,
+  add(amount: number, reason = 'shift') {
+    career.credits += Math.round(amount);
+    saveCareer();
+    bus.emit({ type: 'wallet', source: reason, value: career.credits });
+  },
+  /** Take credits if there are enough; false (and nothing taken) otherwise. */
+  spend(amount: number, reason = 'purchase'): boolean {
+    if (amount > career.credits) return false;
+    career.credits -= Math.round(amount);
+    saveCareer();
+    bus.emit({ type: 'wallet', source: reason, value: career.credits });
+    return true;
+  },
+};
+
+export const formatCredits = (n: number) => `$${Math.round(n).toLocaleString('en-US')}`;
+
+/** Hull integrity (%), persistent across shifts. */
+export const hull = {
+  get: () => career.hull,
+};
+let hullSavedAt = 0;
+function setHull(v: number, reason: string, save = false) {
+  const prev = career.hull;
+  career.hull = Math.max(0, Math.min(100, v));
+  if (career.hull === prev) return;
+  const now = performance.now();
+  if (save || now - hullSavedAt > 2000) { hullSavedAt = now; saveCareer(); }
+  bus.emit({ type: 'hull', source: reason, value: { hull: career.hull, delta: career.hull - prev } });
+}
+
+/* ---- tuning ------------------------------------------------------------- */
+
+const SHIFT_MS = 5 * 60 * 1000;
+const FIRST_FAULT_MS = 6000;
+const QUIET_END_MS = 25000;           // no new faults this close to the end
+const MIN_GAP_MS = 5000;              // calm between one fault ending and the next starting
+const PAR_MS: Record<Severity, number> = { caution: 35000, critical: 70000 };
+const BASE_PAY: Record<Severity, number> = { caution: 40, critical: 90 };
+const BASE_SCORE: Record<Severity, number> = { caution: 100, critical: 200 };
+const GRADE_BONUS: Record<string, number> = { S: 100, A: 50, B: 20, C: 0, D: 0 };
+const GRADES = ['S', 'A', 'B', 'C', 'D', 'F'];
+
+/* Hull wear (percentage points). A fault left alone wears the hull once its
+   grace time is up; reaching CRITICAL doubles the rate. */
+const WEAR = {
+  graceMs: { caution: 15000, critical: 10000 } as Record<Severity, number>,
+  perSec: { caution: 0.05, critical: 0.12 } as Record<Severity, number>,
+  mistake: { caution: 1, critical: 2.5 } as Record<Severity, number>,
+  criticalHit: 3,                                        // fault escalates to CRITICAL
+  unresolved: { caution: 3, critical: 6 } as Record<Severity, number>,
+  rookieScale: 0.5,                                      // first two shifts: half damage
+};
+const REPAIR = { routine: 8, clean: 20 };                // after a finished shift
+const PATCH_TO = 50;                                     // emergency repairs after a failed shift
+const BLACKOUT_MS = 3600;
+
+/* ---- shift state -------------------------------------------------------- */
+
+interface FaultRecord {
+  name: Pattern;
+  severity: Severity;
+  startedAt: number;
+  endedAt: number | null;
+  mistakes: number;
+  level: number;               // escalation level (3 = CRITICAL)
+  outcome: 'resolved' | 'unresolved' | null;
+}
+
+let running = false;
+let startedAt = 0;
+let shiftNo = 0;                       // this shift's number in the career (1 = first ever)
+let records: FaultRecord[] = [];
+let nextAt = 0;                        // when the next fault may start (none running)
+let lastName: Pattern | null = null;
+let tickTimer: number | undefined;
+let failing = false;                   // hull gone: blackout running, report pending
+let hullAtStart = 100;
+let lastTick = 0;
+
+const open = (name: Pattern) => records.find((r) => r.name === name && r.outcome === null);
+export const isShiftRunning = () => running;
+
+/** Random spacing between faults: generous early, tighter late. */
+const gap = (t: number) => Math.max(MIN_GAP_MS, t < 0.35 ? 9000 + Math.random() * 8000 : t < 0.7 ? 7000 + Math.random() * 6000 : 5000 + Math.random() * 5000);
+
+/** Pick the next fault for this point in the shift (t = 0..1). */
+function pick(t: number): FaultInfo | null {
+  const first = shiftNo <= 1;
+  const weight = (f: FaultInfo) => {
+    if (f.name === lastName) return 0;
+    if (f.severity === 'caution') return t < 0.7 ? 3 : 1;
+    // criticals: none early, a few mid-shift, most late (gentler on a first shift)
+    if (t < 0.35) return 0;
+    if (t < 0.7) return first ? 0.5 : 1;
+    return first ? 1.5 : 3;
+  };
+  const pool = CATALOG.map((f) => ({ f, w: weight(f) })).filter((x) => x.w > 0);
+  const total = pool.reduce((s, x) => s + x.w, 0);
+  if (!total) return null;
+  let r = Math.random() * total;
+  for (const x of pool) if ((r -= x.w) <= 0) return x.f;
+  return pool[pool.length - 1].f;
+}
+
+function trigger(f: FaultInfo) {
+  sfx.warn();
+  flash();
+  f.scramble();
+  startFault(f.name);
+  lastName = f.name;
+  records.push({ name: f.name, severity: f.severity, startedAt: performance.now(), endedAt: null, mistakes: 0, level: 0, outcome: null });
+}
+
+/** Take hull damage during a shift; at 0% the shift fails. */
+function damage(amount: number, reason: string) {
+  if (!running || failing || amount <= 0) return;
+  setHull(career.hull - amount * (shiftNo <= 2 ? WEAR.rookieScale : 1), reason);
+  if (career.hull <= 0) fail();
+}
+
+function tick() {
+  if (!running || failing) return;
+  const now = performance.now();
+  const dt = (now - (lastTick || now)) / 1000;
+  lastTick = now;
+  // slow response: open faults wear the hull once their grace time is up
+  for (const r of records) {
+    if (r.outcome !== null || now - r.startedAt < WEAR.graceMs[r.severity]) continue;
+    damage(WEAR.perSec[r.severity] * (r.level >= 3 ? 2 : 1) * dt, 'wear');
+    if (failing) return;
+  }
+  const elapsed = now - startedAt;
+  const t = elapsed / SHIFT_MS;
+  paintClock(Math.max(0, SHIFT_MS - elapsed));
+  if (elapsed >= SHIFT_MS) { finish(false); return; }
+  if (SHIFT_MS - elapsed < QUIET_END_MS) return;
+
+  const live = activeFaults();
+  if (live.length === 0 && now >= nextAt) {
+    const f = pick(t);
+    if (f) trigger(f);
+  }
+}
+
+// Training fixes go in the log too (they pay nothing).
+bus.on((e) => {
+  if (running || e.type !== 'fault-resolved') return;
+  const v = e.value as { ms: number; mistakes: number };
+  const name = e.source as Pattern;
+  logFault({ at: Date.now(), name, mode: 'training', outcome: 'resolved', ms: v.ms, mistakes: v.mistakes, grade: faultGrade(name, v.ms, v.mistakes), pay: 0 });
+});
+
+bus.on((e) => {
+  if (!running) return;
+  if (e.type === 'fault-escalated') {
+    const r = open(e.source as Pattern);
+    if (!r) return;
+    r.mistakes++;
+    r.level = Number(e.value);
+    damage(WEAR.mistake[r.severity] + (r.level >= 3 ? WEAR.criticalHit : 0), 'mistake');
+  }
+  if (e.type === 'fault-ended') {
+    const r = open(e.source as Pattern);
+    if (!r) return;
+    r.endedAt = performance.now();
+    r.outcome = e.value === 'resolved' ? 'resolved' : 'unresolved';
+    const ms = r.endedAt - r.startedAt;
+    if (r.outcome === 'resolved') {
+      logFault({ at: Date.now(), name: r.name, mode: 'shift', outcome: 'resolved', ms, mistakes: r.mistakes, grade: faultGrade(r.name, ms, r.mistakes), pay: faultPay(r.severity, ms, r.mistakes) });
+    } else {
+      logFault({ at: Date.now(), name: r.name, mode: 'shift', outcome: 'unresolved', ms, mistakes: r.mistakes, grade: null, pay: 0 });
+    }
+    if (activeFaults().length === 0) {
+      nextAt = performance.now() + gap((performance.now() - startedAt) / SHIFT_MS);
+    }
+  }
+});
+
+export function startShift() {
+  if (running) return;
+  cancelAllFaults();              // leave training mode
+  running = true;
+  shiftNo = career.shifts + 1;
+  records = [];
+  lastName = null;
+  failing = false;
+  lastTick = 0;
+  hullAtStart = career.hull;
+  startedAt = performance.now();
+  nextAt = startedAt + FIRST_FAULT_MS;
+  document.body.classList.add('shift-running');
+  sfx.clunk();
+  bus.emit({ type: 'shift', source: 'shift', value: 'started' });
+  window.clearInterval(tickTimer);
+  tickTimer = window.setInterval(tick, 250);
+  tick();
+}
+
+/** Hull at 0%: black the console out, then file the failed shift. */
+function fail() {
+  if (failing) return;
+  failing = true;
+  window.clearInterval(tickTimer);
+  cancelAllFaults();   // the fault-ended handler logs them as unsolved
+  blackout();
+  window.setTimeout(() => finish(false, true), BLACKOUT_MS);
+}
+
+/** End the shift (time up, the operator stands down early, or the hull failed). */
+export function finish(early: boolean, failed = false) {
+  if (!running) return;
+  if (failing && !failed) return;   // the blackout is already filing it
+  if (!failed) {
+    // whatever is still burning costs hull...
+    for (const r of records) if (r.outcome === null) damage(WEAR.unresolved[r.severity], 'unresolved');
+    if (failing) return;   // ...and that breached it: the blackout files the shift
+  }
+  // ...and counts against the operator
+  const now = performance.now();
+  const burning = records.filter((r) => r.outcome === null);
+  for (const r of burning) { r.outcome = 'unresolved'; r.endedAt = now; }
+  running = false;
+  failing = false;
+  window.clearInterval(tickTimer);
+  cancelAllFaults();
+  for (const r of burning) logFault({ at: Date.now(), name: r.name, mode: 'shift', outcome: 'unresolved', ms: now - r.startedAt, mistakes: r.mistakes, grade: null, pay: 0 });
+  document.body.classList.remove('shift-running');
+
+  const report = grade(records, early, now - startedAt, failed);
+  // hull: what this shift cost, then repairs
+  report.hullStart = hullAtStart;
+  report.damage = Math.round((hullAtStart - career.hull) * 10) / 10;
+  const clean = !early && !failed && report.total > 0 && report.mistakes === 0 && report.resolved === report.total;
+  report.repair = failed ? PATCH_TO - career.hull : early ? 0 : clean ? REPAIR.clean : REPAIR.routine;
+  report.repairKind = failed ? 'EMERGENCY PATCH' : clean ? 'CLEAN SHIFT REPAIRS' : early ? 'NONE (STOOD DOWN)' : 'ROUTINE REPAIRS';
+  setHull(failed ? PATCH_TO : career.hull + report.repair, 'repair', true);
+  report.hullEnd = career.hull;
+  career.shifts = shiftNo;
+  career.shiftLog.unshift({
+    at: Date.now(), shiftNo, durationMs: report.durationMs, early, total: report.total, resolved: report.resolved,
+    avgResponseMs: report.avgResponseMs, mistakes: report.mistakes, damage: report.damage, grade: report.grade,
+    basePay: report.basePay, bonusPay: report.bonusPay, pay: report.pay,
+    failed, hullStart: report.hullStart, hullEnd: report.hullEnd,
+  });
+  career.shiftLog.length = Math.min(career.shiftLog.length, HISTORY_MAX);
+  if (report.grade !== '—' && report.grade !== 'F' && (!career.bestGrade || GRADES.indexOf(report.grade) < GRADES.indexOf(career.bestGrade))) career.bestGrade = report.grade;
+  saveCareer();
+  if (report.pay > 0) wallet.add(report.pay, 'shift');
+  bus.emit({ type: 'shift', source: 'shift', value: 'ended' });
+  bus.emit({ type: 'stats', source: 'shift' });
+  showReport(report);
+}
+
+/* ---- scoring ------------------------------------------------------------ */
+
+/** 0..1: 1 = solved in half the par time or faster. */
+const speedOf = (severity: Severity, ms: number) => { const par = PAR_MS[severity]; return Math.max(0, Math.min(1, (par - ms) / (par / 2))); };
+
+/** Credits a fault solved on shift pays. */
+function faultPay(severity: Severity, ms: number, mistakes: number): number {
+  const base = BASE_PAY[severity];
+  return Math.round(Math.max(base * 0.25, base * (1 + 0.5 * speedOf(severity, ms)) - mistakes * 10));
+}
+
+/** Grade one cleared fault: S / A / B / C from response time and mistakes. */
+export function faultGrade(name: Pattern, ms: number, mistakes: number): string {
+  const par = PAR_MS[info(name).severity];
+  if (mistakes === 0 && ms <= par / 2) return 'S';
+  if (mistakes <= 1 && ms <= par) return 'A';
+  if (mistakes <= 2) return 'B';
+  return 'C';
+}
+
+interface Report {
+  shiftNo: number;
+  early: boolean;
+  durationMs: number;
+  total: number;
+  resolved: number;
+  avgResponseMs: number | null;
+  mistakes: number;
+  damage: number;      // hull integrity lost this shift (percentage points)
+  failed: boolean;
+  hullStart: number;
+  hullEnd: number;
+  repair: number;
+  repairKind: string;
+  grade: string;
+  basePay: number;
+  bonusPay: number;
+  pay: number;
+  lines: { label: string; code: string; severity: Severity; outcome: string; ms: number; mistakes: number; pay: number }[];
+}
+
+function grade(list: FaultRecord[], early: boolean, durationMs: number, failed: boolean): Report {
+  let score = 0, maxScore = 0, basePay = 0, mistakes = 0, respSum = 0, resolved = 0;
+  const lines: Report['lines'] = [];
+  for (const r of list) {
+    const ms = (r.endedAt ?? performance.now()) - r.startedAt;
+    mistakes += r.mistakes;
+    maxScore += BASE_SCORE[r.severity] * 1.5;
+    let pay = 0;
+    if (r.outcome === 'resolved') {
+      resolved++;
+      respSum += ms;
+      score += Math.max(0, BASE_SCORE[r.severity] * (1 + 0.5 * speedOf(r.severity, ms)) - r.mistakes * 30);
+      pay = faultPay(r.severity, ms, r.mistakes);
+    }
+    pay = Math.round(pay);
+    basePay += pay;
+    lines.push({ label: info(r.name).label, code: info(r.name).code, severity: r.severity, outcome: r.outcome === 'resolved' ? 'RESOLVED' : 'UNRESOLVED', ms, mistakes: r.mistakes, pay });
+  }
+  const ratio = maxScore ? score / maxScore : 0;
+  let g = '—';
+  if (list.length) {
+    g = ratio >= 0.8 && mistakes === 0 && resolved === list.length ? 'S'
+      : ratio >= 0.65 ? 'A' : ratio >= 0.45 ? 'B' : ratio >= 0.25 ? 'C' : 'D';
+    if (early && g === 'S') g = 'A';  // standing down early never earns top marks
+  }
+  if (failed) g = 'F';
+  const bonusPay = early || failed ? 0 : GRADE_BONUS[g] ?? 0;
+  return {
+    shiftNo, early, durationMs, total: list.length, resolved,
+    avgResponseMs: resolved ? respSum / resolved : null,
+    mistakes, damage: 0, failed, hullStart: 0, hullEnd: 0, repair: 0, repairKind: '', grade: g,
+    basePay, bonusPay, pay: basePay + bonusPay, lines,
+  };
+}
+
+/* ---- UI ----------------------------------------------------------------- */
+
+let clockText: HTMLElement | null = null;
+const mmss = (ms: number) => { const s = Math.ceil(ms / 1000); return `${Math.floor(s / 60)}:${String(s % 60).padStart(2, '0')}`; };
+const secs = (ms: number) => `${Math.round(ms / 1000)} s`;
+
+function paintClock(leftMs: number) {
+  if (clockText) clockText.textContent = mmss(leftMs);
+}
+
+function flash() {
+  const f = el('div', { class: 'screen-flash' });
+  f.addEventListener('animationend', () => f.remove());
+  document.body.append(f);
+}
+
+/** Hull gone: the console browns out and dies, with a breach klaxon. */
+function blackout() {
+  const overlay = el('div', { class: 'hull-blackout' }, [
+    el('div', { class: 'hb-text' }, [
+      el('span', { class: 'hb-title', textContent: 'HULL BREACH' }),
+      el('span', { class: 'hb-sub', textContent: 'INTEGRITY 0% · SHIFT FAILED' }),
+    ]),
+  ]);
+  document.body.classList.add('blackout');
+  document.body.append(overlay);
+  sfx.breach();
+  window.setTimeout(() => {
+    overlay.classList.add('fading');
+    document.body.classList.remove('blackout');
+    window.setTimeout(() => overlay.remove(), 600);
+  }, BLACKOUT_MS);
+}
+
+/** Top-bar hull integrity meter. */
+export function createHullMeter(): HTMLElement {
+  const chip = el('div', { class: 'hull-meter', title: 'Ship integrity · carries over between shifts' });
+  const bar = el('span', { class: 'hm-fill' });
+  const val = el('span', { class: 'hm-val' });
+  chip.append(el('span', { class: 'hm-label', textContent: 'INTEGRITY' }), el('span', { class: 'hm-bar' }, [bar]), val);
+  const paint = () => {
+    const h = career.hull;
+    bar.style.width = `${h}%`;
+    val.textContent = `${h.toFixed(1)}%`;
+    chip.dataset.level = h >= 70 ? 'ok' : h >= 35 ? 'warn' : 'danger';
+  };
+  bus.on((e) => {
+    if (e.type !== 'hull') return;
+    paint();
+    const delta = (e.value as { delta: number }).delta;
+    // a visible jolt for real hits (not the slow wear ticks)
+    if (delta <= -0.5 || delta >= 0.5) {
+      chip.classList.remove('hit', 'heal');
+      void chip.offsetWidth;
+      chip.classList.add(delta < 0 ? 'hit' : 'heal');
+    }
+  });
+  paint();
+  return chip;
+}
+
+/** Top-bar START SHIFT / countdown button. Click twice to stand down early. */
+export function createShiftButton(): HTMLElement {
+  const btn = el('button', { class: 'chip-btn shift-btn', type: 'button' });
+  let confirmTimer: number | undefined;
+  let confirming = false;
+  const paint = () => {
+    btn.classList.toggle('running', running);
+    btn.classList.toggle('confirm', confirming);
+    if (!running) {
+      btn.innerHTML = '<span class="sh-icon">▶</span> START SHIFT';
+      btn.title = 'Start a 5-minute watch: faults trigger on their own';
+      clockText = null;
+    } else if (confirming) {
+      btn.innerHTML = '<span class="sh-icon">■</span> END SHIFT?';
+      btn.title = 'Click again to stand down early';
+    } else {
+      btn.innerHTML = '<span class="sh-icon sh-rec">●</span> SHIFT <span class="sh-clock"></span>';
+      btn.title = 'On watch · click to end the shift early';
+      clockText = btn.querySelector('.sh-clock');
+      paintClock(Math.max(0, SHIFT_MS - (performance.now() - startedAt)));
+    }
+  };
+  btn.addEventListener('click', () => {
+    if (failing) return;
+    if (!running) { startShift(); return; }
+    if (!confirming) {
+      confirming = true;
+      sfx.tick();
+      paint();
+      confirmTimer = window.setTimeout(() => { confirming = false; paint(); }, 3000);
+      return;
+    }
+    window.clearTimeout(confirmTimer);
+    confirming = false;
+    finish(true);
+  });
+  bus.on((e) => { if (e.type === 'shift') { confirming = false; window.clearTimeout(confirmTimer); paint(); } });
+  paint();
+  return btn;
+}
+
+/** Top-bar credit counter. */
+export function createWalletChip(): HTMLElement {
+  const chip = el('div', { class: 'wallet-chip', title: 'Credits earned on shifts' });
+  const val = el('span', { class: 'wl-val', textContent: formatCredits(wallet.get()) });
+  chip.append(el('span', { class: 'wl-label', textContent: 'CREDITS' }), val);
+  bus.on((e) => {
+    if (e.type !== 'wallet') return;
+    const prev = Number(val.dataset.n ?? wallet.get());
+    const next = Number(e.value);
+    val.textContent = formatCredits(next);
+    val.dataset.n = String(next);
+    if (next !== prev) {
+      const pop = el('span', { class: `wl-pop ${next > prev ? 'up' : 'down'}`, textContent: `${next > prev ? '+' : '−'}${formatCredits(Math.abs(next - prev))}` });
+      pop.addEventListener('animationend', () => pop.remove());
+      chip.append(pop);
+    }
+  });
+  val.dataset.n = String(wallet.get());
+  return chip;
+}
+
+function showReport(r: Report) {
+  const overlay = el('div', { class: 'shift-report' });
+  const card = el('div', { class: 'sr-card', role: 'dialog', ariaLabel: 'End of shift report' } as any);
+  const row = (k: string, v: string) => el('div', { class: 'sr-row' }, [el('span', { class: 'sr-k', textContent: k }), el('span', { class: 'sr-dots' }), el('span', { class: 'sr-v', textContent: v })]);
+
+  card.append(
+    el('div', { class: 'sr-head' }, [
+      el('div', { class: 'sr-title', textContent: 'END OF SHIFT REPORT' }),
+      el('div', { class: 'sr-sub', textContent: `ATLAS-VII · WATCH Nº ${String(r.shiftNo).padStart(3, '0')} · ${mmss(r.durationMs)}${r.failed ? ' · HULL BREACH — SHIFT FAILED' : r.early ? ' · STOOD DOWN EARLY' : ''}` }),
+    ]),
+    el('div', { class: `sr-grade g-${r.grade === '—' ? 'none' : r.grade}`, textContent: r.grade }),
+    row('FAULTS HANDLED', `${r.resolved} / ${r.total}`),
+    row('AVG RESPONSE', r.avgResponseMs == null ? '—' : secs(r.avgResponseMs)),
+    row('MISTAKES', String(r.mistakes)),
+    row('HULL DAMAGE', `−${r.damage.toFixed(1)}%`),
+    row(`HULL · ${r.repairKind}`, `${r.hullStart.toFixed(1)}% → ${r.hullEnd.toFixed(1)}%`),
+  );
+  if (r.failed) card.classList.add('failed');
+
+  if (r.lines.length) {
+    const log = el('div', { class: 'sr-log' });
+    for (const l of r.lines) {
+      log.append(el('div', { class: `sr-line ${l.outcome === 'RESOLVED' ? 'ok' : 'bad'} sev-${l.severity}` }, [
+        el('span', { class: 'sr-code', textContent: l.code }),
+        el('span', { class: 'sr-name', textContent: l.label }),
+        el('span', { class: 'sr-meta', textContent: l.outcome === 'RESOLVED' ? `${secs(l.ms)} · ${l.mistakes} err` : 'UNRESOLVED' }),
+        el('span', { class: 'sr-pay', textContent: l.pay ? `+${formatCredits(l.pay)}` : '—' }),
+      ]));
+    }
+    card.append(log);
+  } else {
+    card.append(el('div', { class: 'sr-empty', textContent: 'No faults logged this watch.' }));
+  }
+
+  card.append(
+    el('div', { class: 'sr-pay-box' }, [
+      row('FAULT PAY', formatCredits(r.basePay)),
+      row(`GRADE BONUS${r.early || r.failed ? ' (forfeit)' : ''}`, formatCredits(r.bonusPay)),
+      el('div', { class: 'sr-total' }, [el('span', { textContent: 'SHIFT PAY' }), el('span', { textContent: formatCredits(r.pay) })]),
+      el('div', { class: 'sr-balance', textContent: `Balance ${formatCredits(wallet.get())}` }),
+    ]),
+  );
+
+  const close = el('button', { class: 'sr-btn sr-close', type: 'button', textContent: 'CLOSE' });
+  const again = el('button', { class: 'sr-btn sr-again', type: 'button', textContent: '▶ NEXT SHIFT' });
+  const dismiss = () => { overlay.classList.add('closing'); window.setTimeout(() => overlay.remove(), 180); document.removeEventListener('keydown', onKey); };
+  const onKey = (ev: KeyboardEvent) => { if (ev.key === 'Escape') dismiss(); };
+  close.addEventListener('click', () => { sfx.tick(); dismiss(); });
+  again.addEventListener('click', () => { dismiss(); startShift(); });
+  document.addEventListener('keydown', onKey);
+  card.append(el('div', { class: 'sr-actions' }, [close, again]));
+
+  overlay.append(card);
+  document.body.append(overlay);
+  sfx.beep();
+  window.setTimeout(() => sfx.clunk(), 450); // the grade stamp lands
+  close.focus();
+}

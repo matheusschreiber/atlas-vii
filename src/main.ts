@@ -10,6 +10,7 @@ import {
 } from './widgets';
 import { createGuidebook } from './guidebook';
 import { findControl, spotlight } from './locate';
+import { CATALOG, createHullMeter, createShiftButton, createWalletChip, hull, type FaultInfo } from './shift';
 
 const app = document.querySelector<HTMLDivElement>('#app')!;
 
@@ -46,61 +47,18 @@ function makeConsole() {
   ]);
   clockEl = topBar.querySelector('#clock') as HTMLElement;
   const actions = topBar.querySelector('.top-actions') as HTMLElement;
-  // Test triggers for the trace faults (manual chapter II). Each one flashes
-  // the screen and knocks its procedure's controls out of position, so the
+  // Training triggers (manual chapters II and III). Each one flashes the
+  // screen and knocks its procedure's controls out of position, so the
   // operator has to work through the manual entry to clear it.
-  const sawBtn = faultTrigger('sawtooth', 'SAWTOOTH', 'II-1', 'caution', () => {
-    controls.get('lever:MIX')?.(78);
-    controls.get('btn:AUTOPILOT')?.(false);
-  });
-  const flatBtn = faultTrigger('flatline', 'FLATLINE', 'II-2', 'caution', () => {
-    controls.get('radio:BAND')?.(0); // VHF
-    controls.get('btn:DECODE')?.(false);
-    controls.get('btn:RELAY')?.(false);
-  });
-  const hullBtn = faultTrigger('spikes', 'HULL STRIKE', 'II-3', 'critical', () => {
-    controls.get('tog:SHIELDS')?.(false);
-    controls.get('tog:CLOAK')?.(false);
-    controls.get('lever:MAIN')?.(65);
-    controls.get('btn:PRIORITY')?.(false);
-    controls.get('lever:RCS')?.(10);
-    controls.get('btn:TRACK')?.(false);
-  });
-  const oscBtn = faultTrigger('oscillation', 'RESONANCE', 'II-4', 'critical', () => {
-    controls.get('btn:NARROW')?.(false);
-    controls.get('lever:AUX')?.(70);
-    controls.get('knob:FINE TUNE')?.(0);
-    controls.get('tog:GRAV GEN')?.(true);
-    controls.get('radio:FLIGHT MODE')?.(2); // CRUISE
-  });
-  const driftBtn = faultTrigger('drift', 'DRIFT', 'II-5', 'caution', () => {
-    controls.get('ign:IGNITION')?.(2);      // ON
-    controls.get('ign:AUX IGNITION')?.(0);  // OFF: must be turned through to START
-  });
-  const heatBtn = faultTrigger('overheat', 'OVERHEAT', 'III-1', 'critical', () => {
-    controls.get('lever:MAIN')?.(70);
-    controls.get('lever:MIX')?.(70);
-    controls.get('tog:SHIELDS')?.(true);
-  });
-  const radBtn = faultTrigger('radiation', 'RADIATION', 'III-2', 'critical', () => {
-    controls.get('tog:LIFE SUPP')?.(false);
-    controls.get('btn:ABORT')?.(false);
-    controls.get('knob:RF GAIN')?.(80);
-  });
-  const fuelBtn = faultTrigger('fuel', 'FUEL MISMATCH', 'III-3', 'caution', () => {
-    controls.get('radio:ROUTE')?.(2);        // AUTO
-    controls.get('ign:AUX IGNITION')?.(2);   // ON
-  });
-  const colBtn = faultTrigger('collision', 'COLLISION', 'III-4', 'critical', () => {
-    controls.get('radar:on')?.(false);
-    controls.get('btn:SCAN')?.(false);
-    controls.get('btn:AUTOPILOT')?.(true);
-    controls.get('lever:RCS')?.(15);
-    controls.get('radio:FLIGHT MODE')?.(2); // CRUISE
-  });
+  const trigger = (f: FaultInfo) => faultTrigger(f.name, f.label, f.code, f.severity, f.scramble);
+  const traces = CATALOG.filter((f) => f.code.startsWith('II-')).map(trigger);
+  const failures = CATALOG.filter((f) => f.code.startsWith('III-')).map(trigger);
   actions.append(
-    faultMenu('TRACES', 'Manual ch. II · Signal trace patterns', [sawBtn, flatBtn, hullBtn, oscBtn, driftBtn]),
-    faultMenu('FAILURES', 'Manual ch. III · Failure procedures', [heatBtn, radBtn, fuelBtn, colBtn]),
+    faultMenu('TRACES', 'Manual ch. II · Signal trace patterns', traces),
+    faultMenu('FAILURES', 'Manual ch. III · Failure procedures', failures),
+    createHullMeter(),
+    createWalletChip(),
+    createShiftButton(),
   );
 
   console_.append(topBar);
@@ -753,8 +711,19 @@ function bottomStrip(): HTMLElement {
   const strip = el('div', { class: 'bottom-strip' });
   const ticker = el('div', { class: 'ticker' });
   const tickerInner = el('div', { class: 'ticker-inner' });
-  const msg = ' ◇ ALL SYSTEMS NOMINAL ◇ HULL INTEGRITY 98.4% ◇ SOLAR ARRAY ALIGNED ◇ COMMS LINK STABLE ◇ CREW: 04/04 ◇ FUEL RESERVE 88% ◇ COURSE: 341.2° ◇ VELOCITY: 7.4 km/s ◇ ';
-  tickerInner.textContent = msg.repeat(4);
+  // the hull figure is live (see shift.ts); the rest is flavour
+  let shown = '';
+  const paintTicker = () => {
+    const h = hull.get();
+    const text = h.toFixed(1);
+    if (text === shown) return;
+    shown = text;
+    const state = h >= 70 ? 'ALL SYSTEMS NOMINAL' : h >= 35 ? 'HULL DAMAGE REPORTED' : 'WARNING · HULL CRITICAL';
+    const msg = ` ◇ ${state} ◇ HULL INTEGRITY ${text}% ◇ SOLAR ARRAY ALIGNED ◇ COMMS LINK STABLE ◇ CREW: 04/04 ◇ FUEL RESERVE 88% ◇ COURSE: 341.2° ◇ VELOCITY: 7.4 km/s ◇ `;
+    tickerInner.textContent = msg.repeat(4);
+  };
+  paintTicker();
+  bus.on((e) => { if (e.type === 'hull') paintTicker(); });
   ticker.append(tickerInner);
   // one slim row: a rivet at each end of the ticker
   strip.append(el('span', { class: 'rivet' }), ticker, el('span', { class: 'rivet' }));
@@ -799,22 +768,30 @@ function alertLed(label: string, color: 'green' | 'amber', event: string): HTMLE
   return cell;
 }
 
-/** HULL status lamp: amber slow blink normally, red fast blink during a hull strike. */
+/** HULL status lamp, driven by hull integrity: green ≥ 70 %, amber (slow blink)
+    below, red (fast blink) under 35 % or while debris is striking the hull. */
 function hullLed(): HTMLElement {
-  const cell = led({ label: 'HULL', color: 'amber', blink: 'slow' });
+  const cell = led({ label: 'HULL', color: 'green' });
   const dot = cell.querySelector('.led') as HTMLElement;
+  let striking = false;
+  const paint = () => {
+    const h = hull.get();
+    const level = striking || h < 35 ? 'red' : h < 70 ? 'amber' : 'green';
+    for (const c of ['green', 'amber', 'red']) cell.classList.toggle(`c-${c}`, c === level);
+    dot.classList.toggle('b-fast', level === 'red');
+    dot.classList.toggle('b-slow', level === 'amber');
+    dot.classList.toggle('b-off', level === 'green');
+    cell.title = `Hull integrity ${h.toFixed(1)}%`;
+  };
   bus.on((e) => {
-    if (e.type !== 'hull-alert') return;
-    const on = Boolean(e.value);
-    cell.classList.toggle('c-red', on);
-    cell.classList.toggle('c-amber', !on);
-    dot.classList.toggle('b-fast', on);
-    dot.classList.toggle('b-slow', !on);
+    if (e.type === 'hull-alert') { striking = Boolean(e.value); paint(); }
+    if (e.type === 'hull') paint();
   });
+  paint();
   return cell;
 }
 
-/** Top-bar test button that starts/cancels one trace fault (state is remembered). */
+/** Training button that starts/cancels one fault (state is remembered). */
 function faultTrigger(name: string, label: string, code: string, severity: string, scramble: () => void): HTMLElement {
   const btn = el('button', { class: `fault-item sev-${severity}`, type: 'button', role: 'menuitemcheckbox' } as any);
   btn.dataset.label = label;

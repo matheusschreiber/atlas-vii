@@ -139,6 +139,27 @@ export const sfx = {
     src.connect(filter).connect(g).connect(a.destination);
     src.start();
   },
+  /** A fault cleared: a rising chime, with an extra sparkle note when clean. */
+  resolved(clean: boolean) {
+    const notes = clean ? [784, 988, 1175, 1568] : [784, 988, 1175];
+    notes.forEach((f, i) => setTimeout(() => {
+      tone({ freq: f, type: 'sine', duration: 0.14, gain: 0.06, release: 0.25 });
+      tone({ freq: f * 2, type: 'triangle', duration: 0.06, gain: 0.015, release: 0.15 });
+    }, i * 95));
+    // the rubber stamp landing
+    setTimeout(() => { tone({ freq: 70, type: 'triangle', duration: 0.07, gain: 0.1 }); noise(0.07, 0.05, 300); }, 380);
+  },
+  /** Hull breach: a dying klaxon, a deep boom and the power winding down. */
+  breach() {
+    for (let i = 0; i < 3; i++) {
+      setTimeout(() => tone({ freq: 520, freqEnd: 300, type: 'sawtooth', duration: 0.35, gain: 0.06 }), i * 420);
+    }
+    setTimeout(() => {
+      tone({ freq: 60, freqEnd: 28, type: 'sine', duration: 0.9, gain: 0.16, release: 0.4 });
+      noise(0.6, 0.09, 220);
+    }, 1300);
+    setTimeout(() => tone({ freq: 420, freqEnd: 40, type: 'triangle', duration: 1.4, gain: 0.05, release: 0.3 }), 1500);
+  },
   /** Telephone touch-tone (DTMF): every keypad key has its own pair of tones. */
   dtmf(key: string) {
     const ROWS = [697, 770, 852, 941];
