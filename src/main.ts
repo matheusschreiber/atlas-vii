@@ -421,7 +421,7 @@ function radarDisplay(): HTMLElement {
   power.append(el('span', { class: 'radar-power-led' }), el('span', { class: 'radar-power-txt' }));
   const header = el('div', { class: 'radar-header' }, [
     power,
-    el('span', { textContent: 'ACTIVE RADAR' }),
+    el('span', { class: 'radar-title', textContent: 'ACTIVE RADAR' }),
     el('span', { class: 'radar-status', textContent: 'SCANNING' }),
   ]);
   const screen = el('div', { class: 'radar-screen' });
@@ -521,7 +521,8 @@ function globeDisplay(): HTMLElement {
   const next = el('button', { class: 'globe-nav', type: 'button', textContent: '›', ariaLabel: 'Next planet' } as any);
   const power = el('button', { class: 'globe-power', type: 'button', ariaLabel: 'Globe power' } as any);
   power.append(el('span', { class: 'radar-power-led' }), el('span', { class: 'radar-power-txt' }));
-  const header = el('div', { class: 'globe-header' }, [power, previous, title, planetName, next]);
+  const selector = el('div', { class: 'globe-selector' }, [previous, planetName, next]);
+  const header = el('div', { class: 'globe-header' }, [power, title, selector]);
   const screen = el('div', { class: 'globe-screen' });
   const svg = document.createElementNS('http://www.w3.org/2000/svg', 'svg');
   svg.setAttribute('viewBox', '0 0 200 150');

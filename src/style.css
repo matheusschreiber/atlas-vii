@@ -1965,15 +1965,24 @@ body {
 }
 .radar-header {
   display: flex;
+  flex-wrap: wrap;
   justify-content: space-between;
   align-items: center;
+  gap: 4px;
   margin: 0 3px 5px;
   color: #a7c7ae;
   font-family: var(--font-mono);
   font-size: 8px;
   letter-spacing: 1.5px;
 }
-.radar-status { color: var(--tube-green); text-shadow: 0 0 6px rgba(85,224,154,.8); }
+.radar-title {
+  flex: 1 1 auto;
+  min-width: 0;
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+.radar-status { margin-left: auto; white-space: nowrap; color: var(--tube-green); text-shadow: 0 0 6px rgba(85,224,154,.8); }
 .radar-screen {
   position: relative;
   height: 150px;
@@ -2012,7 +2021,9 @@ body {
 }
 .globe-header {
   display: flex;
+  flex-wrap: wrap;
   justify-content: flex-start;
+  align-items: center;
   gap: 4px;
   margin: 0 3px 5px;
   color: #a7c7ae;
@@ -2020,7 +2031,21 @@ body {
   font-size: 8px;
   letter-spacing: 1.5px;
 }
-.globe-title { flex: 1; }
+.globe-title {
+  flex: 1 1 auto;
+  min-width: 0;
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+.globe-selector {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  margin-left: auto;
+  white-space: nowrap;
+}
+.globe-nav { flex-shrink: 0; }
 .planet-name { color: var(--tube-amber); text-shadow: 0 0 5px rgba(255,179,61,.65); }
 .globe-nav {
   width: 18px;
@@ -2231,6 +2256,8 @@ body {
 /* Radar power switch (state is remembered) */
 .radar-power, .globe-power {
   display: inline-flex;
+  flex-shrink: 0;
+  white-space: nowrap;
   align-items: center;
   gap: 4px;
   padding: 1px 6px 1px 4px;
