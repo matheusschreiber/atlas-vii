@@ -1,6 +1,6 @@
 import './style.css';
 import { sfx } from './sfx';
-import { initLayout } from './layout';
+import { initLayout, isEditingLayout, setEditingLayout } from './layout';
 import { el, bus, cabinPower } from './utils';
 import { persist } from './persist';
 import { core, fuelSensor, isFaultActive, radarThreat, traceFault } from './faults';
@@ -838,6 +838,33 @@ function faultTrigger(name: string, label: string, code: string, severity: strin
   return btn;
 }
 
+/** Right-edge tab (same look as the left ones) that switches the layout edit mode on and off. Key: E. */
+function createEditTab(): HTMLElement {
+  const tab = el('button', { class: 'side-handle edit-tab', type: 'button', ariaLabel: 'Toggle layout edit mode (E)' } as any, [
+    el('span', { class: 'guide-handle-icon', innerHTML: '<svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3.5" y="3.5" width="7" height="7" rx="1"/><rect x="13.5" y="3.5" width="7" height="7" rx="1"/><rect x="3.5" y="13.5" width="7" height="7" rx="1"/><path d="M14 17h6M17 14v6"/></svg>' }),
+    el('span', { class: 'guide-handle-label', textContent: 'EDIT' }),
+    el('span', { class: 'guide-handle-key', textContent: 'E' }),
+  ]);
+  const toggle = () => {
+    const on = !isEditingLayout();
+    setEditingLayout(on);
+    sfx.slide(on);
+    if (on) {
+      // put the manual and any open drawer away (then let their handles show again)
+      bus.emit({ type: 'side-drawer', source: 'edit', value: true });
+      bus.emit({ type: 'side-drawer', source: 'edit', value: false });
+    }
+  };
+  tab.addEventListener('click', toggle);
+  window.addEventListener('keydown', (e) => {
+    const typing = (e.target as HTMLElement)?.closest?.('input, textarea, [contenteditable]');
+    if (typing || e.ctrlKey || e.metaKey || e.altKey) return;
+    if (e.key.toLowerCase() === 'e') toggle();
+  });
+  bus.on((e) => { if (e.type === 'layout-edit') tab.classList.toggle('active', Boolean(e.value)); });
+  return tab;
+}
+
 /** Left-edge tray holding the training triggers. Locked on shift. */
 function createTriggersDrawer(groups: { title: string; caption: string; items: HTMLElement[] }[]): HTMLElement {
   const d = createSideDrawer({
@@ -936,6 +963,7 @@ initFaultFx();
 initFeedback();
 initCabin();
 initClearance();
+document.body.appendChild(createEditTab());
 // a side drawer opening puts the manual away
 bus.on((e) => { if (e.type === 'side-drawer' && e.value) guidebook.close(); });
 

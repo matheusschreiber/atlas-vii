@@ -4692,3 +4692,30 @@ body .console.ffx-sputter { animation: ffx-sputter 0.7s steps(1); }
   50% { transform: rotate(1.2deg); }
 }
 @media (prefers-reduced-motion: reduce) { .cabin-dark .offwatch-sign { animation: none; } }
+
+/* EDIT tab: the left tabs' look, mirrored onto the right edge; toggles layout edit mode */
+.side-handle.edit-tab {
+  position: fixed;
+  z-index: 901;
+  left: auto;
+  right: 0;
+  top: 50%;
+  translate: 0 -50%;
+  margin: 0 -1px 0 0;
+  border-radius: 12px 0 0 12px;
+  border-left: 1px solid #050707;
+  border-right: 0;
+  background:
+    repeating-linear-gradient(180deg, rgba(255, 255, 255, 0.03) 0 1px, transparent 1px 3px),
+    linear-gradient(270deg, #1b2123, #4d5759 45%, #262e31 80%, #151a1c);
+  box-shadow: inset 0 1px 0 #a2aca7, inset 1px 0 0 #7d8885, -4px 4px 10px rgba(0, 0, 0, 0.7);
+  cursor: pointer;
+}
+.side-handle.edit-tab:hover { transform: translateX(-3px); }
+.side-handle.edit-tab:active { transform: scaleX(0.94); transform-origin: right; }
+.side-handle.edit-tab.active .guide-handle-icon svg { stroke: var(--tube-green); filter: drop-shadow(0 0 3px rgba(85, 224, 154, 0.8)); }
+.side-handle.edit-tab.active .guide-handle-label { color: var(--tube-green); text-shadow: 0 0 6px rgba(85, 224, 154, 0.7); }
+/* editing works on a dark cabin too: tiles take the drag, the off-watch sign steps aside */
+.edit-layout .tile.powered-off { pointer-events: auto; }
+.edit-layout .offwatch-sign { opacity: 0 !important; visibility: hidden !important; pointer-events: none !important; }
+.edit-layout .tile-tag, .edit-layout .tile-resize { z-index: 41; }   /* above RESTRICTED plates */
