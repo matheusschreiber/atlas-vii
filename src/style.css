@@ -3547,30 +3547,13 @@ body {
 .st-page .side-sub { font-family: 'IM Fell English', Georgia, serif; font-style: italic; font-size: 12px; letter-spacing: 0.3px; color: var(--ink-soft); }
 
 /* career totals: handwritten entries on dotted leaders */
-.st-totals { display: grid; grid-template-columns: 1fr 1fr; column-gap: 22px; row-gap: 0; }
+.st-totals { display: grid; grid-template-columns: 1fr; row-gap: 6px; }
 .st-tile { display: flex; align-items: baseline; gap: 6px; padding: 1px 0; border-bottom: 1px solid rgba(43, 29, 18, 0.12); }
 .st-tile-k { order: 0; font-family: var(--label); font-size: 12px; letter-spacing: 1px; color: var(--ink-soft); }
 .st-tile::after { content: ''; order: 1; flex: 1; border-bottom: 1px dotted rgba(43, 29, 18, 0.45); transform: translateY(-3px); }
 .st-tile-v { order: 2; font-family: var(--hand); font-size: 22px; line-height: 1.05; color: var(--ink-blue); font-variant-numeric: normal; }
 .st-tile.st-money .st-tile-v { color: var(--ink-green); }
 .st-tile.st-warn .st-tile-v { color: var(--ink-red); }
-
-/* index tabs, like card dividers */
-.st-tabs { display: flex; gap: 6px; border-bottom: 1.5px solid rgba(43, 29, 18, 0.55); }
-.st-tab {
-  padding: 5px 14px 3px;
-  border: 1px solid rgba(43, 29, 18, 0.4);
-  border-bottom: 0;
-  border-radius: 6px 6px 0 0;
-  background: rgba(43, 29, 18, 0.07);
-  font-family: var(--label);
-  font-size: 13px;
-  letter-spacing: 1.5px;
-  color: var(--ink-soft);
-  cursor: pointer;
-}
-.st-tab:hover { background: rgba(43, 29, 18, 0.12); color: var(--ink); }
-.st-tab.active { background: #efe2bd; color: var(--ink); margin-bottom: -1.5px; border-color: rgba(43, 29, 18, 0.55); box-shadow: none; }
 
 /* the ledger itself */
 .st-body { flex: 1; min-height: 0; display: flex; flex-direction: column; }
@@ -4773,3 +4756,71 @@ body .console.ffx-sputter { animation: ffx-sputter 0.7s steps(1); }
   gap: 4px 6px;
 }
 .flight-mode-row.nav-single.fill-tile > .radio-group .rg-item { gap: 6px; padding: 4px 6px; }
+
+/* ---- STATS as a book: four pages turned with the manual's page curl ------- */
+.st-book { padding-right: 34px; }   /* room for the index tabs on the fore edge */
+.st-book { padding-left: 0; }        /* the rings sit on the spine edge, as in the manual */
+.st-leaves.guide-stack { --paper-base: #e4d4aa; }
+.st-page.st-leaf { position: absolute; inset: 0; box-shadow: inset 0 0 40px rgba(110, 70, 25, 0.3), inset 3px 0 6px rgba(0, 0, 0, 0.25); }
+.st-leaf-body { flex: 1; min-height: 0; display: flex; flex-direction: column; gap: 12px; }
+.st-foot { display: flex; justify-content: center; align-items: center; min-height: 28px; margin-top: auto; padding-top: 4px; border-top: 1px solid rgba(43, 29, 18, 0.25); }
+.st-folio { text-align: center; font-family: 'IM Fell English', Georgia, serif; font-style: italic; font-size: 13px; color: var(--ink-soft); }
+.st-turn {
+  position: absolute;
+  bottom: 14px;
+  z-index: 7;
+  width: 28px;
+  height: 24px;
+  border: 1px solid rgba(43, 29, 18, 0.35);
+  border-radius: 2px;
+  color: var(--ink);
+  font-family: 'Cinzel', Georgia, serif;
+  font-size: 20px;
+  line-height: 1;
+  cursor: pointer;
+}
+.st-turn:hover { background: rgba(43, 29, 18, 0.08); }
+.st-turn.prev { left: 62px; }
+.st-turn.next { right: 18px; }
+.st-turn:disabled { opacity: 0; pointer-events: none; }
+.st-scroll { cursor: auto; }
+
+/* index tabs sticking out of the fore edge */
+.st-indexes {
+  position: absolute;
+  top: 40px;
+  right: 6px;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+.st-index {
+  width: 30px;
+  padding: 10px 0;
+  border: 1px solid rgba(43, 29, 18, 0.45);
+  border-left: 0;
+  border-radius: 0 5px 5px 0;
+  background: linear-gradient(90deg, #cdb98a, #e2d2a6);
+  box-shadow: 2px 2px 3px rgba(0, 0, 0, 0.45);
+  color: #5b4630;
+  font-family: 'IM Fell English SC', 'Cinzel', Georgia, serif;
+  font-size: 11px;
+  letter-spacing: 1.5px;
+  writing-mode: vertical-rl;
+  cursor: pointer;
+  transition: transform 0.15s, background 0.15s;
+}
+.st-index:nth-child(2) { background: linear-gradient(90deg, #c4b78f, #d9d0ad); }
+.st-index:nth-child(3) { background: linear-gradient(90deg, #bdb391, #d4cdb3); }
+.st-index:nth-child(4) { background: linear-gradient(90deg, #c9ad8a, #dfc8a8); }
+.st-index:hover { transform: translateX(2px); color: #2b1d12; }
+.st-index.active { transform: translateX(3px); color: #2b1d12; font-weight: 700; box-shadow: 3px 2px 4px rgba(0, 0, 0, 0.55); }
+
+/* page 2: summary */
+.st-form { display: flex; align-items: center; gap: 8px; }
+.st-form-k { margin-right: 4px; font-family: 'IM Fell English SC', Georgia, serif; font-size: 12px; letter-spacing: 1px; color: var(--ink-soft); }
+.st-note-inline { font-family: var(--hand); font-size: 20px; color: var(--ink-soft); }
+.st-remarks { margin: 0; font-family: var(--hand); font-size: 20px; line-height: 1.15; color: var(--ink-blue); }
+.st-remarks p { margin: 0 0 2px; transform: rotate(-0.6deg); }
+.st-remarks p::before { content: '→ '; }
+.st-table.st-types tr.locked td { opacity: 0.55; }

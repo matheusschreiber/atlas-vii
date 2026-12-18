@@ -1,11 +1,13 @@
 /**
- * STATS drawer: the service record. Career totals up top, then the recent
- * shifts and the recently solved faults, each in its own table.
+ * STATS drawer: the service record, a leather logbook of four ruled pages
+ * that turn like the manual's: 1 overall stats, 2 a summary (form and a
+ * record per fault type), 3 the shifts, 4 the faults (both scroll).
  */
 import { bus, el } from './utils';
 import { createSideDrawer } from './sidedrawer';
-import { formatCredits, hull, info, service, stats, wallet, type FaultLog, type ShiftLog } from './shift';
-import { RANKS, titleCase } from './ranks';
+import { CATALOG, formatCredits, hull, info, service, stats, wallet, type FaultLog, type ShiftLog } from './shift';
+import { RANKS, requiredRank, titleCase } from './ranks';
+import { createPageTurner } from './pageturn';
 
 const secs = (ms: number) => `${Math.round(ms / 1000)} s`;
 const mmss = (ms: number) => { const s = Math.round(ms / 1000); return `${Math.floor(s / 60)}:${String(s % 60).padStart(2, '0')}`; };
@@ -74,30 +76,140 @@ function faultRows(list: readonly FaultLog[]): HTMLTableRowElement[] {
   });
 }
 
+const GRADE_ORDER = ['S', 'A', 'B', 'C', 'D', 'F'];
+
+/** Page 2: recent form, a few handwritten remarks, and the record per fault type. */
+function summary(shifts: readonly ShiftLog[], faults: readonly FaultLog[]): HTMLElement[] {
+  const out: HTMLElement[] = [];
+  const recent = shifts.slice(0, 5);
+  const form = el('div', { class: 'st-form' }, [el('span', { class: 'st-form-k', textContent: 'LAST SHIFTS' })]);
+  if (recent.length) for (const x of [...recent].reverse()) form.append(el('span', { className: `st-grade g-${x.grade && x.grade !== '—' ? x.grade : 'none'}`, textContent: x.grade ?? '✕' }));
+  else form.append(el('span', { class: 'st-note-inline', textContent: 'none yet' }));
+  out.push(form);
+
+  // per fault type, from the log
+  const rows = CATALOG.map((f) => {
+    const mine = faults.filter((x) => x.name === f.name);
+    const solved = mine.filter((x) => x.outcome === 'resolved');
+    const best = solved.reduce<FaultLog | null>((b, x) => (!b || x.ms < b.ms ? x : b), null);
+    const bestGrade = solved.map((x) => x.grade!).sort((a, b) => GRADE_ORDER.indexOf(a) - GRADE_ORDER.indexOf(b))[0] ?? null;
+    const errs = mine.length ? mine.reduce((sum, x) => sum + x.mistakes, 0) / mine.length : 0;
+    return { f, seen: mine.length, solved: solved.length, failed: mine.length - solved.length, best, bestGrade, errs, locked: requiredRank(f.name) > service.rank() };
+  });
+
+  // remarks, in the operator's own hand
+  const seen = rows.filter((r) => r.seen);
+  const remarks: string[] = [];
+  if (seen.length) {
+    const most = [...seen].sort((a, b) => b.seen - a.seen)[0];
+    remarks.push(`Most frequent trouble: ${most.f.label.toLowerCase()} (${most.seen}×).`);
+    const tough = [...seen].sort((a, b) => b.errs - a.errs)[0];
+    if (tough.errs > 0) remarks.push(`Toughest so far: ${tough.f.label.toLowerCase()}, ${tough.errs.toFixed(1)} errors on average.`);
+    const fast = seen.filter((r) => r.best).sort((a, b) => a.best!.ms - b.best!.ms)[0];
+    if (fast) remarks.push(`Quickest fix: ${fast.f.label.toLowerCase()} in ${secs(fast.best!.ms)}.`);
+  } else remarks.push('Nothing logged yet. Start a shift, or practise from the Triggers tab.');
+  const next = RANKS[service.rank() + 1];
+  if (next) remarks.push(`${(next.xp - service.xp()).toLocaleString('en-US')} more service points to ${titleCase(next.title)}.`);
+  out.push(el('div', { class: 'st-remarks' }, remarks.map((r) => el('p', { textContent: r }))));
+
+  const t = el('table', { class: 'st-table st-types' });
+  const tr = el('tr');
+  ['CODE', 'FAULT', 'CLEARED', 'BEST', 'GRADE', 'AVG ERR'].forEach((h, i) => tr.append(el('th', { textContent: h, className: i >= 2 ? 'st-r' : '' })));
+  t.append(el('thead', {}, [tr]));
+  const tb = el('tbody');
+  for (const r of rows) {
+    const row = el('tr', { className: `sev-${r.f.severity}${r.locked ? ' locked' : ''}` });
+    row.append(cell(r.f.code, 'st-dim'), cell(r.f.label, 'st-name'));
+    if (r.locked) {
+      const td = cell(`locked · ${titleCase(RANKS[requiredRank(r.f.name)].title)}`, 'st-r st-dim');
+      td.colSpan = 4;
+      row.append(td);
+    } else {
+      row.append(
+        cell(r.seen ? `${r.solved}/${r.seen}` : '—', `st-r${r.failed ? ' st-bad' : ''}`),
+        cell(r.best ? secs(r.best.ms) : '—', 'st-r'),
+        r.seen ? gradeCell(r.bestGrade) : cell('—', 'st-c'),
+        cell(r.seen ? r.errs.toFixed(1) : '—', `st-r${r.errs >= 2 ? ' st-bad' : ''}`),
+      );
+    }
+    tb.append(row);
+  }
+  t.append(tb);
+  out.push(el('div', { class: 'st-scroll' }, [t]));
+  return out;
+}
+
 export function createStatsBoard(): HTMLElement {
-  let view: 'shifts' | 'faults' = 'shifts';
   const d = createSideDrawer({
     id: 'stats', label: 'STATS', key: 'S', ariaLabel: 'Statistics board',
     icon: '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 20h16"/><path d="M7 20v-6"/><path d="M12 20V8"/><path d="M17 20v-10"/></svg>',
     onOpen: () => render(),
   });
 
-  const head = el('div', { class: 'side-head' }, [
-    el('span', { class: 'side-title', textContent: 'Service Record' }),
-    el('span', { class: 'side-sub', textContent: 'Operator’s log of shifts worked and faults cleared · newest first' }),
-  ]);
-  const totals = el('div', { class: 'st-totals' });
-  const tabShifts = el('button', { class: 'st-tab', type: 'button' });
-  const tabFaults = el('button', { class: 'st-tab', type: 'button' });
-  const tabs = el('div', { class: 'st-tabs', role: 'tablist' } as any, [tabShifts, tabFaults]);
-  const body = el('div', { class: 'st-body' });
-  // a leather logbook with one ruled ledger page, like the manual
-  const page = el('div', { class: 'st-page' }, [head, totals, tabs, body]);
+  // four ruled pages stacked in a leather cover, turned with the manual's page curl
+  const PAGES = [
+    { key: 'overview', title: 'Service Record', sub: 'Operator’s log · overall standing', tab: 'RECORD' },
+    { key: 'summary', title: 'Summary', sub: 'Recent form and your record on each fault', tab: 'SUMMARY' },
+    { key: 'shifts', title: 'Shifts', sub: 'Every watch you stood · newest first', tab: 'SHIFTS' },
+    { key: 'faults', title: 'Faults', sub: 'Every fault you cleared or lost · newest first', tab: 'FAULTS' },
+  ] as const;
+  let current = 0;
+  const stack = el('div', { class: 'guide-stack st-leaves' });
+  const bodies: HTMLElement[] = [];
+  const leaves = PAGES.map((p, i) => {
+    const body = el('div', { class: `st-leaf-body st-${p.key}` });
+    bodies.push(body);
+    return el('section', { class: 'st-page st-leaf', ariaLabel: p.title } as any, [
+      el('div', { class: 'side-head' }, [
+        el('span', { class: 'side-title', textContent: p.title }),
+        el('span', { class: 'side-sub', textContent: p.sub }),
+      ]),
+      body,
+      el('div', { class: 'st-foot' }, [el('span', { class: 'st-folio', textContent: `— ${i + 1} —` })]),
+    ]);
+  });
+  const turner = createPageTurner({
+    stack,
+    count: () => leaves.length,
+    sheet: (i) => leaves[i],
+    current: () => current,
+    commit: (i) => { current = i; showOnly(i); },
+    ignoreDrag: 'button',
+    scrollable: '.st-scroll',
+  });
+  // the arrows sit above every page (like the manual's), so a lifted corner never covers them
+  const prev = el('button', { class: 'st-turn prev', type: 'button', ariaLabel: 'Previous page', textContent: '‹' } as any);
+  const next = el('button', { class: 'st-turn next', type: 'button', ariaLabel: 'Next page', textContent: '›' } as any);
+  prev.addEventListener('click', () => turner.goto(current - 1));
+  next.addEventListener('click', () => turner.goto(current + 1));
+  stack.append(...leaves, ...turner.layers, prev, next);
+  const tabs = PAGES.map((p, i) => {
+    const b = el('button', { class: 'st-index', type: 'button', textContent: p.tab });
+    b.addEventListener('click', () => turner.goto(i));
+    return b;
+  });
   d.tray.classList.add('st-tray');
-  d.tray.append(el('div', { class: 'st-book' }, [page]));
+  // the manual's binder rings down the spine
+  const rings = el('div', { class: 'guide-rings', ariaHidden: 'true' } as any);
+  for (let i = 0; i < 5; i++) rings.append(el('span', { class: 'guide-ring' }));
+  d.tray.append(el('div', { class: 'st-book' }, [rings, stack, el('div', { class: 'st-indexes' }, tabs)]));
 
-  tabShifts.addEventListener('click', () => { view = 'shifts'; render(); });
-  tabFaults.addEventListener('click', () => { view = 'faults'; render(); });
+  function showOnly(i: number) {
+    leaves.forEach((l, j) => {
+      l.style.display = j === i ? '' : 'none';
+      l.style.clipPath = '';
+      l.style.zIndex = '';
+      l.inert = j !== i;
+    });
+    tabs.forEach((t, j) => t.classList.toggle('active', j === i));
+    prev.disabled = i === 0;
+    next.disabled = i === leaves.length - 1;
+  }
+  window.addEventListener('keydown', (e) => {
+    if (!d.isOpen() || (e.target as HTMLElement)?.closest?.('input, textarea')) return;
+    if (e.key === 'ArrowRight' || e.key === ']' || e.key === 'PageDown') turner.goto(current + 1);
+    if (e.key === 'ArrowLeft' || e.key === '[' || e.key === 'PageUp') turner.goto(current - 1);
+  });
 
   const tile = (label: string, value: string, cls = '') =>
     el('div', { class: `st-tile ${cls}` }, [el('span', { class: 'st-tile-v', textContent: value }), el('span', { class: 'st-tile-k', textContent: label })]);
@@ -109,9 +221,11 @@ export function createStatsBoard(): HTMLElement {
     const avg = solved.length ? solved.reduce((s, f) => s + f.ms, 0) / solved.length : null;
     const errors = faults.reduce((s, f) => s + f.mistakes, 0);
     const clean = solved.filter((f) => f.mistakes === 0).length;
-
     const h = hull.get();
-    totals.replaceChildren(
+    // keep each page's scroll position across live refreshes
+    const keep = bodies.map((b) => b.querySelector('.st-scroll')?.scrollTop ?? 0);
+
+    bodies[0].replaceChildren(el('div', { class: 'st-totals' }, [
       tile('CLEARANCE', titleCase(RANKS[service.rank()].title)),
       tile('SERVICE POINTS', service.xp().toLocaleString('en-US')),
       tile('HULL INTEGRITY', `${h.toFixed(1)}%`, h >= 70 ? 'st-money' : h >= 35 ? '' : 'st-warn'),
@@ -124,22 +238,16 @@ export function createStatsBoard(): HTMLElement {
       tile('CLEAN FIXES', solved.length ? `${Math.round((clean / solved.length) * 100)}%` : '—'),
       tile('AVG TIME', avg == null ? '—' : secs(avg)),
       tile('ERRORS', String(errors), errors ? 'st-warn' : ''),
-    );
-
-    tabShifts.textContent = `SHIFTS · ${shifts.length}`;
-    tabFaults.textContent = `FAULTS · ${faults.length}`;
-    tabShifts.classList.toggle('active', view === 'shifts');
-    tabFaults.classList.toggle('active', view === 'faults');
-    tabShifts.setAttribute('aria-selected', String(view === 'shifts'));
-    tabFaults.setAttribute('aria-selected', String(view === 'faults'));
-
-    body.replaceChildren(view === 'shifts'
-      ? table(['SHIFT', 'WHEN', 'GRADE', 'SOLVED', 'ERRORS', 'STREAK', 'AVG', 'HULL', 'LENGTH', 'PAY'], shiftRows(shifts), 'No shifts yet. Press START SHIFT in the top bar.')
-      : table(['CODE', 'FAULT', 'GRADE', 'MODE', 'ERRORS', 'TIME', 'WHEN', 'PAY'], faultRows(faults), 'No faults cleared yet.'));
+    ]));
+    bodies[1].replaceChildren(...summary(shifts, faults));
+    bodies[2].replaceChildren(table(['SHIFT', 'WHEN', 'GRADE', 'SOLVED', 'ERRORS', 'STREAK', 'AVG', 'HULL', 'LENGTH', 'PAY'], shiftRows(shifts), 'No shifts yet. Press Start Shift in the top bar.'));
+    bodies[3].replaceChildren(table(['CODE', 'FAULT', 'GRADE', 'MODE', 'ERRORS', 'TIME', 'WHEN', 'PAY'], faultRows(faults), 'No faults cleared yet.'));
+    bodies.forEach((b, i) => { const sc = b.querySelector('.st-scroll'); if (sc) sc.scrollTop = keep[i]; });
   }
 
   // keep it live while it is open
   bus.on((e) => { if ((e.type === 'stats' || e.type === 'wallet' || e.type === 'hull' || e.type === 'xp') && d.isOpen()) render(); });
+  showOnly(current);
   render();
   return d.root;
 }
