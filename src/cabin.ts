@@ -23,6 +23,16 @@ export function initCabin() {
   const shade = el('div', { class: 'cabin-shade', ariaHidden: 'true' } as any);
   consoleEl.append(shade);
 
+  // a card hung from the top bar while the cabin is dark: why it is dark, and what to do
+  const sign = el('button', { class: 'offwatch-sign', type: 'button', title: 'Start a shift' }, [
+    el('span', { class: 'ow-hole l' }), el('span', { class: 'ow-hole r' }),
+    el('span', { class: 'ow-title', textContent: 'OFF WATCH' }),
+    el('span', { class: 'ow-text', textContent: 'Cabin power is down until a shift begins.' }),
+    el('span', { class: 'ow-hint', textContent: 'press Start Shift to power up ↗' }),
+  ]);
+  sign.addEventListener('click', () => document.querySelector<HTMLButtonElement>('.shift-btn:not(.running)')?.click());
+  consoleEl.append(sign);
+
   const tiles = () => [...document.querySelectorAll<HTMLElement>('.dash > .tile')];
   // every module gets a power cover we can fade per tile
   for (const t of tiles()) t.append(el('div', { class: 'tile-power', ariaHidden: 'true' } as any));
