@@ -86,7 +86,7 @@ function render(skip?: string) {
 /**
  * [data-balance] grids (the MODES keys) pick the column count whose cells best
  * match the keys' shape (data-aspect, width/height) in this tile, using only
- * counts that leave every row full: 12 keys → 1, 2, 3, 4, 6 or 12 columns.
+ * counts that leave every row full: 8 keys → 1, 2, 4 or 8 columns.
  */
 function balance(body: HTMLElement, W: number, H: number) {
   body.querySelectorAll<HTMLElement>('[data-balance]').forEach((g) => {

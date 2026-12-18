@@ -435,7 +435,7 @@ export const locations: Record<string, string> = {
   ...at('SELECTORS', ['BAND', 'CHANNEL']),
   ...at('TUNING', ['VOLUME', 'SQUELCH', 'FINE TUNE', 'RF GAIN']),
   ...at('SIGNAL', ['FREQUENCY', 'SIGNAL %']),
-  ...at('MODES', ['AUTO', 'MANUAL', 'MUTE', 'SCAN', 'HAIL', 'JAM', 'RELAY', 'TRACK', 'DECODE', 'PRIORITY', 'NARROW']),
+  ...at('MODES', ['SCAN', 'HAIL', 'JAM', 'RELAY', 'TRACK', 'DECODE', 'PRIORITY', 'NARROW']),
   ...at('GAUGES', ['THRUST', 'CORE TEMP', 'POWER', 'FUEL']),
   ...at('DISPLAYS', ['ALTITUDE', 'FUEL %', 'STATUS']),
   ...at('THROTTLES', ['MAIN', 'AUX', 'RCS', 'MIX']),

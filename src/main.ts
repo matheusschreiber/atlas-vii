@@ -153,9 +153,6 @@ function leftPanel(): HTMLElement {
   panel.append(divider('MODES'));
   const btnRow = el('div', { class: 'row btn-row wrap modes-row fill-tile', dataset: { balance: '', aspect: '1.45' } });
   btnRow.append(
-    pushButton({ label: 'AUTO', color: 'green', size: 'md' }),
-    pushButton({ label: 'MANUAL', color: 'amber', size: 'md' }),
-    pushButton({ label: 'MUTE', color: 'blue', size: 'md', latching: true }),
     pushButton({ label: 'SCAN', color: 'white', size: 'md', latching: true }),
     pushButton({ label: 'HAIL', color: 'green', size: 'md' }),
     pushButton({ label: 'JAM', color: 'red', size: 'md', danger: true }),
@@ -163,7 +160,6 @@ function leftPanel(): HTMLElement {
     pushButton({ label: 'TRACK', color: 'amber', size: 'md', latching: true }),
     pushButton({ label: 'DECODE', color: 'green', size: 'md', latching: true }),
     pushButton({ label: 'PRIORITY', color: 'red', size: 'md', latching: true }),
-    pushButton({ label: 'BEACON', color: 'amber', size: 'md', latching: true }),
     pushButton({ label: 'NARROW', color: 'white', size: 'md', latching: true }),
   );
   // long legends (PRIORITY) are engraved condensed so every key can carry the same big type
