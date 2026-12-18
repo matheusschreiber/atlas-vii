@@ -269,7 +269,7 @@ function centerPanel(): HTMLElement {
   panel.append(divider('PLANETARY VIEW'));
   panel.append(el('div', { class: 'flight-mode-row nav-single' }, [globeDisplay()]));
   panel.append(divider('FLIGHT MODE'));
-  panel.append(el('div', { class: 'flight-mode-row nav-single' }, [radioGroup({
+  panel.append(el('div', { class: 'flight-mode-row nav-single fill-tile' }, [radioGroup({
     label: 'FLIGHT MODE',
     options: ['LAUNCH', 'ORBIT', 'CRUISE', 'REENTRY', 'DOCK'],
     initial: 2,

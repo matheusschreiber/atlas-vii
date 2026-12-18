@@ -4761,3 +4761,15 @@ body .console.ffx-sputter { animation: ffx-sputter 0.7s steps(1); }
 /* the needle layer turns about the pivot: its rotated corners must not count as overflow
    (layout.ts would shrink the whole GAUGES tile to fit them); the needle stays inside the face */
 .gauge-dial { overflow: clip; }
+/* FLIGHT MODE: the options sit side by side, two per row, spread over the whole tile
+   (the tile's zoom-to-fit then sizes them as large as both columns allow) */
+.flight-mode-row.nav-single.fill-tile > .radio-group { display: flex; flex-direction: column; padding: 8px; }
+.flight-mode-row.nav-single.fill-tile > .radio-group > .rg-list {
+  flex: 1;
+  display: grid;
+  grid-template-columns: repeat(2, max-content);
+  justify-content: space-evenly;
+  align-content: space-evenly;
+  gap: 4px 6px;
+}
+.flight-mode-row.nav-single.fill-tile > .radio-group .rg-item { gap: 6px; padding: 4px 6px; }
