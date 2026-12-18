@@ -261,6 +261,39 @@ export const sfx = {
   keyErase() {
     tone({ freq: 480, freqEnd: 160, type: 'square', duration: 0.14, gain: 0.04 });
   },
+  /** Breaker thrown, then an old filament bulb buzzing and stuttering into life. */
+  bulbOn() {
+    if (muted) return;
+    // breaker clunk
+    tone({ freq: 70, type: 'triangle', duration: 0.08, gain: 0.12 });
+    noise(0.06, 0.07, 500);
+    // filament "tink" and the mains buzz, stuttering with the flicker
+    setTimeout(() => tone({ freq: 3200, type: 'sine', duration: 0.02, gain: 0.03 }), 120);
+    const a = ac();
+    const t0 = a.currentTime + 0.12;
+    const hum = a.createOscillator();
+    hum.type = 'sawtooth';
+    hum.frequency.value = 100;   // twice the mains frequency
+    const lp = a.createBiquadFilter(); lp.type = 'lowpass'; lp.frequency.value = 900;
+    const g = a.createGain();
+    // flicker envelope: matches the bulb's on/off stutter in the CSS
+    const steps: [number, number][] = [[0, 0], [0.08, 0.05], [0.16, 0.005], [0.3, 0.045], [0.38, 0.004], [0.52, 0.05], [0.62, 0.02], [0.75, 0.04], [1.2, 0.025], [2.4, 0]];
+    for (const [t, v] of steps) g.gain.linearRampToValueAtTime(v * volume, t0 + t);
+    hum.connect(lp).connect(g).connect(a.destination);
+    hum.start(t0);
+    hum.stop(t0 + 2.5);
+  },
+  /** One console module powering up (pitch rises with its place in the sequence). */
+  moduleOn(i: number) {
+    noise(0.02, 0.04, 1800);                                        // relay click
+    tone({ freq: 300 + i * 45, freqEnd: 520 + i * 55, type: 'sine', duration: 0.09, gain: 0.03 });
+  },
+  /** Everything winding down at the end of a watch. */
+  powerDown() {
+    tone({ freq: 70, type: 'triangle', duration: 0.08, gain: 0.1 });
+    noise(0.05, 0.06, 450);
+    tone({ freq: 620, freqEnd: 50, type: 'sawtooth', duration: 0.9, gain: 0.035, release: 0.2 });
+  },
   /** Paper page turn. */
   page() {
     noise(0.09, 0.035, 4200);

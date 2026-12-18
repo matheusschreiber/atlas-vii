@@ -29,6 +29,9 @@ export function popLabel(host: HTMLElement, text: string) {
 // Central bus so widgets can react to each other later.
 type BusEvt = { type: string; source: string; value?: unknown };
 const listeners: ((e: BusEvt) => void)[] = [];
+/** Cabin power (cabin.ts): while it is off, module loops stop updating. */
+export const cabinPower = { on: false };
+
 export const bus = {
   emit(e: BusEvt) {
     for (const l of listeners) l(e);

@@ -1,7 +1,7 @@
 import './style.css';
 import { sfx } from './sfx';
 import { initLayout } from './layout';
-import { el, bus } from './utils';
+import { el, bus, cabinPower } from './utils';
 import { persist } from './persist';
 import { core, fuelSensor, isFaultActive, radarThreat, traceFault } from './faults';
 import {
@@ -14,6 +14,7 @@ import { createSideDrawer } from './sidedrawer';
 import { createStatsBoard } from './statsboard';
 import { initFaultFx } from './faultfx';
 import { initFeedback } from './feedback';
+import { initCabin } from './cabin';
 import { CATALOG, createHullMeter, createShiftButton, createWalletChip, hull, type FaultInfo } from './shift';
 
 const app = document.querySelector<HTMLDivElement>('#app')!;
@@ -583,7 +584,7 @@ function globeDisplay(): HTMLElement {
   const spin = (now: number) => {
     requestAnimationFrame(spin);
     // switched off: the globe stops turning (drawn once, so it isn't blank)
-    if ((!globeOn && lastSpin) || now - lastSpin < 32) return;
+    if (((!globeOn || !cabinPower.on) && lastSpin) || now - lastSpin < 32) return;
     lastSpin = now;
     rotation = now * 0.00072;
     ellipses.forEach(({ e: ellipse, phase }) => {
@@ -677,6 +678,8 @@ function timeSeriesChart(): HTMLElement {
   };
 
   const render = () => {
+    // unpowered: the trace freezes (and is hidden behind NO SIGNAL)
+    if (!cabinPower.on) { requestAnimationFrame(render); return; }
     signal += (target - signal) * 0.12;
     target += (altitudeSignal() - target) * 0.018;
     sampleAccumulator += speed;
@@ -928,6 +931,7 @@ document.body.appendChild(triggersDrawer);
 document.body.appendChild(statsDrawer);
 initFaultFx();
 initFeedback();
+initCabin();
 // a side drawer opening puts the manual away
 bus.on((e) => { if (e.type === 'side-drawer' && e.value) guidebook.close(); });
 
@@ -974,6 +978,7 @@ setInterval(() => {
   if (state.online) state.fuel = Math.max(0, state.fuel - state.thrust * 0.0004);
   // power fluctuates once online
   if (state.online) state.power = 92 + Math.sin(Date.now() / 500) * 4 + (Math.random() - 0.5) * 2;
+  if (!cabinPower.on) return;   // displays are dead while the cabin is unpowered
   altSeg.setText?.(String(Math.round(state.altitude + Math.sin(Date.now() / 900) * 40)));
   fuelSeg.setText?.(state.fuel.toFixed(1));
 }, 80);

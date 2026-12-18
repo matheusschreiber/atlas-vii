@@ -1,5 +1,5 @@
 import { sfx } from './sfx';
-import { bus, el } from './utils';
+import { bus, cabinPower, el } from './utils';
 import { persist } from './persist';
 
 /**
@@ -615,14 +615,15 @@ export function gauge(opts: GaugeOpts): HTMLElement {
   let shownWarn = false;
   const loop = () => {
     if (driver) setTarget(driver());
-    current += (target - current) * 0.08;
+    // unpowered: the needle falls back to its stop
+    current += ((cabinPower.on ? target : min) - current) * 0.08;
     const p = (current - min) / (max - min);
     const angle = Math.round((-90 + p * 180) * 10) / 10;
     if (angle !== shownAngle) {
       shownAngle = angle;
       needleSvg.style.transform = `rotate(${angle}deg)`;
     }
-    const text = current.toFixed(0) + unit;
+    const text = cabinPower.on ? current.toFixed(0) + unit : '--' + unit;
     if (text !== shownText) {
       shownText = text;
       readout.textContent = text;

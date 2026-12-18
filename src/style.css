@@ -4339,3 +4339,134 @@ body .console.ffx-sputter { animation: ffx-sputter 0.7s steps(1); }
 .crew-radio .cr-dot { width: 7px; height: 7px; border-radius: 50%; background: rgb(var(--cr)); box-shadow: 0 0 6px rgb(var(--cr)); animation: trig-blink 0.6s steps(1) infinite; }
 .crew-radio .cr-text { font-size: 13px; line-height: 1.4; letter-spacing: 0.5px; color: #e8ede4; }
 .shift-btn .sh-streak { padding: 1px 6px; color: #120604; background: #ffd166; font-size: 10px; letter-spacing: 1px; box-shadow: 0 0 8px rgba(255, 209, 102, 0.6); }
+
+/* =====================================================================
+   CABIN POWER (cabin.ts) — lights out off watch, bulb + module boot on start
+   ===================================================================== */
+.cabin-shade {
+  position: absolute;
+  inset: 0;
+  z-index: 45;
+  border-radius: inherit;
+  pointer-events: none;
+  background: radial-gradient(ellipse at 50% 0%, rgba(8, 10, 12, 0.25), rgba(1, 2, 3, 0.5) 80%);
+  opacity: 0;
+  transition: opacity 0.8s ease-in;
+}
+.cabin-dark .cabin-shade { opacity: 1; }
+.cabin-shade.instant { transition: none; }
+/* the old bulb: stutters on, with a warm flash from above */
+.cabin-shade.bulb { opacity: 0; transition: none; animation: bulb-flicker 1.1s linear forwards; }
+.cabin-shade.bulb::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  background: radial-gradient(ellipse at 50% -5%, rgba(255, 196, 110, 0.35), rgba(255, 170, 70, 0.08) 45%, transparent 70%);
+  animation: bulb-warm 1.6s ease-out forwards;
+}
+@keyframes bulb-flicker {
+  0% { opacity: 1; }
+  7% { opacity: 0.45; }
+  14% { opacity: 1; }
+  27% { opacity: 0.3; }
+  34% { opacity: 0.95; }
+  47% { opacity: 0.15; }
+  56% { opacity: 0.55; }
+  68% { opacity: 0.1; }
+  100% { opacity: 0; }
+}
+@keyframes bulb-warm { 0%, 10% { opacity: 0; } 30% { opacity: 1; } 100% { opacity: 0; } }
+
+/* each module has its own power cover */
+.tile-power {
+  position: absolute;
+  inset: 0;
+  z-index: 30;
+  pointer-events: none;
+  background: rgba(2, 3, 4, 0.18);
+  opacity: 0;
+  transition: opacity 0.25s;
+}
+.tile.powered-off .tile-power { opacity: 1; }
+.tile.powered-off { pointer-events: none; }
+
+/* --- a dead module: nothing moves, nothing glows, screens are blank ------- */
+.tile.powered-off *, .tile.powered-off *::before, .tile.powered-off *::after {
+  animation: none !important;
+  transition: none !important;
+  text-shadow: none !important;
+}
+/* lamps out */
+.tile.powered-off .led,
+.tile.powered-off .rg-led,
+.tile.powered-off .ig-lamp,
+.tile.powered-off .radar-power-led,
+.tile.powered-off .subsystem-row .bat .dot,
+.tile.powered-off .subsystem-row .toggle::before {
+  background: radial-gradient(circle at 35% 30%, #2a2e2c, #0d0f0f) !important;
+  box-shadow: inset 0 1px 2px #000, 0 0 0 1px #0b0d0e !important;
+}
+.tile.powered-off .glow { opacity: 0 !important; }
+.tile.powered-off .rg-item.selected { background: none !important; box-shadow: none !important; color: inherit !important; }
+.tile.powered-off .radar-power, .tile.powered-off .globe-power { color: #5d6560 !important; }
+/* screens blank, with NO SIGNAL like the radar and globe */
+.tile.powered-off .seg-screen,
+.tile.powered-off .lever-screen,
+.tile.powered-off .time-series-screen,
+.tile.powered-off .radar-screen,
+.tile.powered-off .globe-screen { position: relative; }
+.tile.powered-off .seg-text,
+.tile.powered-off .seg-back,
+.tile.powered-off .lever-screen-text,
+.tile.powered-off .lever-screen-back,
+.tile.powered-off .time-series-screen > *,
+.tile.powered-off .time-series-readout,
+.tile.powered-off .radar-screen > *,
+.tile.powered-off .globe-screen > *,
+.tile.powered-off .radar-status,
+.tile.powered-off .planet-name,
+.tile.powered-off .readout,
+.tile.powered-off .lever-fill { visibility: hidden !important; }
+.tile.powered-off .seg-screen::after,
+.tile.powered-off .time-series-screen::after,
+.tile.powered-off .radar-screen::after,
+.tile.powered-off .globe-screen::after {
+  content: 'NO SIGNAL' !important;
+  position: absolute;
+  inset: 0;
+  display: grid !important;
+  place-items: center;
+  font-family: var(--font-mono);
+  font-size: 10px;
+  letter-spacing: 3px;
+  color: rgba(85, 224, 154, 0.35);
+  background: none;
+  visibility: visible;
+}
+.tile.powered-off .gauge-readout { color: #6b6457 !important; }   /* a dead module does not respond */
+.tile.powering-on .tile-power { animation: module-on 0.7s steps(1, end) forwards; }
+@keyframes module-on {
+  0% { opacity: 1; }
+  10% { opacity: 0.25; }
+  22% { opacity: 0.85; }
+  34% { opacity: 0.1; }
+  46% { opacity: 0.6; }
+  60%, 100% { opacity: 0; }
+}
+.tile.powering-on { box-shadow: 0 0 0 1px rgba(255, 196, 110, 0.4), 0 0 18px rgba(255, 196, 110, 0.15); }
+
+/* START SHIFT stays lit in the dark, glowing to be pressed */
+.shift-btn { position: relative; z-index: 46; }
+.cabin-dark .shift-btn:not(.running) { animation: shift-invite 2s ease-in-out infinite; }
+@keyframes shift-invite {
+  50% { box-shadow: inset 0 1px #a6aeab, inset 0 -2px #080a0a, 0 0 16px rgba(85, 224, 154, 0.7), 0 0 0 1px rgba(85, 224, 154, 0.6); color: #e8fff0; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .cabin-shade.bulb, .cabin-shade.bulb::after { animation-duration: 0.01s; }
+  .tile.powering-on .tile-power { animation: none; opacity: 0; }
+}
+/* the bottom ticker is dead too while the cabin is dark */
+.cabin-dark .ticker-inner { animation-play-state: paused !important; visibility: hidden; }
+.cabin-dark .ticker::after { content: 'NO SIGNAL'; position: absolute; inset: 0; display: grid; place-items: center; font-family: var(--font-mono); font-size: 10px; letter-spacing: 3px; color: rgba(255, 179, 61, 0.3); }
+.cabin-dark .ticker { position: relative; }

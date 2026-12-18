@@ -1,0 +1,107 @@
+/**
+ * Cabin power. Off watch the cabin is dark: the lights are out and every
+ * console module is shut down (only START SHIFT glows, waiting). Starting a
+ * shift throws the breaker: an old bulb buzzes and flickers on, then the
+ * modules power up one by one. Ending the shift shuts them down again.
+ *
+ * Training faults (TRIGGERS drawer) power the console up too, and it goes
+ * dark again a little after the last one is over.
+ */
+import { bus, cabinPower, el } from './utils';
+import { sfx } from './sfx';
+import { isShiftRunning } from './shift';
+import { isFaultActive } from './faults';
+
+const BULB_MS = 1100;          // the bulb's flicker before the modules start
+const STAGGER_MS = 140;        // between two modules powering up
+const TRAINING_IDLE_MS = 4000; // training over: lights out after this long
+
+type Power = 'off' | 'booting' | 'on' | 'shutting';
+
+export function initCabin() {
+  const consoleEl = document.querySelector<HTMLElement>('.console')!;
+  const shade = el('div', { class: 'cabin-shade', ariaHidden: 'true' } as any);
+  consoleEl.append(shade);
+
+  const tiles = () => [...document.querySelectorAll<HTMLElement>('.dash > .tile')];
+  // every module gets a power cover we can fade per tile
+  for (const t of tiles()) t.append(el('div', { class: 'tile-power', ariaHidden: 'true' } as any));
+
+  let power: Power = 'off';
+  let timers: number[] = [];
+  let idleTimer: number | undefined;
+  const later = (ms: number, fn: () => void) => { timers.push(window.setTimeout(fn, ms)); };
+  const clearTimers = () => { timers.forEach((t) => window.clearTimeout(t)); timers = []; };
+
+  /** Top-left to bottom-right, the order the modules come up in. */
+  const ordered = () => tiles().sort((a, b) => {
+    const ra = a.getBoundingClientRect(), rb = b.getBoundingClientRect();
+    return (ra.top + ra.left * 0.6) - (rb.top + rb.left * 0.6);
+  });
+
+  function setDark(instant = false) {
+    clearTimers();
+    power = 'off';
+    cabinPower.on = false;
+    document.body.classList.add('cabin-dark');
+    document.body.classList.remove('cabin-booting');
+    for (const t of tiles()) { t.classList.add('powered-off'); t.classList.remove('powering-on'); }
+    shade.classList.toggle('instant', instant);
+    shade.classList.remove('bulb');
+  }
+
+  function powerUp(fast = false) {
+    window.clearTimeout(idleTimer);
+    if (power === 'on' || power === 'booting') return;
+    clearTimers();
+    power = 'booting';
+    cabinPower.on = true;
+    document.body.classList.add('cabin-booting');
+    // 1. the breaker and the bulb
+    sfx.bulbOn();
+    shade.classList.remove('instant');
+    shade.classList.add('bulb');
+    document.body.classList.remove('cabin-dark');
+    // 2. modules one by one
+    const list = ordered();
+    const start = fast ? BULB_MS * 0.6 : BULB_MS;
+    const gap = fast ? STAGGER_MS * 0.5 : STAGGER_MS;
+    list.forEach((t, i) => later(start + i * gap + Math.random() * 60, () => {
+      t.classList.remove('powered-off');
+      t.classList.add('powering-on');
+      sfx.moduleOn(i);
+      later(700, () => t.classList.remove('powering-on'));
+    }));
+    later(start + list.length * gap + 700, () => {
+      power = 'on';
+      document.body.classList.remove('cabin-booting');
+      shade.classList.remove('bulb');
+    });
+  }
+
+  function powerDown() {
+    if (power === 'off' || power === 'shutting') return;
+    clearTimers();
+    power = 'shutting';
+    sfx.powerDown();
+    // modules drop out quickly, last one first
+    const list = ordered().reverse();
+    list.forEach((t, i) => later(i * 45, () => t.classList.add('powered-off')));
+    later(list.length * 45 + 250, () => setDark());
+  }
+
+  bus.on((e) => {
+    if (e.type === 'shift' && e.value === 'started') powerUp();
+    if (e.type === 'shift' && e.value === 'ended') powerDown();
+    // training: a fault started by hand powers the console up
+    if (e.type === 'fault-started' && !isShiftRunning()) powerUp(true);
+    if (e.type === 'fault-ended' && !isShiftRunning()) {
+      window.clearTimeout(idleTimer);
+      idleTimer = window.setTimeout(() => { if (!isShiftRunning() && !isFaultActive()) powerDown(); }, TRAINING_IDLE_MS);
+    }
+  });
+
+  // dark from the start (unless a remembered training fault is already back on)
+  setDark(true);
+  queueMicrotask(() => { if (isFaultActive()) powerUp(true); });
+}
