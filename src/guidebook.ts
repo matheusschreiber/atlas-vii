@@ -2,6 +2,8 @@ import './guidebook.css';
 import { sfx } from './sfx';
 import { createPageTurner } from './pageturn';
 import { RANKS, insigniaSvg, titleCase } from './ranks';
+import { orders } from './orders';
+import { stats } from './shift';
 import type { Pattern } from './faults';
 import { bus, el } from './utils';
 import { chapters, locations, type Chapter, type Entry, type Figure, type TracePattern } from './guidebook-content';
@@ -28,7 +30,28 @@ function rich(text: string, locate = false): string {
   return esc(text)
     .replace(/\[([^\]]+)\]/g, (_, n: string) => `<span class="g-ctl">${n}</span>${where(n)}`)
     .replace(/\{([^}]+)\}/g, (_, n: string) => `<span class="g-ins">${n}</span>${where(n)}`)
-    .replace(/\*([^*]+)\*/g, '<em>$1</em>');
+    .replace(/\*([^*]+)\*/g, '<em>$1</em>')
+    // this shift's watch orders (orders.ts), filled in and kept current by fillOrders()
+    .replace(/%code%/g, '<em class="g-order" data-order="code"></em>')
+    .replace(/%coolant%/g, `<span class="g-ctl g-order" data-order="coolant"></span>${locate ? '<span class="g-where" role="link" tabindex="0" data-locate="" data-order-locate="coolant" title="Show on the console">SUBSYSTEMS</span>' : ''}`);
+}
+
+/** Write the current watch orders into every placeholder (and point the location tags at the right switch). */
+function fillOrders(root: ParentNode) {
+  root.querySelectorAll<HTMLElement>('[data-order]').forEach((n) => { n.textContent = n.dataset.order === 'code' ? orders.code() : orders.coolant(); });
+  root.querySelectorAll<HTMLElement>('[data-order-locate]').forEach((n) => { n.dataset.locate = orders.coolant(); });
+}
+
+/** Personal best for a fault, as written into its manual entry. */
+function bestLine(p: Pattern): string {
+  const solved = stats.faults().filter((f) => f.name === p && f.outcome === 'resolved');
+  if (!solved.length) return 'Best: not cleared yet';
+  const b = solved.reduce((x, y) => (y.ms < x.ms || (y.ms === x.ms && y.mistakes < x.mistakes) ? y : x));
+  const errs = b.mistakes === 0 ? 'no errors' : `${b.mistakes} ${b.mistakes === 1 ? 'error' : 'errors'}`;
+  return `Best: ${Math.round(b.ms / 1000)} s, ${errs}${b.memory ? ', from memory' : ''}`;
+}
+function fillBests(root: ParentNode) {
+  root.querySelectorAll<HTMLElement>('[data-best]').forEach((n) => { n.textContent = bestLine(n.dataset.best as Pattern); });
 }
 
 /* -------------------------------------------------------------------------- */
@@ -212,6 +235,9 @@ const FAULT_ENTRY: Record<Pattern, { code: string; title: string; id: string }> 
   collision: { code: 'III-4', title: 'Collision', id: 'collision' },
 };
 
+/** The other way round: manual entry id → fault type. */
+const ENTRY_FAULT: Record<string, Pattern> = Object.fromEntries(Object.entries(FAULT_ENTRY).map(([p, f]) => [f.id, p as Pattern]));
+
 function ranksFigure(): string {
   const rows = RANKS.map((r, i) => {
     const clears = r.unlocks.length
@@ -285,6 +311,9 @@ function entryBlocks(e: Entry): Block[] {
   }
   if (e.never) out.push({ entry: e.id, cls: 'g-never', html: `<span class="g-never-mark">✕</span><span>${rich(e.never, true)}</span>` });
   if (e.note) out.push({ entry: e.id, cls: 'g-note', html: rich(e.note, true) });
+  // the operator's personal best, pencilled under the entry
+  const p = ENTRY_FAULT[e.id];
+  if (p) out.push({ entry: e.id, cls: 'g-best', html: `<span data-best="${p}">${esc(bestLine(p))}</span>` });
   return out;
 }
 
@@ -342,6 +371,12 @@ function contentsGroup(): Group {
                <h1>Operator's Manual</h1>
                <div class="g-plate-rev">Revision VII · Restricted Distribution</div>`,
       },
+      {
+        cls: 'g-orders',
+        html: `<div class="g-orders-head">WATCH ORDERS<span>change every shift</span></div>
+          <div class="g-orders-row"><span>Relink code (II-2)</span><span class="g-toc-dots"></span><em data-order="code"></em></div>
+          <div class="g-orders-row"><span>Core coolant loop (III-1)</span><span class="g-toc-dots"></span><em data-order="coolant"></em></div>`,
+      },
       { html: `<h4>Contents</h4><ol class="g-toc">${rows}</ol>` },
       {
         html: `<h4>How to read this manual</h4>
@@ -392,6 +427,11 @@ export function createGuidebook(): Guidebook {
     node.dataset.group = String(gi);
     return node;
   }));
+  // live text: this shift's watch orders and the operator's personal bests
+  const allNodes = groupNodes.flat();
+  const refreshLive = () => allNodes.forEach((n) => { fillOrders(n); fillBests(n); });
+  refreshLive();
+  bus.on((e) => { if (e.type === 'orders' || e.type === 'stats') refreshLive(); });
 
   /* ---- static structure ----------------------------------------------- */
   const root = el('aside', { class: 'guide-drawer', ariaLabel: "Operator's manual" } as any);

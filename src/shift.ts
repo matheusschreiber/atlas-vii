@@ -18,6 +18,7 @@ import { sfx } from './sfx';
 import { controls } from './widgets';
 import { activeFaults, cancelAllFaults, startFault, type Pattern } from './faults';
 import { RANKS, isUnlocked, rankIndex, titleCase, unlocksAt } from './ranks';
+import { orders } from './orders';
 
 /* ---- fault catalog ------------------------------------------------------ */
 
@@ -63,7 +64,7 @@ export const CATALOG: FaultInfo[] = [
   { name: 'overheat', label: 'OVERHEAT', code: 'III-1', severity: 'critical', scramble: () => {
     controls.get('lever:MAIN')?.(70);
     controls.get('lever:MIX')?.(70);
-    controls.get('tog:SHIELDS')?.(true);
+    controls.get(`tog:${orders.coolant()}`)?.(true); // this shift's coolant loop (watch orders)
   } },
   { name: 'radiation', label: 'RADIATION', code: 'III-2', severity: 'critical', scramble: () => {
     controls.get('tog:LIFE SUPP')?.(false);
@@ -100,6 +101,7 @@ export interface FaultLog {
   mistakes: number;
   grade: string | null;       // S / A / B / C, null if unresolved
   pay: number;                // credits earned (training pays nothing)
+  memory?: boolean;           // solved without opening the manual
 }
 /** One finished shift in the service log. */
 export interface ShiftLog {
@@ -214,6 +216,8 @@ const MIN_GAP_MS = 5000;              // calm between one fault ending and the n
 const PAR_MS: Record<Severity, number> = { caution: 35000, critical: 70000 };
 const BASE_PAY: Record<Severity, number> = { caution: 40, critical: 90 };
 const BASE_SCORE: Record<Severity, number> = { caution: 100, critical: 200 };
+/** Cleared "from memory" (the manual stayed shut the whole time): score and pay × this. */
+export const MEMORY_BONUS = 1.25;
 const GRADE_BONUS: Record<string, number> = { S: 100, A: 50, B: 20, C: 0, D: 0 };
 const GRADES = ['S', 'A', 'B', 'C', 'D', 'F'];
 
@@ -244,6 +248,7 @@ interface FaultRecord {
   mistakes: number;
   level: number;               // escalation level (3 = CRITICAL)
   mult: number;                // streak multiplier earned when it was cleared
+  peeked: boolean;             // the manual was open at some point while it ran
   outcome: 'resolved' | 'unresolved' | null;
 }
 
@@ -285,13 +290,29 @@ function pick(t: number): FaultInfo | null {
   return pool[pool.length - 1].f;
 }
 
+/* ---- from memory: was the manual opened while a fault ran? ---------------- */
+let manualOpen = false;
+/** Training faults (no record): opened the manual since this fault began? */
+const trainingPeeked = new Map<Pattern, boolean>();
+bus.on((e) => {
+  if (e.type === 'guidebook') {
+    manualOpen = Boolean(e.value);
+    if (manualOpen) {
+      records.forEach((r) => { if (r.outcome === null) r.peeked = true; });
+      trainingPeeked.forEach((_, k) => trainingPeeked.set(k, true));
+    }
+  }
+  if (e.type === 'fault-started') trainingPeeked.set(e.source as Pattern, manualOpen);
+});
+const memoryMult = (r: FaultRecord | undefined) => (r && !r.peeked ? MEMORY_BONUS : 1);
+
 function trigger(f: FaultInfo) {
   sfx.warn();
   flash();
   f.scramble();
   startFault(f.name);
   lastName = f.name;
-  records.push({ name: f.name, severity: f.severity, startedAt: performance.now(), endedAt: null, mistakes: 0, level: 0, mult: 1, outcome: null });
+  records.push({ name: f.name, severity: f.severity, startedAt: performance.now(), endedAt: null, mistakes: 0, level: 0, mult: 1, peeked: manualOpen, outcome: null });
 }
 
 /** Take hull damage during a shift; at 0% the shift fails. */
@@ -335,6 +356,7 @@ export interface ClearedFault {
   streak: number;    // clean fixes in a row, this one included (0 if it was not clean)
   mult: number;      // streak multiplier applied to its score and pay
   pay: number;       // credits it earned (training pays nothing)
+  memory: boolean;   // solved without opening the manual
 }
 
 // A fault was cleared: grade it, run the streak, and tell the feedback layer.
@@ -345,8 +367,9 @@ bus.on((e) => {
   const name = e.source as Pattern;
   if (!running || failing) {
     // training: graded and logged, but no streak and no pay
-    logFault({ at: Date.now(), name, mode: 'training', outcome: 'resolved', ms: v.ms, mistakes: v.mistakes, grade: faultGrade(name, v.ms, v.mistakes), pay: 0 });
-    bus.emit({ type: 'fault-cleared', source: name, value: { name, mode: 'training', ms: v.ms, mistakes: v.mistakes, grade: faultGrade(name, v.ms, v.mistakes), streak: 0, mult: 1, pay: 0 } satisfies ClearedFault });
+    const memory = trainingPeeked.get(name) === false;
+    logFault({ at: Date.now(), name, mode: 'training', outcome: 'resolved', ms: v.ms, mistakes: v.mistakes, grade: faultGrade(name, v.ms, v.mistakes), pay: 0, memory });
+    bus.emit({ type: 'fault-cleared', source: name, value: { name, mode: 'training', ms: v.ms, mistakes: v.mistakes, grade: faultGrade(name, v.ms, v.mistakes), streak: 0, mult: 1, pay: 0, memory } satisfies ClearedFault });
     return;
   }
   const r = open(name);
@@ -359,7 +382,7 @@ bus.on((e) => {
   if (r) r.mult = mult;
   const severity = info(name).severity;
   bus.emit({ type: 'streak', source: 'shift', value: { count: streak, mult: streakMult(streak) } });
-  bus.emit({ type: 'fault-cleared', source: name, value: { name, mode: 'shift', ms, mistakes: v.mistakes, grade: faultGrade(name, ms, v.mistakes), streak, mult, pay: Math.round(faultPay(severity, ms, v.mistakes) * mult) } satisfies ClearedFault });
+  bus.emit({ type: 'fault-cleared', source: name, value: { name, mode: 'shift', ms, mistakes: v.mistakes, grade: faultGrade(name, ms, v.mistakes), streak, mult, pay: Math.round(faultPay(severity, ms, v.mistakes) * mult * memoryMult(r)), memory: Boolean(r && !r.peeked) } satisfies ClearedFault });
 });
 
 bus.on((e) => {
@@ -384,7 +407,7 @@ bus.on((e) => {
     r.outcome = e.value === 'resolved' ? 'resolved' : 'unresolved';
     const ms = r.endedAt - r.startedAt;
     if (r.outcome === 'resolved') {
-      logFault({ at: Date.now(), name: r.name, mode: 'shift', outcome: 'resolved', ms, mistakes: r.mistakes, grade: faultGrade(r.name, ms, r.mistakes), pay: Math.round(faultPay(r.severity, ms, r.mistakes) * r.mult) });
+      logFault({ at: Date.now(), name: r.name, mode: 'shift', outcome: 'resolved', ms, mistakes: r.mistakes, grade: faultGrade(r.name, ms, r.mistakes), pay: Math.round(faultPay(r.severity, ms, r.mistakes) * r.mult * memoryMult(r)), memory: !r.peeked });
     } else {
       logFault({ at: Date.now(), name: r.name, mode: 'shift', outcome: 'unresolved', ms, mistakes: r.mistakes, grade: null, pay: 0 });
     }
@@ -536,8 +559,8 @@ function grade(list: FaultRecord[], early: boolean, durationMs: number, failed: 
     if (r.outcome === 'resolved') {
       resolved++;
       respSum += ms;
-      score += Math.max(0, BASE_SCORE[r.severity] * (1 + 0.5 * speedOf(r.severity, ms)) - r.mistakes * 30) * r.mult;
-      pay = faultPay(r.severity, ms, r.mistakes) * r.mult;
+      score += Math.max(0, BASE_SCORE[r.severity] * (1 + 0.5 * speedOf(r.severity, ms)) - r.mistakes * 30) * r.mult * memoryMult(r);
+      pay = faultPay(r.severity, ms, r.mistakes) * r.mult * memoryMult(r);
     }
     pay = Math.round(pay);
     basePay += pay;

@@ -853,3 +853,33 @@
 .g-rank-fault:hover { color: var(--ink-red, #a3261b); text-decoration: underline; }
 .g-rank-fault .g-code { font-style: normal; font-size: 11px; }
 .g-rank-none { font-family: 'IM Fell English', Georgia, serif; font-style: italic; font-size: 13px; color: var(--ink-soft, #5b4630); }
+
+/* ---- mastery ---------------------------------------------------------------- */
+/* personal best, pencilled under each fault entry */
+.g-best {
+  margin: 4px 0 0 8px;
+  font-family: 'Caveat', 'Segoe Print', cursive;
+  font-size: 19px;
+  line-height: 1.1;
+  color: #4a3b2a;
+  opacity: 0.85;
+  transform: rotate(-0.8deg);
+  transform-origin: left;
+}
+.g-best span::before { content: '✎ '; font-size: 15px; }
+/* this shift's watch orders: a typed slip pinned to the contents page */
+.g-orders {
+  margin: 6px 4px 12px;
+  padding: 8px 12px 9px;
+  border: 1px solid rgba(43, 29, 18, 0.35);
+  background: linear-gradient(180deg, rgba(255, 252, 238, 0.75), rgba(240, 228, 196, 0.75));
+  box-shadow: 1px 2px 4px rgba(60, 35, 10, 0.3);
+  font-family: 'Special Elite', 'Courier New', monospace;
+  font-size: 12px;
+  color: #2b1d12;
+  transform: rotate(-0.6deg);
+}
+.g-orders-head { display: flex; justify-content: space-between; align-items: baseline; margin-bottom: 4px; letter-spacing: 2px; font-weight: 700; color: #a3261b; }
+.g-orders-head span { font-family: 'Caveat', cursive; font-size: 16px; letter-spacing: 0; font-weight: 400; color: #23407a; }
+.g-orders-row { display: flex; align-items: baseline; gap: 6px; }
+.g-orders-row em { font-style: normal; font-weight: 700; letter-spacing: 1.5px; color: #2b1d12; text-decoration: none; }

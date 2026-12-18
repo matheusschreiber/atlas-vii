@@ -9,7 +9,7 @@
  *
  * Flatline (manual II-2):
  *   BAND = SATCOM → DECODE → RELAY → relink countdown (10 s). If the link
- *   does not come back, key 0451 on the keypad and press SEND.
+ *   does not come back, key this shift's relink code (watch orders, orders.ts) and press SEND.
  *
  * Hull strike (manual II-3, critical, six steps, in order):
  *   SHIELDS on → MAIN to 0 → PRIORITY on → hold BOOST 3 s (debris clears)
@@ -28,7 +28,8 @@
 import { bus } from './utils';
 import { persist } from './persist';
 import { sfx } from './sfx';
-import { controls } from './widgets';
+import { controlValues, controls } from './widgets';
+import { orders } from './orders';
 
 export type Pattern = 'sawtooth' | 'flatline' | 'spikes' | 'oscillation' | 'drift' | 'overheat' | 'radiation' | 'fuel' | 'collision';
 
@@ -289,7 +290,6 @@ const flatline: Fault = (() => {
   const ctx = ctxFor('flatline');
   type Stage = 'dropout' | 'band' | 'decoded' | 'relink' | 'nolink';
   const RELINK_MS = 10000;
-  const CODE = '0451';
   let stage: Stage = 'dropout';
   let relinkStart = 0;
   let relinkShown = 0;
@@ -372,7 +372,7 @@ const flatline: Fault = (() => {
       if (e.type === 'keypad-send') {
         const code = String(e.value ?? '');
         if (stage === 'nolink') {
-          if (code === CODE) ctx.end('resolved');
+          if (code === orders.code()) ctx.end('resolved'); // this shift's relink code (watch orders)
           else ctx.escalate('CODE ERR');
         } else if (stage === 'relink') {
           ctx.escalate('WAIT'); // the manual says: only once the countdown has run out
@@ -793,8 +793,11 @@ const overheat: Fault = (() => {
   const MIX_LEAN = 20;
   const COOL_TO = 120;
   const MELT_AT = 190;
-  const LABELS = ['OVERHEAT', 'MAIN LOW', 'MIX LEAN', 'COOLING', 'COOL OK', 'SHIELDS OK'];
-  /** Extra core heat per stage: shields off (stage ≥ 3) diverts coolant. */
+  const LABELS = ['OVERHEAT', 'MAIN LOW', 'MIX LEAN', 'COOLING', 'COOL OK', 'LOOP OK'];
+  /** The subsystem sharing the core's coolant this shift (watch orders); switching it off diverts its coolant. */
+  let loop = 'SHIELDS';
+  const loopOn = () => controlValues.get(`tog:${loop}`)?.() !== false;
+  /** Extra core heat per stage: the loop off (stage ≥ 3) diverts coolant. */
   const HEAT = [95, 95, 75, -45, -45, 0];
 
   let stage = 0;
@@ -806,9 +809,9 @@ const overheat: Fault = (() => {
   const satisfied = (s: number) =>
     (s === 0 && inputs.main < MAIN_SAFE) ||
     (s === 1 && inputs.mix <= MIX_LEAN) ||
-    (s === 2 && !inputs.shields) ||
+    (s === 2 && !loopOn()) ||
     (s === 3 && core.temp < COOL_TO) ||
-    (s === 4 && inputs.shields) ||
+    (s === 4 && loopOn()) ||
     (s === 5 && mixOk());
 
   const apply = () => {
@@ -840,6 +843,7 @@ const overheat: Fault = (() => {
   return {
     name: 'overheat',
     start() {
+      loop = orders.coolant();
       core.slow = true;
       meltSince = 0;
       // the alarm finds the core already hot and climbing
@@ -871,12 +875,13 @@ const overheat: Fault = (() => {
         else if (stage === 5 && mixOk()) goTo(6);
         return;
       }
-      if (e.type === 'toggle' && e.source === 'SHIELDS') {
-        if (!inputs.shields && stage === 2) { sfx.beep(); goTo(3); }
-        else if (!inputs.shields && stage < 2) ctx.escalate('ORDER');
-        else if (inputs.shields && stage === 3) fallBack(2, 'EARLY');
-        else if (inputs.shields && stage === 4) { sfx.beep(); goTo(5); }
-        else if (!inputs.shields && stage === 5) fallBack(4, 'SHIELDS');
+      if (e.type === 'toggle' && e.source === loop) {
+        const on = Boolean(e.value);
+        if (!on && stage === 2) { sfx.beep(); goTo(3); }
+        else if (!on && stage < 2) ctx.escalate('ORDER');
+        else if (on && stage === 3) fallBack(2, 'EARLY');
+        else if (on && stage === 4) { sfx.beep(); goTo(5); }
+        else if (!on && stage === 5) fallBack(4, 'LOOP OFF');
         return;
       }
       // The manual's "never": BOOST throws more heat at the core.

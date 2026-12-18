@@ -8,7 +8,7 @@
  */
 import { bus, el } from './utils';
 import { sfx } from './sfx';
-import { formatCredits, info, type ClearedFault } from './shift';
+import { MEMORY_BONUS, formatCredits, info, type ClearedFault } from './shift';
 import type { Pattern } from './faults';
 
 /* ---- stamp ---------------------------------------------------------------- */
@@ -30,6 +30,8 @@ function stamp(c: ClearedFault) {
   s.append(el('span', { class: 'rs-fault', textContent: `${f.code} · ${f.label}${c.mode === 'training' ? ' · training' : ''}` }), ink);
   if (c.streak >= 2) s.append(el('span', { class: 'rs-clean', textContent: `${c.streak}× CLEAN` }));
   else if (c.mistakes === 0) s.append(el('span', { class: 'rs-clean', textContent: 'CLEAN' }));
+  // solved without opening the manual: a handwritten note in the margin
+  if (c.memory) s.append(el('span', { class: 'rs-memory', textContent: c.mode === 'shift' ? `from memory! +${Math.round((MEMORY_BONUS - 1) * 100)}%` : 'from memory!' }));
   if (c.mode === 'shift' && c.pay > 0) {
     s.append(el('span', { class: 'rs-pay', textContent: `+${formatCredits(c.pay)}${c.mult > 1 ? ` (streak ×${c.mult.toFixed(2)})` : ''}` }));
   }

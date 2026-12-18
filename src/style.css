@@ -4915,3 +4915,13 @@ body .console.ffx-sputter { animation: ffx-sputter 0.7s steps(1); }
   white-space: nowrap;
   text-shadow: 0 1px 0 rgba(255, 255, 255, 0.3);
 }
+
+/* resolve stamp: solved without opening the manual */
+.resolve-stamp .rs-memory {
+  font-family: 'Caveat', 'Segoe Print', cursive;
+  font-size: 20px;
+  line-height: 1;
+  color: #a3261b;
+  transform: rotate(-3deg);
+  animation: rs-write 0.5s 1.1s ease-out both;
+}
