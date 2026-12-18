@@ -3300,50 +3300,91 @@ body {
 .spot-tag.below { bottom: auto; top: calc(100% + 8px); }
 
 /* =====================================================================
-   FAULT MENUS — top-bar dropdowns grouping the test triggers
+   SIDE DRAWERS — left-edge pull-out trays (TRIGGERS above the manual's tab,
+   STATS below it). They share the manual's handle styling.
    ===================================================================== */
-.fault-menu { position: relative; }
-.fault-menu-btn { display: inline-flex; align-items: center; gap: 6px; color: #f0a08a; }
-.fault-menu-btn .fm-caret { font-size: 9px; opacity: 0.7; transition: transform 0.15s; }
-.fault-menu.open .fm-caret { transform: rotate(180deg); }
-.fault-menu-btn .fm-active { color: #fff1e8; }
-.fault-menu.active .fault-menu-btn {
-  color: #fff1e8;
-  background: linear-gradient(180deg, #8a1f14, #4a0d08);
-  box-shadow: 0 0 10px rgba(240, 77, 49, 0.6), inset 0 1px 0 rgba(255, 255, 255, 0.2);
-  animation: fault-pulse 1s ease-in-out infinite;
+.side-drawer {
+  --tw: min(340px, calc(100vw - 70px));
+  position: fixed;
+  z-index: 901;
+  top: 16px;
+  bottom: 16px;
+  left: 0;
+  width: var(--tw);
+  transform: translateX(-100%);
+  transition: transform 0.36s cubic-bezier(0.55, -0.18, 0.8, 0.35);
 }
-
-.fault-menu-panel {
+.side-drawer.open { transform: translateX(0); transition: transform 0.45s cubic-bezier(0.2, 1.2, 0.36, 1); }
+.side-drawer:not(.open):has(.side-handle:hover) { transform: translateX(calc(-100% + 10px)); transition: transform 0.22s cubic-bezier(0.3, 1.6, 0.5, 1); }
+/* another drawer (or the manual) is open over this edge: tuck the handle away */
+.side-drawer.tucked .side-handle { translate: -110% 0; pointer-events: none; }
+.side-tray {
   position: absolute;
-  top: calc(100% + 6px);
-  right: 0;
-  z-index: 950;
-  min-width: 250px;
-  padding: 6px;
+  inset: 0;
+  overflow-y: auto;
+  padding: 16px 14px;
   display: flex;
   flex-direction: column;
-  gap: 3px;
-  border: 1px solid #070909;
-  border-radius: 3px;
-  background: linear-gradient(180deg, #2d3638, #151b1d 60%, #0d1213);
-  box-shadow: inset 0 1px #6b7675, 0 10px 24px rgba(0, 0, 0, 0.75);
-  opacity: 0;
-  transform: translateY(-6px) scale(0.98);
-  transform-origin: top right;
-  pointer-events: none;
-  transition: opacity 0.14s ease-out, transform 0.14s ease-out;
+  gap: 14px;
+  border-radius: 0 10px 10px 0;
+  background:
+    repeating-linear-gradient(90deg, rgba(255, 255, 255, 0.025) 0 1px, transparent 1px 4px),
+    linear-gradient(180deg, #5d6764 0, #2c3436 7px, #1a2022 50%, #101416 calc(100% - 7px), #4a5452 100%);
+  border: 1px solid #050707;
+  border-left: 0;
+  box-shadow: inset 0 1px 0 #a9b2ad, inset -2px 0 0 #6d7774, inset 0 0 30px rgba(0, 0, 0, 0.6);
 }
-.fault-menu.open .fault-menu-panel { opacity: 1; transform: none; pointer-events: auto; }
-.fm-caption {
-  padding: 2px 6px 5px;
-  margin-bottom: 2px;
-  border-bottom: 1px solid rgba(255, 255, 255, 0.08);
+.side-drawer.open .side-tray { box-shadow: inset 0 1px 0 #a9b2ad, inset -2px 0 0 #6d7774, inset 0 0 30px rgba(0, 0, 0, 0.6), 18px 0 50px rgba(0, 0, 0, 0.75); }
+.side-head { display: flex; flex-direction: column; gap: 3px; padding-bottom: 10px; border-bottom: 1px solid rgba(255, 255, 255, 0.1); font-family: var(--font-mono); }
+.side-title { font-size: 13px; letter-spacing: 3px; color: var(--tube-amber); text-shadow: 0 0 6px rgba(255, 143, 31, 0.5); }
+.side-sub { font-size: 9px; letter-spacing: 0.5px; color: #7d8882; }
+.side-handle {
+  position: absolute;
+  left: 100%;
+  width: 42px;
+  height: auto;           /* hugs its icon, label and key */
+  padding: 12px 0;
+  margin-left: -1px;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 10px;
+  border-radius: 0 12px 12px 0;
+  background:
+    repeating-linear-gradient(180deg, rgba(255, 255, 255, 0.03) 0 1px, transparent 1px 3px),
+    linear-gradient(90deg, #1b2123, #4d5759 45%, #262e31 80%, #151a1c);
+  border: 1px solid #050707;
+  border-left: 0;
+  box-shadow: inset 0 1px 0 #a2aca7, inset -1px 0 0 #7d8885, 4px 4px 10px rgba(0, 0, 0, 0.7);
+  transition: transform 0.2s, translate 0.2s;
+}
+.side-drawer.triggers .side-handle { top: calc(56% - 90px); transform: translateY(-100%); }  /* just above the manual's tab */
+.side-drawer.open .side-handle .guide-handle-label { color: #9fb0a8; text-shadow: none; }
+
+/* TRIGGERS: the training fault list */
+.trig-group { display: flex; flex-direction: column; gap: 3px; padding: 6px; border: 1px solid #070909; border-radius: 3px; background: linear-gradient(180deg, #2d3638, #151b1d 60%, #0d1213); box-shadow: inset 0 1px #6b7675; }
+.trig-group-head { display: flex; align-items: baseline; justify-content: space-between; gap: 8px; padding: 2px 6px 6px; margin-bottom: 2px; border-bottom: 1px solid rgba(255, 255, 255, 0.08); font-family: var(--font-mono); }
+.trig-group-title { font-size: 11px; letter-spacing: 2px; color: #f0a08a; }
+.trig-group-cap { font-size: 8px; letter-spacing: 0.5px; color: #7d8882; text-align: right; }
+.trig-lock { display: none; }
+.shift-running .trig-group { opacity: 0.35; pointer-events: none; filter: grayscale(0.6); }
+.shift-running .trig-lock {
+  display: block;
+  align-self: center;
+  padding: 4px 12px;
+  border: 2px solid #c0331f;
+  color: #f0846c;
   font-family: var(--font-mono);
-  font-size: 9px;
-  letter-spacing: 1px;
-  color: #7d8882;
+  font-size: 11px;
+  letter-spacing: 3px;
+  transform: rotate(-4deg);
 }
+/* the trigger lamp glows red while a training fault runs */
+.side-drawer.triggers.active .guide-handle-icon svg { stroke: #ff7a5c; filter: drop-shadow(0 0 3px rgba(255, 90, 58, 0.8)); }
+.side-drawer.triggers.active .guide-handle-icon svg circle { fill: #ff7a5c; }
+.side-drawer.triggers.active .guide-handle-label { color: #ff7a5c; text-shadow: 0 0 6px rgba(255, 90, 58, 0.7); animation: trig-blink 1s ease-in-out infinite; }
+@keyframes trig-blink { 50% { opacity: 0.45; } }
 
 .fault-item {
   display: grid;
@@ -3382,9 +3423,6 @@ body {
   border-color: #c0331f;
   animation: fault-pulse 1s ease-in-out infinite;
 }
-.fault-menu-panel { min-width: 290px; }
-.fm-caption { white-space: nowrap; }
-.fault-menu-btn .fm-caret { font-size: 11px; }
 
 /* Bottom ticker: one slim row so the whole console fits without scrolling */
 .bottom-strip {

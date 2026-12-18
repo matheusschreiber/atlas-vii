@@ -68,7 +68,8 @@
   top: 56%;
   transform: translateY(-50%);
   width: 42px;
-  height: 168px;
+  height: auto;           /* hugs its icon, label and key */
+  padding: 12px 0;
   margin-left: -1px;
   display: flex;
   flex-direction: column;
@@ -88,31 +89,34 @@
   transition: transform 0.12s;
 }
 .guide-handle:active { transform: translateY(-50%) scaleX(0.94); transform-origin: left; }
-.guide-handle-grip {
-  position: relative;
-  width: 9px;
-  height: 56px;
-  border-radius: 5px;
-  background: linear-gradient(90deg, #6a3a12, #e3a54f 42%, #f6cd84 52%, #7c4a1a);
-  box-shadow: 0 0 0 2px #0b0e0f, 3px 3px 4px rgba(0, 0, 0, 0.8);
+.guide-handle-icon {
+  /* a small glowing amber glyph */
+  display: grid;
+  place-items: center;
+  flex: none;
+  width: 16px;
+  height: 16px;
   transition: filter 0.2s;
 }
-.guide-handle-grip::before,
-.guide-handle-grip::after {
-  /* standoffs bolting the bar to the bracket */
-  content: '';
-  position: absolute;
-  left: -5px;
-  width: 19px;
-  height: 6px;
-  border-radius: 2px;
-  background: linear-gradient(180deg, #a6afab, #3a4345);
-  box-shadow: 0 1px 2px #000;
+.guide-handle-icon svg {
+  width: 13px;
+  height: 13px;
+  fill: none;
+  stroke: var(--tube-amber, #ffb33d);
+  stroke-width: 2.2;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+  filter: drop-shadow(0 0 3px rgba(255, 143, 31, 0.75));
 }
-.guide-handle-grip::before { top: 4px; }
-.guide-handle-grip::after { bottom: 4px; }
-.guide-handle:hover .guide-handle-grip { filter: brightness(1.2) drop-shadow(0 0 4px rgba(255, 179, 61, 0.6)); }
+.guide-handle-icon svg circle { fill: var(--tube-amber, #ffb33d); }
+.guide-handle:hover .guide-handle-icon,
+.side-handle:hover .guide-handle-icon { filter: brightness(1.25); }
+.guide-drawer.open .guide-handle-icon svg,
+.side-drawer.open .guide-handle-icon svg { stroke: #9fb0a8; filter: none; }
+.guide-drawer.open .guide-handle-icon svg circle,
+.side-drawer.open .guide-handle-icon svg circle { fill: #9fb0a8; }
 .guide-handle-label {
+  margin-top: -3px;       /* letter-spacing leaves a trailing gap; rotated, it sits on top */
   writing-mode: vertical-rl;
   transform: rotate(180deg);
   font-family: var(--font-mono);

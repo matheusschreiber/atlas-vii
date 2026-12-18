@@ -10,6 +10,7 @@ import {
 } from './widgets';
 import { createGuidebook } from './guidebook';
 import { findControl, spotlight } from './locate';
+import { createSideDrawer } from './sidedrawer';
 import { CATALOG, createHullMeter, createShiftButton, createWalletChip, hull, type FaultInfo } from './shift';
 
 const app = document.querySelector<HTMLDivElement>('#app')!;
@@ -27,6 +28,7 @@ const state = {
 };
 
 let clockEl: HTMLElement;
+let triggersDrawer!: HTMLElement;
 let altSeg: HTMLElement & { setText?: (s: string) => void };
 let fuelSeg: HTMLElement & { setText?: (s: string) => void };
 let statusSeg: HTMLElement & { setText?: (s: string) => void };
@@ -49,17 +51,20 @@ function makeConsole() {
   const actions = topBar.querySelector('.top-actions') as HTMLElement;
   // Training triggers (manual chapters II and III). Each one flashes the
   // screen and knocks its procedure's controls out of position, so the
-  // operator has to work through the manual entry to clear it.
+  // operator has to work through the manual entry to clear it. Locked while
+  // a shift is running.
   const trigger = (f: FaultInfo) => faultTrigger(f.name, f.label, f.code, f.severity, f.scramble);
   const traces = CATALOG.filter((f) => f.code.startsWith('II-')).map(trigger);
   const failures = CATALOG.filter((f) => f.code.startsWith('III-')).map(trigger);
   actions.append(
-    faultMenu('TRACES', 'Manual ch. II · Signal trace patterns', traces),
-    faultMenu('FAILURES', 'Manual ch. III · Failure procedures', failures),
     createHullMeter(),
     createWalletChip(),
     createShiftButton(),
   );
+  triggersDrawer = createTriggersDrawer([
+    { title: 'TRACES', caption: 'Manual ch. II · Signal trace patterns', items: traces },
+    { title: 'FAILURES', caption: 'Manual ch. III · Failure procedures', items: failures },
+  ]);
 
   console_.append(topBar);
 
@@ -822,33 +827,34 @@ function faultTrigger(name: string, label: string, code: string, severity: strin
   return btn;
 }
 
-/** A top-bar dropdown that holds a group of fault triggers. */
-function faultMenu(title: string, caption: string, items: HTMLElement[]): HTMLElement {
-  const root = el('div', { class: 'fault-menu' });
-  const toggle = el('button', { class: 'chip-btn fault-menu-btn', type: 'button', ariaHasPopup: 'menu' } as any);
-  const panel = el('div', { class: 'fault-menu-panel', role: 'menu' } as any);
-  panel.append(el('div', { class: 'fm-caption', textContent: caption }), ...items);
-  root.append(toggle, panel);
-
-  const paint = () => {
-    const active = items.find((i) => i.classList.contains('active'));
-    root.classList.toggle('active', Boolean(active));
-    toggle.innerHTML = `<span class="fm-warn">⚠</span> ${title}${active ? ` <span class="fm-active">· ${active.dataset.label}</span>` : ''} <span class="fm-caret">▾</span>`;
-  };
+/** Left-edge tray holding the training triggers. Locked on shift. */
+function createTriggersDrawer(groups: { title: string; caption: string; items: HTMLElement[] }[]): HTMLElement {
+  const d = createSideDrawer({
+    id: 'triggers', label: 'TRIGGERS', key: 'T', ariaLabel: 'Training triggers',
+    icon: '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 4 2.8 19.5h18.4z"/><path d="M12 10v4.5"/><circle cx="12" cy="17" r=".6"/></svg>',
+  });
+  d.tray.append(el('div', { class: 'side-head' }, [
+    el('span', { class: 'side-title', textContent: 'TRAINING TRIGGERS' }),
+    el('span', { class: 'side-sub', textContent: 'Start one fault by hand to practise its procedure' }),
+  ]));
+  for (const g of groups) {
+    d.tray.append(el('section', { class: 'trig-group' }, [
+      el('div', { class: 'trig-group-head' }, [
+        el('span', { class: 'trig-group-title', textContent: g.title }),
+        el('span', { class: 'trig-group-cap', textContent: g.caption }),
+      ]),
+      ...g.items,
+    ]));
+  }
+  d.tray.append(el('div', { class: 'trig-lock', textContent: 'LOCKED · ON SHIFT' }));
+  // the handle glows red while a training fault is running
+  const items = groups.flatMap((g) => g.items);
+  const paint = () => d.root.classList.toggle('active', items.some((i) => i.classList.contains('active')));
+  new MutationObserver(paint).observe(d.tray, { subtree: true, attributes: true, attributeFilter: ['class'] });
   paint();
-  new MutationObserver(paint).observe(panel, { subtree: true, attributes: true, attributeFilter: ['class'] });
-
-  const setOpen = (open: boolean) => {
-    root.classList.toggle('open', open);
-    toggle.setAttribute('aria-expanded', String(open));
-    if (open) document.querySelectorAll('.fault-menu.open').forEach((m) => { if (m !== root) m.classList.remove('open'); });
-  };
-  toggle.addEventListener('click', (ev) => { ev.stopPropagation(); setOpen(!root.classList.contains('open')); });
-  // choosing an item closes the menu
-  items.forEach((i) => i.addEventListener('click', () => setOpen(false)));
-  document.addEventListener('pointerdown', (ev) => { if (!root.contains(ev.target as Node)) setOpen(false); });
-  document.addEventListener('keydown', (ev) => { if (ev.key === 'Escape') setOpen(false); });
-  return root;
+  // starting a fault closes the tray so the console is in view
+  items.forEach((i) => i.addEventListener('click', () => { if (i.classList.contains('active')) d.setOpen(false); }));
+  return d.root;
 }
 
 /** One short red flash over the whole screen. */
@@ -913,6 +919,9 @@ bus.on((e) => {
   window.setTimeout(() => spotlight(found.target, name, found.section), 380);
 });
 document.body.appendChild(guidebook.root);
+document.body.appendChild(triggersDrawer);
+// a side drawer opening puts the manual away
+bus.on((e) => { if (e.type === 'side-drawer' && e.value) guidebook.close(); });
 
 // clock
 function pad(n: number) { return String(n).padStart(2, '0'); }
