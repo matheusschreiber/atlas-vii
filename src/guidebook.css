@@ -748,6 +748,7 @@
   color: var(--ink-soft);
   white-space: nowrap;
 }
+.g-where { text-transform: lowercase; }   /* handwritten: no capitals */
 .g-where::before { content: '('; }
 .g-where::after { content: ')'; }
 .g-gl-where {

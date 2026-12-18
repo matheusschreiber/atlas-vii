@@ -48,7 +48,7 @@ function shiftRows(list: readonly ShiftLog[]): HTMLTableRowElement[] {
       cell(String(s.mistakes), `st-r${s.mistakes ? ' st-bad' : ''}`),
       cell(s.bestStreak ? `${s.bestStreak}×` : '—', `st-r${(s.bestStreak ?? 0) >= 3 ? ' st-pay' : ''}`),
       cell(s.avgResponseMs == null ? '—' : secs(s.avgResponseMs), 'st-r'),
-      cell(s.failed ? 'BREACH' : `−${Number(s.damage).toFixed(1)}%`, `st-r${s.failed || s.damage >= 25 ? ' st-bad' : ''}`),
+      cell(s.failed ? 'breach' : `−${Number(s.damage).toFixed(1)}%`, `st-r${s.failed || s.damage >= 25 ? ' st-bad' : ''}`),
       cell(mmss(s.durationMs) + (s.early ? '*' : ''), 'st-r st-dim'),
       cell(formatCredits(s.pay), 'st-r st-pay'),
     );
@@ -66,7 +66,7 @@ function faultRows(list: readonly FaultLog[]): HTMLTableRowElement[] {
       gradeCell(f.grade),
       cell(f.mode === 'shift' ? 'SHIFT' : 'TRAINING', 'st-r st-mode'),
       cell(String(f.mistakes), `st-r${f.mistakes ? ' st-bad' : ''}`),
-      cell(f.outcome === 'resolved' ? secs(f.ms) : 'UNSOLVED', `st-r${f.outcome === 'unresolved' ? ' st-bad' : ''}`),
+      cell(f.outcome === 'resolved' ? secs(f.ms) : 'unsolved', `st-r${f.outcome === 'unresolved' ? ' st-bad' : ''}`),
       cell(when(f.at), 'st-r st-dim'),
       cell(f.mode === 'shift' ? (f.pay ? `+${formatCredits(f.pay)}` : '—') : '—', 'st-r st-pay'),
     );
@@ -119,7 +119,7 @@ export function createStatsBoard(): HTMLElement {
       tile('SHIFTS', String(stats.shiftsWorked())),
       tile('SHIFTS FAILED', String(stats.shiftsFailed()), stats.shiftsFailed() ? 'st-warn' : ''),
       tile('BEST GRADE', stats.bestGrade() ?? '—'),
-      tile('LONGEST STREAK', stats.longestStreak() ? `${stats.longestStreak()}× CLEAN` : '—'),
+      tile('LONGEST STREAK', stats.longestStreak() ? `${stats.longestStreak()}× clean` : '—'),
       tile('FAULTS SOLVED', String(solved.length)),
       tile('CLEAN FIXES', solved.length ? `${Math.round((clean / solved.length) * 100)}%` : '—'),
       tile('AVG TIME', avg == null ? '—' : secs(avg)),

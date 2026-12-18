@@ -164,7 +164,7 @@ export const chapters: Chapter[] = [
           'Keep [AUTOPILOT] engaged for three clean cycles. {STATUS} counts them: *HOLD 1/3*, *2/3*, *3/3*, then *NOMINAL*.',
         ],
         never: 'Do not touch [MAIN] while the sawtooth persists. Each nudge makes the teeth taller and faster.',
-        note: 'Autopilot engaged too early just fights the pressure. Release it, lower the mix, then engage again. Three mistakes and it goes CRITICAL!',
+        note: 'Autopilot engaged too early just fights the pressure. Release it, lower the mix, then engage again. Three mistakes and it goes critical!',
       },
       {
         id: 'trace-flatline',
@@ -182,7 +182,7 @@ export const chapters: Chapter[] = [
           'If the trace has not returned when the countdown ends ({STATUS} reads *NO LINK*), key code *0451* on the [KEYPAD] and press [SEND].',
         ],
         never: 'Never engage [RELAY] before [DECODE]. An undecoded relay floods the bus.',
-        note: 'Do not send the code while the relay is still counting down, and never change band mid-procedure. Each mistake sinks the line further. Three and it goes CRITICAL!',
+        note: 'Do not send the code while the relay is still counting down, and never change band mid-procedure. Each mistake sinks the line further. Three and it goes critical!',
       },
       {
         id: 'trace-spikes',
