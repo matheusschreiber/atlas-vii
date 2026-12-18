@@ -14,25 +14,6 @@ export function el<K extends keyof HTMLElementTagNameMap>(
   return node;
 }
 
-let ripplesEnabled = true;
-export function setRipplesEnabled(v: boolean) {
-  ripplesEnabled = v;
-}
-
-/** Spawns a floating ripple/particle at pointer position inside an element. */
-export function ripple(host: HTMLElement, ev: PointerEvent | MouseEvent, color = 'currentColor') {
-  if (!ripplesEnabled) return;
-  const rect = host.getBoundingClientRect();
-  const x = ev.clientX - rect.left;
-  const y = ev.clientY - rect.top;
-  const r = el('span', { class: 'ripple' });
-  r.style.left = `${x}px`;
-  r.style.top = `${y}px`;
-  r.style.setProperty('--ripple-color', color);
-  host.appendChild(r);
-  r.addEventListener('animationend', () => r.remove());
-}
-
 /** Flashes a small floating readout label above an element. */
 export function popLabel(host: HTMLElement, text: string) {
   const rect = host.getBoundingClientRect();

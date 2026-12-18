@@ -1,6 +1,5 @@
 import './style.css';
 import { sfx } from './sfx';
-import { createSettingsMenu } from './settings';
 import { initLayout } from './layout';
 import { el, bus } from './utils';
 import { persist } from './persist';
@@ -102,7 +101,6 @@ function makeConsole() {
   actions.append(
     faultMenu('TRACES', 'Manual ch. II · Signal trace patterns', [sawBtn, flatBtn, hullBtn, oscBtn, driftBtn]),
     faultMenu('FAILURES', 'Manual ch. III · Failure procedures', [heatBtn, radBtn, fuelBtn, colBtn]),
-    createSettingsMenu(),
   );
 
   console_.append(topBar);

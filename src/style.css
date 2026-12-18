@@ -1603,24 +1603,8 @@ button:focus-visible { outline: 2px solid var(--brass); outline-offset: 3px; }
 }
 
 /* =====================================================================
-   RIPPLE + FLOATING LABEL
+   FLOATING LABEL
    ===================================================================== */
-.ripple {
-  position: absolute;
-  --ripple-color: currentColor;
-  width: 8px; height: 8px;
-  border-radius: 50%;
-  background: var(--ripple-color);
-  transform: translate(-50%, -50%) scale(0);
-  animation: rippleFx 0.6s ease-out forwards;
-  pointer-events: none;
-  mix-blend-mode: screen;
-  opacity: 0.7;
-}
-@keyframes rippleFx {
-  0%   { transform: translate(-50%, -50%) scale(0); opacity: 0.7; }
-  100% { transform: translate(-50%, -50%) scale(18); opacity: 0; }
-}
 .floating-label {
   position: fixed;
   transform: translate(-50%, -100%);
@@ -3463,67 +3447,6 @@ body {
 }
 .radar-display.threat .radar-status { color: #ff7a5c; text-shadow: 0 0 6px rgba(255, 90, 58, 0.6); }
 
-/* =====================================================================
-   SETTINGS MENU — top-bar popup (sound, zoom, manual text, effects)
-   ===================================================================== */
-.settings-btn { display: inline-flex; align-items: center; gap: 6px; }
-.settings-btn .st-gear { font-size: 13px; line-height: 1; transition: transform 0.3s; }
-.settings-menu.open .st-gear { transform: rotate(60deg); }
-.settings-panel { min-width: 270px; gap: 2px; }
-.st-row {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 12px;
-  padding: 6px 8px;
-  border-radius: 2px;
-  font-family: var(--font-mono);
-  font-size: 11px;
-  letter-spacing: 1.5px;
-  color: #dce1d7;
-}
-.st-row:hover { background: rgba(255, 255, 255, 0.04); }
-.st-row.disabled .st-label, .st-row.disabled .st-val { opacity: 0.4; }
-.st-ctl { display: flex; align-items: center; gap: 6px; }
-.st-val { min-width: 38px; text-align: center; color: var(--tube-amber, #ffb33d); font-size: 11px; }
-
-.st-switch, .st-step, .st-reset {
-  font-family: var(--font-mono);
-  color: #dce1d7;
-  border: 1px solid #070909;
-  border-radius: 1px;
-  background: linear-gradient(#4a5457, #1f2729 55%, #111618);
-  box-shadow: inset 0 1px #8a9491, 0 1px 2px #000;
-  cursor: pointer;
-}
-.st-switch:active, .st-step:active, .st-reset:active { transform: translateY(1px); box-shadow: inset 0 1px 3px #000; }
-.st-switch {
-  min-width: 48px;
-  padding: 3px 8px;
-  font-size: 10px;
-  letter-spacing: 1.5px;
-  color: #8f9993;
-}
-.st-switch.on {
-  color: #b9ffd6;
-  text-shadow: 0 0 6px rgba(101, 242, 160, 0.7);
-  background: linear-gradient(#2f4a3c, #15241c 55%, #0c1510);
-}
-.st-step { width: 24px; height: 22px; padding: 0; font-size: 14px; line-height: 1; }
-.st-step:disabled { opacity: 0.35; cursor: default; }
-.st-range { width: 110px; accent-color: var(--tube-amber, #ffb33d); cursor: pointer; }
-.st-range:disabled { cursor: default; }
-.st-reset {
-  margin-top: 4px;
-  padding: 6px 8px;
-  font-size: 10px;
-  letter-spacing: 1.5px;
-  color: #f0a08a;
-}
-.st-reset:hover, .st-switch:hover, .st-step:hover:not(:disabled) { filter: brightness(1.15); }
-
-.no-scanlines .scanlines { display: none; }
-.st-wide { min-width: 62px; }
 
 /* =====================================================================
    DASHBOARD — every section is a tile on a 24-column grid (layout.ts).

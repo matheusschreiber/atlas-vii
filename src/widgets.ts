@@ -1,5 +1,5 @@
 import { sfx } from './sfx';
-import { bus, el, ripple } from './utils';
+import { bus, el } from './utils';
 import { persist } from './persist';
 
 /**
@@ -94,9 +94,8 @@ export function pushButton(opts: PushButtonOpts): HTMLElement {
     queueMicrotask(() => onPress?.(true));
   }
 
-  const press = (ev: PointerEvent) => {
+  const press = () => {
     cap.classList.add('down');
-    ripple(cap, ev, `var(--c-${color})`);
     if (danger) {
       sfx.warn();
     } else {
@@ -140,7 +139,7 @@ export function pushButton(opts: PushButtonOpts): HTMLElement {
 
   cap.addEventListener('pointerdown', (e) => {
     (e.currentTarget as HTMLElement).setPointerCapture(e.pointerId);
-    press(e);
+    press();
   });
   cap.addEventListener('pointerup', release);
   cap.addEventListener('pointerleave', () => {
@@ -150,7 +149,7 @@ export function pushButton(opts: PushButtonOpts): HTMLElement {
   cap.addEventListener('keydown', (e) => {
     if (e.key === ' ' || e.key === 'Enter') {
       e.preventDefault();
-      if (!cap.classList.contains('down')) press(new PointerEvent('pointerdown'));
+      if (!cap.classList.contains('down')) press();
     }
   });
   cap.addEventListener('keyup', (e) => {
@@ -500,12 +499,11 @@ export function radioGroup(opts: RadioGroupOpts): HTMLElement {
     const led = el('span', { class: 'rg-led' });
     const txt = el('span', { class: 'rg-txt', textContent: opt });
     row.append(led, txt);
-    row.addEventListener('click', (ev) => {
+    row.addEventListener('click', () => {
       if (i === selected) return;
       selected = i;
       items.forEach((it, j) => it.classList.toggle('selected', j === i));
       sfx.radio();
-      ripple(row, ev);
       onChange?.(opt, i);
       if (key) persist.set(key, i);
       bus.emit({ type: 'radio', source: id, value: opt });
