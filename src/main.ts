@@ -15,6 +15,7 @@ import { createStatsBoard } from './statsboard';
 import { initFaultFx } from './faultfx';
 import { initFeedback } from './feedback';
 import { initCabin } from './cabin';
+import { createRankBadge, initClearance } from './clearance';
 import { CATALOG, createHullMeter, createShiftButton, createWalletChip, hull, type FaultInfo } from './shift';
 
 const app = document.querySelector<HTMLDivElement>('#app')!;
@@ -45,6 +46,7 @@ function makeConsole() {
     el('div', { class: 'brand' }, [
       el('span', { class: 'brand-name', textContent: 'ATLAS-VII' }),
       el('span', { class: 'brand-sub', textContent: 'COMMAND CONSOLE' }),
+      createRankBadge(),
     ]),
     el('div', { class: 'clock-group' }, [
       el('div', { class: 'clock', id: 'clock' }),
@@ -808,6 +810,7 @@ function hullLed(): HTMLElement {
 function faultTrigger(name: string, label: string, code: string, severity: string, scramble: () => void): HTMLElement {
   const btn = el('button', { class: `fault-item sev-${severity}`, type: 'button', role: 'menuitemcheckbox' } as any);
   btn.dataset.label = label;
+  btn.dataset.fault = name;
   let on = persist.get(`fault:${name}`, false);
   const paint = () => {
     btn.classList.toggle('active', on);
@@ -932,6 +935,7 @@ document.body.appendChild(statsDrawer);
 initFaultFx();
 initFeedback();
 initCabin();
+initClearance();
 // a side drawer opening puts the manual away
 bus.on((e) => { if (e.type === 'side-drawer' && e.value) guidebook.close(); });
 

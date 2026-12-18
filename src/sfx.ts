@@ -294,6 +294,25 @@ export const sfx = {
     noise(0.05, 0.06, 450);
     tone({ freq: 620, freqEnd: 50, type: 'sawtooth', duration: 0.9, gain: 0.035, release: 0.2 });
   },
+  /** One bolt backed out with a ratchet wrench. */
+  ratchet() {
+    for (let k = 0; k < 4; k++) setTimeout(() => noise(0.012, 0.07, 2600 + k * 200), k * 45);
+    setTimeout(() => tone({ freq: 1900, freqEnd: 1500, type: 'triangle', duration: 0.05, gain: 0.04 }), 200);
+  },
+  /** A loose cover plate dropping away: scrape, then a metal clang. */
+  plateDrop() {
+    tone({ freq: 380, freqEnd: 180, type: 'sawtooth', duration: 0.25, gain: 0.03 });
+    setTimeout(() => {
+      tone({ freq: 210, type: 'triangle', duration: 0.5, gain: 0.09, release: 0.3 });
+      tone({ freq: 523, type: 'sine', duration: 0.6, gain: 0.04, release: 0.4 });
+      tone({ freq: 1307, type: 'sine', duration: 0.4, gain: 0.02, release: 0.3 });
+      noise(0.08, 0.08, 700);
+    }, 260);
+  },
+  /** Promotion: a short rising brass call. */
+  promotion() {
+    [392, 523, 659, 784].forEach((f, k) => setTimeout(() => tone({ freq: f, type: 'square', duration: k === 3 ? 0.5 : 0.14, gain: 0.04, release: 0.15 }), k * 140));
+  },
   /** Paper page turn. */
   page() {
     noise(0.09, 0.035, 4200);

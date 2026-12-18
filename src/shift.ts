@@ -17,6 +17,7 @@ import { bus, el } from './utils';
 import { sfx } from './sfx';
 import { controls } from './widgets';
 import { activeFaults, cancelAllFaults, startFault, type Pattern } from './faults';
+import { RANKS, isUnlocked, rankIndex, titleCase, unlocksAt } from './ranks';
 
 /* ---- fault catalog ------------------------------------------------------ */
 
@@ -119,20 +120,26 @@ export interface ShiftLog {
   hullStart?: number;
   hullEnd?: number;           // after repairs
   bestStreak?: number;        // longest run of clean fixes
+  points?: number;            // service points earned
 }
 interface Career {
   credits: number;
   shifts: number;
   bestGrade: string | null;
   longestStreak: number;       // most clean fixes in a row, any shift
+  xp: number;                  // service points: every shift's score, they set the rank
   hull: number;                // hull integrity %, 0..100
   faultLog: FaultLog[];        // newest first
   shiftLog: ShiftLog[];        // newest first
 }
-const fresh = (): Career => ({ credits: 0, shifts: 0, bestGrade: null, longestStreak: 0, hull: 100, faultLog: [], shiftLog: [] });
+const fresh = (): Career => ({ credits: 0, shifts: 0, bestGrade: null, longestStreak: 0, xp: 0, hull: 100, faultLog: [], shiftLog: [] });
 const career: Career = (() => {
   try {
-    return { ...fresh(), ...JSON.parse(localStorage.getItem(CAREER_KEY) || '{}') };
+    const saved = JSON.parse(localStorage.getItem(CAREER_KEY) || '{}');
+    const c: Career = { ...fresh(), ...saved };
+    // records from before ranks existed: credit past shifts (fault pay ≈ half the score)
+    if (saved.xp == null) c.xp = Math.round(c.shiftLog.reduce((s, x) => s + (x.basePay ?? 0), 0) * 2);
+    return c;
   } catch {
     return fresh();
   }
@@ -156,6 +163,12 @@ export const stats = {
   bestGrade: () => career.bestGrade,
   shiftsFailed: () => career.shiftLog.filter((x) => x.failed).length,
   longestStreak: () => career.longestStreak,
+};
+
+/** Service points and clearance rank. */
+export const service = {
+  xp: () => career.xp,
+  rank: () => rankIndex(career.xp),
 };
 
 /** Credits ($) earned on shifts. Nothing spends them yet. */
@@ -264,7 +277,7 @@ function pick(t: number): FaultInfo | null {
     if (t < 0.7) return first ? 0.5 : 1;
     return first ? 1.5 : 3;
   };
-  const pool = CATALOG.map((f) => ({ f, w: weight(f) })).filter((x) => x.w > 0);
+  const pool = CATALOG.filter((f) => isUnlocked(f.name, career.xp)).map((f) => ({ f, w: weight(f) })).filter((x) => x.w > 0);
   const total = pool.reduce((s, x) => s + x.w, 0);
   if (!total) return null;
   let r = Math.random() * total;
@@ -443,11 +456,16 @@ export function finish(early: boolean, failed = false) {
   setHull(failed ? PATCH_TO : career.hull + report.repair, 'repair', true);
   report.hullEnd = career.hull;
   career.shifts = shiftNo;
+  // service points: the shift's score (half for a failed shift) feed the rank
+  report.points = Math.round(report.score * (failed ? 0.5 : 1));
+  report.xpBefore = career.xp;
+  career.xp += report.points;
+  report.xpAfter = career.xp;
   career.shiftLog.unshift({
     at: Date.now(), shiftNo, durationMs: report.durationMs, early, total: report.total, resolved: report.resolved,
     avgResponseMs: report.avgResponseMs, mistakes: report.mistakes, damage: report.damage, grade: report.grade,
     basePay: report.basePay, bonusPay: report.bonusPay, pay: report.pay,
-    failed, hullStart: report.hullStart, hullEnd: report.hullEnd, bestStreak,
+    failed, hullStart: report.hullStart, hullEnd: report.hullEnd, bestStreak, points: report.points,
   });
   career.shiftLog.length = Math.min(career.shiftLog.length, HISTORY_MAX);
   if (report.grade !== '—' && report.grade !== 'F' && (!career.bestGrade || GRADES.indexOf(report.grade) < GRADES.indexOf(career.bestGrade))) career.bestGrade = report.grade;
@@ -455,6 +473,9 @@ export function finish(early: boolean, failed = false) {
   if (report.pay > 0) wallet.add(report.pay, 'shift');
   bus.emit({ type: 'shift', source: 'shift', value: 'ended' });
   bus.emit({ type: 'stats', source: 'shift' });
+  bus.emit({ type: 'xp', source: 'shift', value: career.xp });
+  const before = rankIndex(report.xpBefore), after = rankIndex(report.xpAfter);
+  if (after > before) bus.emit({ type: 'rank', source: 'shift', value: { from: before, to: after } });
   showReport(report);
 }
 
@@ -488,6 +509,10 @@ interface Report {
   mistakes: number;
   damage: number;      // hull integrity lost this shift (percentage points)
   bestStreak: number;
+  score: number;
+  points: number;      // service points earned (score, halved on a failed shift)
+  xpBefore: number;
+  xpAfter: number;
   failed: boolean;
   hullStart: number;
   hullEnd: number;
@@ -530,7 +555,7 @@ function grade(list: FaultRecord[], early: boolean, durationMs: number, failed: 
   return {
     shiftNo, early, durationMs, total: list.length, resolved,
     avgResponseMs: resolved ? respSum / resolved : null,
-    mistakes, damage: 0, bestStreak, failed, hullStart: 0, hullEnd: 0, repair: 0, repairKind: '', grade: g,
+    mistakes, damage: 0, bestStreak, score: Math.round(score), points: 0, xpBefore: 0, xpAfter: 0, failed, hullStart: 0, hullEnd: 0, repair: 0, repairKind: '', grade: g,
     basePay, bonusPay, pay: basePay + bonusPay, lines,
   };
 }
@@ -663,6 +688,46 @@ export function createWalletChip(): HTMLElement {
   return chip;
 }
 
+/** Report section: service points, progress to the next rank, and a promotion stamp. */
+function serviceBox(r: Report): HTMLElement {
+  const before = rankIndex(r.xpBefore), after = rankIndex(r.xpAfter);
+  const next = RANKS[after + 1];
+  const from = RANKS[after].xp;
+  const pct = next ? Math.min(100, ((r.xpAfter - from) / (next.xp - from)) * 100) : 100;
+  const fill = el('span', { class: 'sr-rank-fill' });
+  fill.style.width = `${pct}%`;
+  const box = el('div', { class: 'sr-service' }, [
+    el('div', { class: 'sr-row' }, [
+      el('span', { class: 'sr-k', textContent: `SERVICE POINTS${r.failed ? ' (halved)' : ''}` }),
+      el('span', { class: 'sr-dots' }),
+      el('span', { class: 'sr-v', textContent: `+${r.points.toLocaleString('en-US')}` }),
+    ]),
+    el('div', { class: 'sr-rank' }, [
+      el('span', { class: 'sr-rank-name', textContent: RANKS[after].title }),
+      el('span', { class: 'sr-rank-bar' }, [fill]),
+      el('span', { class: 'sr-rank-next', textContent: next ? `${(next.xp - r.xpAfter).toLocaleString('en-US')} to ${next.title}` : 'highest clearance' }),
+    ]),
+  ]);
+  if (after > before) {
+    const faults: string[] = [];
+    const tiles: string[] = [];
+    for (let i = before + 1; i <= after; i++) {
+      const u = unlocksAt(i);
+      faults.push(...u.faults.map((n) => `${info(n).code} ${info(n).label}`));
+      tiles.push(...u.tiles);
+    }
+    box.append(el('div', { class: 'sr-promo' }, [
+      el('span', { class: 'sr-promo-stamp', textContent: 'PROMOTED' }),
+      el('span', { class: 'sr-promo-rank', textContent: titleCase(RANKS[after].title) }),
+      el('span', { class: 'sr-promo-note', textContent: [
+        faults.length ? `Cleared for ${faults.join(', ')}` : '',
+        tiles.length ? `${tiles.join(' & ')} panel${tiles.length > 1 ? 's' : ''} unbolted` : '',
+      ].filter(Boolean).join(' · ') || 'Full clearance.' }),
+    ]));
+  }
+  return box;
+}
+
 function showReport(r: Report) {
   const overlay = el('div', { class: 'shift-report' });
   const card = el('div', { class: 'sr-card', role: 'dialog', ariaLabel: 'End of shift report' } as any);
@@ -706,6 +771,8 @@ function showReport(r: Report) {
       el('div', { class: 'sr-balance', textContent: `Balance ${formatCredits(wallet.get())}` }),
     ]),
   );
+
+  card.append(serviceBox(r));
 
   const close = el('button', { class: 'sr-btn sr-close', type: 'button', textContent: 'CLOSE' });
   const again = el('button', { class: 'sr-btn sr-again', type: 'button', textContent: '▶ NEXT SHIFT' });

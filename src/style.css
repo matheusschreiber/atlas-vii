@@ -4471,3 +4471,148 @@ body .console.ffx-sputter { animation: ffx-sputter 0.7s steps(1); }
 .cabin-dark .ticker-inner { animation-play-state: paused !important; visibility: hidden; }
 .cabin-dark .ticker::after { content: 'NO SIGNAL'; position: absolute; inset: 0; display: grid; place-items: center; font-family: var(--font-mono); font-size: 10px; letter-spacing: 3px; color: rgba(255, 179, 61, 0.3); }
 .cabin-dark .ticker { position: relative; }
+
+/* =====================================================================
+   CLEARANCE (clearance.ts) — rank insignia, RESTRICTED plates, locks
+   ===================================================================== */
+.brand { display: grid; grid-template-columns: auto auto; align-items: baseline; column-gap: 9px; row-gap: 3px; }
+/* clearance label: a typed paper tag screwed onto the panel, under the brand */
+.rank-badge {
+  grid-column: 1 / -1;
+  justify-self: start;
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 2px 5px 2px 4px;
+  border-radius: 1px;
+  color: #2b1d12;
+  background:
+    url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='120' height='40'%3E%3Cfilter id='p'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='.8' numOctaves='3' seed='2'/%3E%3CfeColorMatrix values='0 0 0 0 .35 0 0 0 0 .25 0 0 0 0 .1 0 0 0 .22 0'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23p)'/%3E%3C/svg%3E"),
+    linear-gradient(175deg, #efe3bf, #dccb9c);
+  box-shadow: 0 1px 0 rgba(255, 255, 255, 0.35) inset, 0 -1px 0 rgba(110, 70, 25, 0.25) inset, 1px 2px 3px rgba(0, 0, 0, 0.7);
+  transform: rotate(-1deg);
+  cursor: default;
+}
+/* slightly lifted, weathered edge */
+.rank-badge::after { content: ''; position: absolute; inset: 0; pointer-events: none; box-shadow: inset 0 0 6px rgba(120, 75, 25, 0.35); }
+.rb-screw {
+  flex: none;
+  width: 7px;
+  height: 7px;
+  border-radius: 50%;
+  background: radial-gradient(circle at 35% 30%, #e6ebe7, #8c9692 50%, #3b4345);
+  box-shadow: 0 1px 1px rgba(0, 0, 0, 0.7);
+  position: relative;
+}
+.rb-screw::before { content: ''; position: absolute; left: 1px; right: 1px; top: 3px; height: 1px; background: #2a3032; transform: rotate(35deg); }
+.rb-screw:last-child::before { transform: rotate(-20deg); }
+.rb-icon { display: grid; place-items: center; width: 18px; height: 18px; border: 1.5px solid rgba(43, 29, 18, 0.75); border-radius: 50%; mix-blend-mode: multiply; }
+.rb-icon svg { width: 14px; height: 14px; fill: none; stroke: #2b1d12; stroke-width: 2.6; stroke-linecap: round; stroke-linejoin: round; filter: none; }
+.rb-icon svg .ins-star { fill: #2b1d12; stroke-width: 1; }
+.rb-text { display: grid; grid-template-columns: auto auto; align-items: baseline; column-gap: 5px; row-gap: 1px; font-family: 'Special Elite', 'Courier New', monospace; line-height: 1; }
+.rb-k { font-size: 8px; letter-spacing: 1px; color: #6b5538; }
+.rb-name { font-size: 11px; letter-spacing: 1.5px; color: #2b1d12; white-space: nowrap; text-shadow: none; }
+.rb-k::after { content: ':'; }
+.rb-bar { grid-column: 1 / -1; display: block; width: 100%; height: 2px; background: repeating-linear-gradient(90deg, rgba(43, 29, 18, 0.35) 0 2px, transparent 2px 4px); box-shadow: none; }
+.rb-fill { display: block; height: 100%; background: #a3261b; box-shadow: none; transition: width 0.8s ease-out; }
+.rank-badge.promoted { animation: rb-promoted 1.4s ease-out; }
+@keyframes rb-promoted {
+  0% { transform: rotate(-1deg) scale(1); }
+  20% { transform: rotate(-3deg) scale(1.15); box-shadow: 0 0 14px rgba(255, 209, 102, 0.9); }
+  100% { transform: rotate(-1deg) scale(1); }
+}
+
+/* a steel plate bolted over a tile the operator is not cleared for */
+.tile.restricted > .panel-section { pointer-events: none; }
+.restricted-plate {
+  position: absolute;
+  inset: 4px;
+  z-index: 40;
+  display: grid;
+  place-items: center;
+  border: 1px solid #0a0d0e;
+  border-radius: 4px;
+  background:
+    repeating-linear-gradient(135deg, transparent 0 22px, rgba(0, 0, 0, 0.18) 22px 23px),
+    repeating-linear-gradient(90deg, rgba(255, 255, 255, 0.03) 0 1px, transparent 1px 3px),
+    radial-gradient(ellipse at 30% 20%, rgba(255, 255, 255, 0.12), transparent 60%),
+    linear-gradient(160deg, #5a6466, #3a4345 45%, #2a3133);
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.25), inset 0 -2px 0 rgba(0, 0, 0, 0.5), 0 6px 14px rgba(0, 0, 0, 0.7);
+  cursor: not-allowed;
+}
+.rp-bolt {
+  position: absolute;
+  width: 14px;
+  height: 14px;
+  border-radius: 50%;
+  background: radial-gradient(circle at 35% 30%, #d6dcd7, #7d8783 45%, #2e3537);
+  box-shadow: 0 1px 2px #000, inset 0 0 0 1px rgba(0, 0, 0, 0.5);
+}
+.rp-bolt::before, .rp-bolt::after { content: ''; position: absolute; left: 50%; top: 50%; width: 8px; height: 2px; margin: -1px 0 0 -4px; background: #262c2e; border-radius: 1px; }
+.rp-bolt::after { transform: rotate(90deg); }
+.rp-bolt.tl { top: 8px; left: 8px; }
+.rp-bolt.tr { top: 8px; right: 8px; }
+.rp-bolt.bl { bottom: 8px; left: 8px; }
+.rp-bolt.br { bottom: 8px; right: 8px; }
+.rp-bolt.out { animation: rp-bolt-out 0.45s ease-in forwards; }
+@keyframes rp-bolt-out {
+  0% { transform: rotate(0) scale(1); }
+  70% { transform: rotate(-540deg) scale(1.25); opacity: 1; }
+  100% { transform: rotate(-720deg) scale(1.4) translateY(-10px); opacity: 0; }
+}
+.rp-body { display: flex; flex-direction: column; align-items: center; gap: 6px; text-align: center; }
+.rp-stamp {
+  padding: 4px 14px 3px;
+  border: 3px solid #b8321f;
+  outline: 1.5px solid #b8321f;
+  outline-offset: 3px;
+  color: #d0402a;
+  font-family: 'Cinzel', Georgia, serif;
+  font-size: 20px;
+  font-weight: 700;
+  letter-spacing: 4px;
+  opacity: 0.88;
+  transform: rotate(-6deg);
+  -webkit-mask-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='120' height='40'%3E%3Cfilter id='g'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='.9' numOctaves='2' seed='3'/%3E%3CfeColorMatrix values='0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 -2.4 2.1'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23g)'/%3E%3C/svg%3E");
+  mask-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='120' height='40'%3E%3Cfilter id='g'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='.9' numOctaves='2' seed='3'/%3E%3CfeColorMatrix values='0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 -2.4 2.1'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23g)'/%3E%3C/svg%3E");
+}
+.rp-note { margin-top: 4px; font-family: var(--font-mono); font-size: 9px; letter-spacing: 2px; color: #c3cbc6; text-shadow: 0 1px 0 #000; }
+.restricted-plate.drop { pointer-events: none; transform-origin: 50% 0; animation: rp-drop 0.9s cubic-bezier(0.5, 0, 0.9, 0.5) forwards; }
+@keyframes rp-drop {
+  0% { transform: none; }
+  25% { transform: rotate(4deg) translateY(4px); }
+  100% { transform: rotate(14deg) translateY(120%); opacity: 0; }
+}
+
+/* training triggers above the operator's clearance */
+.fault-item.locked { cursor: not-allowed; opacity: 0.45; }
+.fault-item.locked:hover { background: transparent; border-color: transparent; }
+.fault-item.locked .fi-state { display: none; }
+.fault-item.locked::after { content: '🔒 ' attr(data-clearance); grid-column: 3; grid-row: 1; padding: 2px 6px; border: 1px solid rgba(255, 255, 255, 0.15); font-size: 9px; letter-spacing: 1px; color: #8f9993; white-space: nowrap; }
+
+/* end-of-shift report: service points and rank */
+.sr-service { margin-top: 10px; padding: 6px 10px 8px; border: 1px dashed rgba(43, 29, 18, 0.5); }
+.sr-rank { display: grid; grid-template-columns: auto 1fr auto; align-items: center; gap: 8px; margin-top: 4px; font-size: 11px; letter-spacing: 1px; }
+.sr-rank-name { font-weight: 700; }
+.sr-rank-bar { height: 6px; border: 1px solid rgba(43, 29, 18, 0.6); background: rgba(43, 29, 18, 0.08); }
+.sr-rank-fill { display: block; height: 100%; background: #2f5a3c; }
+.sr-rank-next { color: #5b4630; }
+.sr-promo { position: relative; display: flex; flex-direction: column; align-items: center; gap: 2px; margin-top: 10px; padding: 8px 10px; }
+.sr-promo-stamp {
+  padding: 3px 14px 2px;
+  border: 3px double #a3261b;
+  color: #a3261b;
+  font-family: 'Cinzel', Georgia, serif;
+  font-size: 20px;
+  font-weight: 700;
+  letter-spacing: 5px;
+  mix-blend-mode: multiply;
+  transform: rotate(-4deg);
+  animation: sr-stamp 0.25s 0.9s cubic-bezier(.3, 1.6, .5, 1) both;
+}
+.sr-promo-rank { margin-top: 4px; font-family: 'Caveat', 'Segoe Print', cursive; font-size: 24px; color: #1f3e5a; }
+.sr-promo-note { font-size: 11px; text-align: center; color: #5b4630; }
+/* unbolting still plays on a powered-down module (the cabin is dark after a shift) */
+.tile.powered-off .restricted-plate .rp-bolt.out { animation: rp-bolt-out 0.45s ease-in forwards !important; }
+.tile.powered-off .restricted-plate.drop { animation: rp-drop 0.9s cubic-bezier(0.5, 0, 0.9, 0.5) forwards !important; }

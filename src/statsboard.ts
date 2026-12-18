@@ -4,7 +4,8 @@
  */
 import { bus, el } from './utils';
 import { createSideDrawer } from './sidedrawer';
-import { formatCredits, hull, info, stats, wallet, type FaultLog, type ShiftLog } from './shift';
+import { formatCredits, hull, info, service, stats, wallet, type FaultLog, type ShiftLog } from './shift';
+import { RANKS, titleCase } from './ranks';
 
 const secs = (ms: number) => `${Math.round(ms / 1000)} s`;
 const mmss = (ms: number) => { const s = Math.round(ms / 1000); return `${Math.floor(s / 60)}:${String(s % 60).padStart(2, '0')}`; };
@@ -111,6 +112,8 @@ export function createStatsBoard(): HTMLElement {
 
     const h = hull.get();
     totals.replaceChildren(
+      tile('CLEARANCE', titleCase(RANKS[service.rank()].title)),
+      tile('SERVICE POINTS', service.xp().toLocaleString('en-US')),
       tile('HULL INTEGRITY', `${h.toFixed(1)}%`, h >= 70 ? 'st-money' : h >= 35 ? '' : 'st-warn'),
       tile('BALANCE', formatCredits(wallet.get()), 'st-money'),
       tile('SHIFTS', String(stats.shiftsWorked())),
@@ -136,7 +139,7 @@ export function createStatsBoard(): HTMLElement {
   }
 
   // keep it live while it is open
-  bus.on((e) => { if ((e.type === 'stats' || e.type === 'wallet' || e.type === 'hull') && d.isOpen()) render(); });
+  bus.on((e) => { if ((e.type === 'stats' || e.type === 'wallet' || e.type === 'hull' || e.type === 'xp') && d.isOpen()) render(); });
   render();
   return d.root;
 }
