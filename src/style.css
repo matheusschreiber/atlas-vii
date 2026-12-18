@@ -3598,6 +3598,7 @@ body {
 .st-table .st-bad { color: var(--ink-red); }
 .st-table .st-pay { color: var(--ink-green); }
 .st-table .st-mode { font-family: var(--type); font-size: 10px; letter-spacing: 1px; color: var(--ink-soft); }
+.st-table .st-name { text-transform: lowercase; }
 .st-table tr.sev-critical .st-name { color: var(--ink-red); }
 .st-table tr.failed td { opacity: 1; }
 .st-table tr.failed td:not(.st-c) { text-decoration: line-through; text-decoration-color: rgba(163, 38, 27, 0.6); }
