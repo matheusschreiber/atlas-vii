@@ -58,6 +58,7 @@ export interface PushButtonOpts {
   latching?: boolean;   // stays pressed until pressed again
   momentary?: boolean;  // release automatically (default)
   danger?: boolean;     // shakes console + warn sound
+  silent?: boolean;     // no click sounds (the caller plays its own)
   onPress?: (state: boolean) => void;
   id?: string;
 }
@@ -65,7 +66,7 @@ export interface PushButtonOpts {
 export function pushButton(opts: PushButtonOpts): HTMLElement {
   const {
     label = '', sub = '', color = 'amber', size = 'md', shape = 'round',
-    latching = false, danger = false, onPress, id = label,
+    latching = false, danger = false, silent = false, onPress, id = label,
   } = opts;
 
   const root = el('div', {
@@ -98,7 +99,7 @@ export function pushButton(opts: PushButtonOpts): HTMLElement {
     cap.classList.add('down');
     if (danger) {
       sfx.warn();
-    } else {
+    } else if (!silent) {
       sfx.buttonDown();
     }
     if (!latching) {
@@ -121,7 +122,7 @@ export function pushButton(opts: PushButtonOpts): HTMLElement {
       bus.emit({ type: 'button', source: id, value: false });
     }
     cap.classList.remove('down');
-    if (!danger) sfx.buttonUp();
+    if (!danger && !silent) sfx.buttonUp();
   };
   if (key) {
     controls.set(key, (v) => {

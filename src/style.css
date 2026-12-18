@@ -1335,20 +1335,6 @@ button:focus-visible { outline: 2px solid var(--brass); outline-offset: 3px; }
   letter-spacing: 1.5px;
 }
 .time-series-controls { display: flex; align-items: center; gap: 3px; }
-.trace-speed {
-  min-width: 29px;
-  padding: 2px 4px;
-  border: 1px solid #596562;
-  border-radius: 1px;
-  color: #aab5ac;
-  background: linear-gradient(#53605e, #1b2424);
-  font-family: var(--font-mono);
-  font-size: 7px;
-  letter-spacing: .5px;
-  box-shadow: inset 0 1px rgba(255,255,255,.2), 0 1px 2px #000;
-}
-.trace-speed:hover { color: #eef0dd; filter: brightness(1.2); }
-.trace-speed.active { color: #101713; background: var(--tube-green); border-color: #c5f4d0; box-shadow: 0 0 6px rgba(85,224,154,.65), inset 0 1px #fff; }
 .time-series-readout {
   min-width: 62px;
   padding: 2px 5px;
@@ -2118,7 +2104,6 @@ body {
   box-shadow: inset 0 1px rgba(255,255,255,.12), inset 0 0 12px rgba(0,0,0,.55);
 }
 .control-bay .divider { margin-bottom: 3px; }
-.control-bay .lever-row { justify-content: space-around; gap: 10px; }
 .control-bay .master-row {
   display: grid;
   grid-template-columns: repeat(4, minmax(0, 1fr));
@@ -2287,12 +2272,12 @@ body {
    throttle bay keeps its size.
    ===================================================================== */
 .lever { gap: 4px; }
-.lever .track { height: 144px; --grip-h: 20px; }
+.lever .track { width: 52px; height: 144px; --grip-h: 24px; }
 .lever .lever-fill { border-radius: 1px; opacity: 0.22; }
 
 .lever .grip {
   left: -1px;
-  width: 42px;
+  width: calc(100% + 2px);   /* never wider than the track: an overflow makes the tile shrink everything */
   height: var(--grip-h);
   border-radius: 3px;
   display: flex;
@@ -2343,7 +2328,7 @@ body {
 /* per-lever digital readout */
 .lever-screen {
   position: relative;
-  width: 42px;
+  width: 52px;
   height: 22px;
   border: 1px solid #59645f;
   border-radius: 2px;
@@ -2351,7 +2336,7 @@ body {
   box-shadow: inset 0 2px 5px #000, 0 1px 0 rgba(255, 255, 255, 0.08);
   font-family: 'DSEG7 Classic', 'Courier New', monospace;
   font-weight: bold;
-  font-size: 13px;
+  font-size: 16px;
   line-height: 20px;
   text-align: right;
   overflow: hidden;
@@ -2374,6 +2359,20 @@ body {
   background: repeating-linear-gradient(0deg, rgba(0, 0, 0, 0.25) 0 1px, transparent 1px 3px);
   pointer-events: none;
 }
+.lever .scale { right: -25px; font-size: 10px; font-family: var(--font-mono); letter-spacing: 0; color: #c9d1c6; text-shadow: 0 1px 0 #000; }
+.lever .lscale-tick::before { width: 5px; background: #9aa59f; }
+/* Throttle bay: one shared scale on the left instead of one per lever, so the
+   row is narrow enough for the tile to draw the levers big. */
+.control-bay .lever-row { justify-content: space-between; gap: 10px; padding-left: 30px; }
+/* the four levers stretch to share the card's full width */
+.control-bay .lever-row .lever { flex: 1 1 0; min-width: 44px; }
+.control-bay .lever-row .lever .track,
+.control-bay .lever-row .lever .lever-screen { width: 100%; }
+.control-bay .lever-row .lever:not(:first-child) .scale { display: none; }
+.control-bay .lever-row .lever:first-child .scale { right: auto; left: -30px; width: 24px; align-items: flex-end; font-size: 12px; }
+.control-bay .lever-row .lever:first-child .lscale-tick { position: relative; }
+.control-bay .lever-row .lever:first-child .lscale-tick::before { right: auto; left: 100%; margin: 0 0 0 2px; }
+.lever-label { font-size: 11px; }
 .lever-screen.hot .lever-screen-text { animation: lever-hot 0.8s steps(1) infinite; }
 @keyframes lever-hot { 50% { opacity: 0.45; } }
 
@@ -3470,6 +3469,15 @@ body {
 .tile::before { display: none; } /* no rivet strip along the top of tiles */
 /* The section's contents; layout.ts sets its width and zoom to fill the tile. */
 .tile > .panel-section { flex: none; display: flex; flex-direction: column; gap: 8px; }
+/* .fill-tile sections stretch to the tile's height (layout.ts sets min-height):
+   the throttle tracks grow to take up all of it */
+.tile > .panel-section:has(> .fill-tile) > .fill-tile { flex: 1; display: flex; flex-direction: column; }
+.throttle-bay.fill-tile .lever-row { flex: 1; align-items: stretch; }
+.throttle-bay.fill-tile .lever { justify-content: flex-start; }
+.throttle-bay.fill-tile .lever .track { flex: 1 0 auto; min-height: 144px; height: auto; }
+/* Section titles keep one on-screen size in every tile: divide out the zoom
+   layout.ts applies to fit each tile's contents. */
+.tile .div-label { font-size: calc(10px / var(--tile-zoom, 1)); letter-spacing: calc(3px / var(--tile-zoom, 1)); }
 /* the tile is the frame now: drop the bays' own inset frame */
 .tile .control-bay { padding: 0; border: 0; background: none; box-shadow: none; }
 
@@ -3635,3 +3643,7 @@ body {
 .fps-meter[data-level='good'] { color: var(--tube-green, #65f2a0); }
 .fps-meter[data-level='fair'] { color: var(--tube-amber, #ffb33d); }
 .fps-meter[data-level='poor'] { color: #ff6a4a; }
+
+/* Readable instrument titles: gauge names and the DISPLAYS row labels */
+.gauge-label { font-size: 12px; letter-spacing: 2px; font-weight: 600; }
+.seg-row .seg-label { font-size: 12px; letter-spacing: 2.5px; color: #d3dad0; }

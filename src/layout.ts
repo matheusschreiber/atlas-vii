@@ -88,19 +88,26 @@ function fit(tile: HTMLElement) {
   const W = tile.clientWidth - parseFloat(cs.paddingLeft) - parseFloat(cs.paddingRight);
   const H = tile.clientHeight - parseFloat(cs.paddingTop) - parseFloat(cs.paddingBottom);
   if (W <= 0 || H <= 0) return;
+  // Sections marked .fill-tile stretch to the tile's full height once scaled.
+  const stretch = body.querySelector(':scope > .fill-tile') !== null;
+  body.style.minHeight = '';
   const fits = (s: number) => {
     body.style.zoom = String(s);
+    body.style.setProperty('--tile-zoom', String(s)); // lets titles undo the zoom (style.css)
     body.style.width = `${W / s}px`;
     return body.getBoundingClientRect().height <= H + 0.5 && body.scrollWidth <= body.clientWidth + 1;
   };
   let lo = SCALE.min;
   let hi = SCALE.max;
-  if (fits(hi)) return;
-  for (let i = 0; i < 12; i++) {
-    const mid = (lo + hi) / 2;
-    if (fits(mid)) lo = mid; else hi = mid;
+  if (fits(hi)) lo = hi;
+  else {
+    for (let i = 0; i < 12; i++) {
+      const mid = (lo + hi) / 2;
+      if (fits(mid)) lo = mid; else hi = mid;
+    }
+    fits(lo);
   }
-  fits(lo);
+  if (stretch) body.style.minHeight = `${H / lo}px`;
 }
 
 let fitQueued = 0;

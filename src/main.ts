@@ -226,7 +226,7 @@ function centerPanel(): HTMLElement {
 
   // Throttles and master controls: separate sections that sit side by side
   // when they share a row (see .panel.spread in style.css).
-  const throttleBay = el('div', { class: 'control-bay throttle-bay', dataset: { section: 'THROTTLES' } });
+  const throttleBay = el('div', { class: 'control-bay throttle-bay fill-tile', dataset: { section: 'THROTTLES' } });
   throttleBay.append(divider('THROTTLES'));
   const leverRow = el('div', { class: 'row lever-row' });
   leverRow.append(
@@ -338,10 +338,12 @@ function rightPanel(): HTMLElement {
     grid.append(pushButton({
       label: k,
       color: 'white',
+      silent: true,
       size: 'sm',
       shape: 'square',
       onPress: (pressed) => {
         if (!pressed) return;
+        sfx.dtmf(k);
         if (k === '*') keypadValue = keypadValue.slice(0, -1);
         else if (k === '#') keypadValue = '';
         else keypadValue += k;
@@ -353,10 +355,12 @@ function rightPanel(): HTMLElement {
   const eraseButton = pushButton({
     label: 'ERASE',
     color: 'red',
+    silent: true,
     size: 'sm',
     shape: 'square',
     onPress: (pressed) => {
       if (!pressed) return;
+      sfx.keyErase();
       keypadValue = '';
       keypadDisplay.setText?.('------');
     },
@@ -365,10 +369,12 @@ function rightPanel(): HTMLElement {
   const sendButton = pushButton({
     label: 'SEND',
     color: 'green',
+    silent: true,
     size: 'sm',
     shape: 'square',
     onPress: (pressed) => {
       if (!pressed) return;
+      sfx.keySend();
       const sentValue = keypadValue || '------';
       bus.emit({ type: 'keypad-send', source: 'keypad', value: keypadValue });
       keypadDisplay.setText?.('SENT');
@@ -630,38 +636,9 @@ function timeSeriesChart(): HTMLElement {
   ]);
   const readout = el('span', { class: 'time-series-readout', textContent: '12,500 m' });
   const controls = el('div', { class: 'time-series-controls' });
-  const speedOptions = [
-    { label: 'SLOW', value: 0.08 },
-    { label: '.25X', value: 0.25 },
-    { label: '.5X', value: 0.5 },
-    { label: '.75X', value: 0.75 },
-    { label: '1X', value: 1 },
-    { label: 'FAST', value: 2 },
-  ];
-  let speed = persist.get('trace:speed', 1);
-  let paused = persist.get('trace:hold', false);
-  const speedButtons = speedOptions.map((option) => {
-    const button = el('button', { class: `trace-speed${option.value === speed ? ' active' : ''}`, type: 'button', textContent: option.label });
-    button.addEventListener('click', () => {
-      speed = option.value;
-      paused = false;
-      persist.set('trace:speed', speed);
-      persist.set('trace:hold', false);
-      speedButtons.forEach((item) => item.classList.remove('active'));
-      button.classList.add('active');
-      holdButton.classList.remove('active');
-    });
-    controls.append(button);
-    return button;
-  });
-  const holdButton = el('button', { class: 'trace-speed', type: 'button', textContent: 'HOLD' });
-  holdButton.classList.toggle('active', paused);
-  holdButton.addEventListener('click', () => {
-    paused = !paused;
-    persist.set('trace:hold', paused);
-    holdButton.classList.toggle('active', paused);
-  });
-  controls.append(holdButton, readout);
+  // One fixed sweep speed: the fault patterns in the manual are drawn at it.
+  const speed = 1;
+  controls.append(readout);
   header.append(controls);
   const screen = el('div', { class: 'time-series-screen' });
   const svg = document.createElementNS('http://www.w3.org/2000/svg', 'svg');
@@ -732,10 +709,6 @@ function timeSeriesChart(): HTMLElement {
   };
 
   const render = () => {
-    if (paused) {
-      requestAnimationFrame(render);
-      return;
-    }
     signal += (target - signal) * 0.12;
     target += (altitudeSignal() - target) * 0.018;
     sampleAccumulator += speed;

@@ -139,6 +139,25 @@ export const sfx = {
     src.connect(filter).connect(g).connect(a.destination);
     src.start();
   },
+  /** Telephone touch-tone (DTMF): every keypad key has its own pair of tones. */
+  dtmf(key: string) {
+    const ROWS = [697, 770, 852, 941];
+    const COLS = [1209, 1336, 1477];
+    const i = '123456789*0#'.indexOf(key);
+    if (i < 0) return;
+    const opts = { type: 'sine' as OscillatorType, duration: 0.11, gain: 0.035, release: 0.04 };
+    tone({ freq: ROWS[Math.floor(i / 3)], ...opts });
+    tone({ freq: COLS[i % 3], ...opts });
+  },
+  /** Keypad SEND: a rising transmit chirp. */
+  keySend() {
+    tone({ freq: 900, freqEnd: 1800, type: 'sine', duration: 0.12, gain: 0.05 });
+    setTimeout(() => tone({ freq: 1800, type: 'sine', duration: 0.08, gain: 0.04 }), 130);
+  },
+  /** Keypad ERASE: a falling buzz. */
+  keyErase() {
+    tone({ freq: 480, freqEnd: 160, type: 'square', duration: 0.14, gain: 0.04 });
+  },
   /** Paper page turn. */
   page() {
     noise(0.09, 0.035, 4200);
