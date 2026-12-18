@@ -44,11 +44,11 @@ export const FAULT_TILES: Record<Pattern, string[]> = {
   flatline: ['SELECTORS', 'MODES', 'KEYPAD'],
   drift: ['MASTER'],
   spikes: ['SUBSYSTEMS', 'THROTTLES', 'MODES', 'MASTER'],
-  oscillation: ['MODES', 'THROTTLES', 'TUNING', 'SUBSYSTEMS', 'NAVIGATION', 'MASTER'],
+  oscillation: ['MODES', 'THROTTLES', 'TUNING', 'SUBSYSTEMS', 'FLIGHT MODE', 'MASTER'],
   fuel: ['KEYPAD', 'MASTER'],
   overheat: ['THROTTLES', 'SUBSYSTEMS', 'MASTER'],
   radiation: ['SUBSYSTEMS', 'MASTER', 'TUNING', 'MODES'],
-  collision: ['NAVIGATION', 'MODES', 'MASTER', 'THROTTLES'],
+  collision: ['RADAR', 'FLIGHT MODE', 'MODES', 'MASTER', 'THROTTLES'],
 };
 
 /** The rank index at which a tile is unbolted (instruments no procedure works on are always open). */

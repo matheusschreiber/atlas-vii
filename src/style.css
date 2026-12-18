@@ -4719,3 +4719,10 @@ body .console.ffx-sputter { animation: ffx-sputter 0.7s steps(1); }
 .edit-layout .tile.powered-off { pointer-events: auto; }
 .edit-layout .offwatch-sign { opacity: 0 !important; visibility: hidden !important; pointer-events: none !important; }
 .edit-layout .tile-tag, .edit-layout .tile-resize { z-index: 41; }   /* above RESTRICTED plates */
+
+/* NAVIGATION split into three modules: each one fills its own tile */
+.flight-mode-row.nav-single { grid-template-columns: minmax(0, 1fr); }
+/* the tile title already names them: drop the repeated inner titles */
+.flight-mode-row.nav-single > .radio-group > .rg-label,
+.flight-mode-row.nav-single .globe-title { display: none; }
+.flight-mode-row.nav-single .globe-header { justify-content: space-between; }

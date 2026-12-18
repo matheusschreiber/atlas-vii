@@ -29,7 +29,9 @@ const DEFAULTS: Item[] = [
   { id: 'DISPLAYS', x: 6, y: 7, w: 11, h: 4 },
   { id: 'THROTTLES', x: 6, y: 11, w: 5, h: 8 },
   { id: 'MASTER', x: 11, y: 11, w: 6, h: 8 },
-  { id: 'NAVIGATION', x: 6, y: 19, w: 11, h: 8 },
+  { id: 'PLANETARY VIEW', x: 6, y: 19, w: 4, h: 8 },
+  { id: 'FLIGHT MODE', x: 10, y: 19, w: 3, h: 8 },
+  { id: 'RADAR', x: 13, y: 19, w: 4, h: 8 },
   { id: 'SUBSYSTEMS', x: 17, y: 0, w: 7, h: 6 },
   { id: 'KEYPAD', x: 17, y: 6, w: 7, h: 10 },
   { id: 'STATUS', x: 17, y: 16, w: 7, h: 3 },
@@ -146,6 +148,14 @@ export function initLayout(container: HTMLElement, sections: HTMLElement[]) {
 
   const saved = persist.get<Item[] | null>(KEY, null);
   const known = new Map((Array.isArray(saved) ? saved : []).map((i) => [i.id, i]));
+  // Layouts saved before NAVIGATION was split: share its old spot between the three new tiles.
+  const nav = known.get('NAVIGATION');
+  if (nav && !known.has('RADAR')) {
+    const third = Math.max(MIN_W, Math.floor(nav.w / 3));
+    known.set('PLANETARY VIEW', { id: 'PLANETARY VIEW', x: nav.x, y: nav.y, w: third, h: nav.h });
+    known.set('FLIGHT MODE', { id: 'FLIGHT MODE', x: nav.x + third, y: nav.y, w: nav.w - 2 * third, h: nav.h });
+    known.set('RADAR', { id: 'RADAR', x: nav.x + nav.w - third, y: nav.y, w: third, h: nav.h });
+  }
   // Saved positions where there are any; new tiles (or a first visit) get the defaults.
   items = [...tiles.keys()].map((id) => {
     const it = known.get(id) ?? DEFAULTS.find((d) => d.id === id) ?? { id, x: 0, y: 999, w: 6, h: 6 };

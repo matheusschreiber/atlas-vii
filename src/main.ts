@@ -265,15 +265,17 @@ function centerPanel(): HTMLElement {
   masterBay.append(masterRow);
   panel.append(masterBay);
 
-  // Flight mode selector
-  panel.append(divider('NAVIGATION'));
-  const flightModeRow = el('div', { class: 'flight-mode-row' });
-  flightModeRow.append(globeDisplay(), radioGroup({
+  // Navigation: three modules (planetary view, flight mode selector, radar)
+  panel.append(divider('PLANETARY VIEW'));
+  panel.append(el('div', { class: 'flight-mode-row nav-single' }, [globeDisplay()]));
+  panel.append(divider('FLIGHT MODE'));
+  panel.append(el('div', { class: 'flight-mode-row nav-single' }, [radioGroup({
     label: 'FLIGHT MODE',
     options: ['LAUNCH', 'ORBIT', 'CRUISE', 'REENTRY', 'DOCK'],
     initial: 2,
-  }), radarDisplay());
-  panel.append(flightModeRow);
+  })]));
+  panel.append(divider('RADAR'));
+  panel.append(el('div', { class: 'flight-mode-row nav-single' }, [radarDisplay()]));
 
   return spreadSections(panel);
 }
