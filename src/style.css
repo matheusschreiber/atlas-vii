@@ -3417,6 +3417,7 @@ body {
   transform: translateX(-100%);
   transition: transform 0.36s cubic-bezier(0.55, -0.18, 0.8, 0.35);
 }
+.side-drawer.stats { --tw: min(720px, calc(100vw - 70px)); }
 .side-drawer.open { transform: translateX(0); transition: transform 0.45s cubic-bezier(0.2, 1.2, 0.36, 1); }
 .side-drawer:not(.open):has(.side-handle:hover) { transform: translateX(calc(-100% + 10px)); transition: transform 0.22s cubic-bezier(0.3, 1.6, 0.5, 1); }
 /* another drawer (or the manual) is open over this edge: tuck the handle away */
@@ -3463,6 +3464,7 @@ body {
   transition: transform 0.2s, translate 0.2s;
 }
 .side-drawer.triggers .side-handle { top: calc(56% - 90px); transform: translateY(-100%); }  /* just above the manual's tab */
+.side-drawer.stats .side-handle { top: calc(56% + 90px); }                                   /* just below it */
 .side-drawer.open .side-handle .guide-handle-label { color: #9fb0a8; text-shadow: none; }
 
 /* TRIGGERS: the training fault list */
@@ -3488,6 +3490,141 @@ body {
 .side-drawer.triggers.active .guide-handle-icon svg circle { fill: #ff7a5c; }
 .side-drawer.triggers.active .guide-handle-label { color: #ff7a5c; text-shadow: 0 0 6px rgba(255, 90, 58, 0.7); animation: trig-blink 1s ease-in-out infinite; }
 @keyframes trig-blink { 50% { opacity: 0.45; } }
+
+/* STATS: the service record, a handwritten logbook like the manual */
+.st-tray { padding: 16px 14px; overflow: hidden; }
+.st-book {
+  --ink: #2b1d12;
+  --ink-soft: #5b4630;
+  --ink-red: #a3261b;
+  --ink-blue: #23407a;
+  --ink-green: #2f5a3c;
+  --hand: 'Caveat', 'Segoe Print', cursive;
+  --type: 'Special Elite', 'Courier New', monospace;
+  --label: 'IM Fell English SC', 'Cinzel', Georgia, serif;
+  position: relative;
+  flex: 1;
+  min-height: 0;
+  display: flex;
+  padding: 10px;
+  border-radius: 5px 10px 10px 5px;
+  background:
+    radial-gradient(ellipse at 20% 10%, rgba(255, 220, 170, 0.12), transparent 50%),
+    radial-gradient(ellipse at 80% 90%, rgba(0, 0, 0, 0.4), transparent 60%),
+    url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='160' height='160'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='1.4' numOctaves='3'/%3E%3CfeColorMatrix values='0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 .35 0'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)'/%3E%3C/svg%3E"),
+    linear-gradient(135deg, #3b2a1a, #24180e 60%, #170f08);
+  box-shadow: inset 0 0 0 1px rgba(255, 200, 150, 0.12), inset 0 0 18px rgba(0, 0, 0, 0.6), 0 6px 14px rgba(0, 0, 0, 0.7);
+}
+.st-book::before {
+  content: '';
+  position: absolute;
+  inset: 4px;
+  border: 1.5px dashed rgba(230, 180, 110, 0.35);
+  border-radius: 4px 8px 8px 4px;
+  pointer-events: none;
+}
+.st-page {
+  position: relative;
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  padding: 16px 18px 14px 62px;
+  overflow: hidden;
+  border-radius: 2px 6px 6px 2px;
+  color: var(--ink);
+  background:
+    linear-gradient(90deg, transparent 46px, rgba(170, 50, 40, 0.35) 46px 47px, transparent 47px 50px, rgba(170, 50, 40, 0.35) 50px 51px, transparent 51px),
+    radial-gradient(ellipse at 30% 15%, rgba(255, 250, 230, 0.55), transparent 60%),
+    radial-gradient(ellipse at 100% 100%, rgba(120, 75, 25, 0.3), transparent 45%),
+    url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='220' height='220'%3E%3Cfilter id='p'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='.75' numOctaves='3' seed='4'/%3E%3CfeColorMatrix values='0 0 0 0 .35 0 0 0 0 .25 0 0 0 0 .1 0 0 0 .16 0'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23p)'/%3E%3C/svg%3E"),
+    #e4d4aa;
+  box-shadow: 2px 2px 0 #cbb98c, 4px 4px 0 #b9a679, 5px 6px 8px rgba(0, 0, 0, 0.5), inset 0 0 40px rgba(110, 70, 25, 0.3);
+}
+.st-page .side-head { padding-bottom: 8px; border-bottom: 1.5px solid rgba(43, 29, 18, 0.55); font-family: var(--label); }
+.st-page .side-title { font-family: 'Cinzel', Georgia, serif; font-size: 24px; font-weight: 700; letter-spacing: 2px; color: var(--ink); text-shadow: none; }
+.st-page .side-sub { font-family: 'IM Fell English', Georgia, serif; font-style: italic; font-size: 12px; letter-spacing: 0.3px; color: var(--ink-soft); }
+
+/* career totals: handwritten entries on dotted leaders */
+.st-totals { display: grid; grid-template-columns: 1fr 1fr; column-gap: 22px; row-gap: 0; }
+.st-tile { display: flex; align-items: baseline; gap: 6px; padding: 1px 0; border-bottom: 1px solid rgba(43, 29, 18, 0.12); }
+.st-tile-k { order: 0; font-family: var(--label); font-size: 12px; letter-spacing: 1px; color: var(--ink-soft); }
+.st-tile::after { content: ''; order: 1; flex: 1; border-bottom: 1px dotted rgba(43, 29, 18, 0.45); transform: translateY(-3px); }
+.st-tile-v { order: 2; font-family: var(--hand); font-size: 22px; line-height: 1.05; color: var(--ink-blue); font-variant-numeric: normal; }
+.st-tile.st-money .st-tile-v { color: var(--ink-green); }
+.st-tile.st-warn .st-tile-v { color: var(--ink-red); }
+
+/* index tabs, like card dividers */
+.st-tabs { display: flex; gap: 6px; border-bottom: 1.5px solid rgba(43, 29, 18, 0.55); }
+.st-tab {
+  padding: 5px 14px 3px;
+  border: 1px solid rgba(43, 29, 18, 0.4);
+  border-bottom: 0;
+  border-radius: 6px 6px 0 0;
+  background: rgba(43, 29, 18, 0.07);
+  font-family: var(--label);
+  font-size: 13px;
+  letter-spacing: 1.5px;
+  color: var(--ink-soft);
+  cursor: pointer;
+}
+.st-tab:hover { background: rgba(43, 29, 18, 0.12); color: var(--ink); }
+.st-tab.active { background: #efe2bd; color: var(--ink); margin-bottom: -1.5px; border-color: rgba(43, 29, 18, 0.55); box-shadow: none; }
+
+/* the ledger itself */
+.st-body { flex: 1; min-height: 0; display: flex; flex-direction: column; }
+.st-scroll { flex: 1; min-height: 0; overflow: auto; border: 0; background: none; scrollbar-color: rgba(43, 29, 18, 0.4) transparent; }
+.st-table { width: 100%; border-collapse: collapse; font-family: var(--hand); font-size: 19px; letter-spacing: 0; color: var(--ink-blue); }
+.st-table th {
+  position: sticky;
+  top: 0;
+  z-index: 1;
+  padding: 5px 7px 3px;
+  border-bottom: 1.5px solid rgba(43, 29, 18, 0.6);
+  background: #e6d7ae;
+  font-family: var(--type);
+  font-size: 10px;
+  font-weight: normal;
+  letter-spacing: 1px;
+  text-align: left;
+  color: var(--ink);
+}
+.st-table td { padding: 1px 7px; line-height: 1.25; border-bottom: 1px solid rgba(60, 90, 140, 0.25); white-space: nowrap; font-variant-numeric: normal; }
+.st-table tbody tr:hover { background: rgba(255, 240, 160, 0.35); }
+.st-table .st-r { text-align: right; }
+.st-table .st-c { text-align: center; }
+.st-table .st-dim { color: var(--ink-soft); font-size: 16px; }
+.st-table .st-bad { color: var(--ink-red); }
+.st-table .st-pay { color: var(--ink-green); }
+.st-table .st-mode { font-family: var(--type); font-size: 10px; letter-spacing: 1px; color: var(--ink-soft); }
+.st-table tr.sev-critical .st-name { color: var(--ink-red); }
+.st-table tr.failed td { opacity: 1; }
+.st-table tr.failed td:not(.st-c) { text-decoration: line-through; text-decoration-color: rgba(163, 38, 27, 0.6); }
+.st-table tr.failed td:first-child { color: var(--ink-red); }
+/* grade: a small inked stamp */
+.st-grade {
+  --stamp: #3a6b4a;
+  display: inline-grid;
+  place-items: center;
+  width: 22px;
+  height: 22px;
+  border: 2px solid var(--stamp);
+  border-radius: 50%;
+  font-family: 'Cinzel', Georgia, serif;
+  font-size: 12px;
+  font-weight: 700;
+  line-height: 1;
+  color: var(--stamp);
+  mix-blend-mode: multiply;
+  opacity: 0.85;
+  transform: rotate(-8deg);
+}
+.st-grade.g-S { --stamp: #8a6a12; }
+.st-grade.g-B { --stamp: #1f3e5a; }
+.st-grade.g-C { --stamp: #b5661a; }
+.st-grade.g-D, .st-grade.g-F, .st-grade.g-none { --stamp: #a3261b; }
+.st-empty { padding: 30px 10px; text-align: center; font-family: var(--hand); font-size: 22px; color: var(--ink-soft); transform: rotate(-1.5deg); }
 
 .fault-item {
   display: grid;

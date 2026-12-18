@@ -11,6 +11,7 @@ import {
 import { createGuidebook } from './guidebook';
 import { findControl, spotlight } from './locate';
 import { createSideDrawer } from './sidedrawer';
+import { createStatsBoard } from './statsboard';
 import { initFaultFx } from './faultfx';
 import { initFeedback } from './feedback';
 import { CATALOG, createHullMeter, createShiftButton, createWalletChip, hull, type FaultInfo } from './shift';
@@ -31,6 +32,7 @@ const state = {
 
 let clockEl: HTMLElement;
 let triggersDrawer!: HTMLElement;
+let statsDrawer!: HTMLElement;
 let altSeg: HTMLElement & { setText?: (s: string) => void };
 let fuelSeg: HTMLElement & { setText?: (s: string) => void };
 let statusSeg: HTMLElement & { setText?: (s: string) => void };
@@ -67,6 +69,7 @@ function makeConsole() {
     { title: 'TRACES', caption: 'Manual ch. II · Signal trace patterns', items: traces },
     { title: 'FAILURES', caption: 'Manual ch. III · Failure procedures', items: failures },
   ]);
+  statsDrawer = createStatsBoard();
 
   console_.append(topBar);
 
@@ -922,6 +925,7 @@ bus.on((e) => {
 });
 document.body.appendChild(guidebook.root);
 document.body.appendChild(triggersDrawer);
+document.body.appendChild(statsDrawer);
 initFaultFx();
 initFeedback();
 // a side drawer opening puts the manual away
