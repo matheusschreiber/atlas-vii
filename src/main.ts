@@ -166,6 +166,8 @@ function leftPanel(): HTMLElement {
     pushButton({ label: 'BEACON', color: 'amber', size: 'md', latching: true }),
     pushButton({ label: 'NARROW', color: 'white', size: 'md', latching: true }),
   );
+  // long legends (PRIORITY) are engraved condensed so every key can carry the same big type
+  btnRow.querySelectorAll<HTMLElement>('.legend').forEach((l) => l.classList.toggle('long', (l.textContent ?? '').length > 6));
   panel.append(btnRow);
 
   return spreadSections(panel);
