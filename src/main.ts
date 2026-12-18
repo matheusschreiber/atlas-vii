@@ -11,6 +11,7 @@ import {
 import { createGuidebook } from './guidebook';
 import { findControl, spotlight } from './locate';
 import { createSideDrawer } from './sidedrawer';
+import { initFaultFx } from './faultfx';
 import { CATALOG, createHullMeter, createShiftButton, createWalletChip, hull, type FaultInfo } from './shift';
 
 const app = document.querySelector<HTMLDivElement>('#app')!;
@@ -920,6 +921,7 @@ bus.on((e) => {
 });
 document.body.appendChild(guidebook.root);
 document.body.appendChild(triggersDrawer);
+initFaultFx();
 // a side drawer opening puts the manual away
 bus.on((e) => { if (e.type === 'side-drawer' && e.value) guidebook.close(); });
 

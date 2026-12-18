@@ -160,6 +160,14 @@ export const sfx = {
     }, 1300);
     setTimeout(() => tone({ freq: 420, freqEnd: 40, type: 'triangle', duration: 1.4, gain: 0.05, release: 0.3 }), 1500);
   },
+  /** One Geiger-counter click. */
+  geiger() {
+    noise(0.012, 0.06 + Math.random() * 0.04, 3500 + Math.random() * 2500);
+  },
+  /** Proximity beeper blip. */
+  ping(freq = 1100) {
+    tone({ freq, type: 'sine', duration: 0.05, gain: 0.045, release: 0.04 });
+  },
   /** Telephone touch-tone (DTMF): every keypad key has its own pair of tones. */
   dtmf(key: string) {
     const ROWS = [697, 770, 852, 941];
