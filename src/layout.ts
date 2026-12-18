@@ -113,7 +113,10 @@ function fit(tile: HTMLElement) {
 }
 
 let fitQueued = 0;
+/** A tile is being dragged or resized: contents are hidden (see .dash-gesture), so fitting waits for the drop. */
+let gesturing = false;
 function fitAll() {
+  if (gesturing) return;
   cancelAnimationFrame(fitQueued);
   fitQueued = requestAnimationFrame(() => tiles.forEach(fit));
 }
@@ -225,6 +228,10 @@ function startGesture(e: PointerEvent, tile: HTMLElement, mode: 'move' | 'resize
   tile.setPointerCapture(e.pointerId);
   tile.classList.add(mode === 'move' ? 'dragging' : 'resizing');
   document.body.classList.add('dash-gesture');
+  gesturing = true;
+  // Hold the dash at its current height while tiles shuffle: if it grew and shrank
+  // with every step, the whole console (and the page behind it) would repaint each time.
+  dash.style.height = `${dash.offsetHeight}px`;
   const ghost = document.createElement('div');
   ghost.className = 'dash-placeholder';
   place(ghost, start);
@@ -256,8 +263,7 @@ function startGesture(e: PointerEvent, tile: HTMLElement, mode: 'move' | 'resize
     if (mode === 'move') {
       render(id); // the dragged tile follows the pointer instead
     } else {
-      render();
-      fit(tile);
+      render(); // contents are skipped while resizing: the tile is fitted once on drop
     }
     sfx.tick();
   };
@@ -268,6 +274,8 @@ function startGesture(e: PointerEvent, tile: HTMLElement, mode: 'move' | 'resize
     tile.removeEventListener('pointercancel', onUp);
     tile.classList.remove('dragging', 'resizing');
     document.body.classList.remove('dash-gesture');
+    gesturing = false;
+    dash.style.height = '';
     tile.style.transform = '';
     ghost.remove();
     items = compact(items, id);

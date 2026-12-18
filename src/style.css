@@ -4726,3 +4726,38 @@ body .console.ffx-sputter { animation: ffx-sputter 0.7s steps(1); }
 .flight-mode-row.nav-single > .radio-group > .rg-label,
 .flight-mode-row.nav-single .globe-title { display: none; }
 .flight-mode-row.nav-single .globe-header { justify-content: space-between; }
+
+/* ---- edit mode performance ---------------------------------------------
+   While a tile is dragged or resized, no module renders its live contents
+   (content-visibility skips their layout, paint and animations): each tile
+   shows as a light blueprint card with its name. Everything comes back, and
+   is fitted once, on drop. */
+.dash-gesture .tile > .panel-section { content-visibility: hidden; }
+.dash-gesture .tile > .restricted-plate,
+.dash-gesture .tile > .tile-power { display: none; }
+.dash-gesture .tile {
+  background:
+    linear-gradient(rgba(143, 199, 232, 0.08) 1px, transparent 1px) 0 0 / 14px 14px,
+    linear-gradient(90deg, rgba(143, 199, 232, 0.08) 1px, transparent 1px) 0 0 / 14px 14px,
+    #0f1a20;
+  box-shadow: none;
+  filter: none;
+}
+.dash-gesture .tile > .tile-tag {
+  top: 50%;
+  left: 50%;
+  translate: -50% -50%;
+  padding: 3px 10px;
+  font-size: 11px;
+  letter-spacing: 2px;
+  color: #8fc7e8;
+  background: none;
+  border: 1px solid rgba(143, 199, 232, 0.45);
+  white-space: nowrap;
+}
+.dash-gesture .tile.dragging > .tile-tag, .dash-gesture .tile.resizing > .tile-tag { color: #ffd166; border-color: rgba(255, 209, 102, 0.6); }
+/* while editing, decorative animations hold still */
+.edit-layout .tile *, .edit-layout .tile *::before, .edit-layout .tile *::after { animation-play-state: paused !important; }
+/* the needle layer turns about the pivot: its rotated corners must not count as overflow
+   (layout.ts would shrink the whole GAUGES tile to fit them); the needle stays inside the face */
+.gauge-dial { overflow: clip; }
