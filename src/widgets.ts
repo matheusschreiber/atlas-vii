@@ -8,6 +8,8 @@ import { persist } from './persist';
  * as if the console itself (or a fault) did it.
  */
 export const controls = new Map<string, (value: number | boolean) => void>();
+/** The current value of the on/off controls (latching keys, toggles, ignition keys, screen power), same keys as `controls`. */
+export const controlValues = new Map<string, () => number | boolean>();
 
 let arcCounter = 0;
 /** Build a curved SVG label that follows the top half of the button's outer circumference. */
@@ -125,6 +127,7 @@ export function pushButton(opts: PushButtonOpts): HTMLElement {
     if (!danger && !silent) sfx.buttonUp();
   };
   if (key) {
+    controlValues.set(key, () => latched);
     controls.set(key, (v) => {
       const want = Boolean(v);
       if (want === latched) return;
@@ -223,6 +226,7 @@ export function toggle(opts: ToggleOpts): HTMLElement {
   set(start, true);
   if (start !== initial) queueMicrotask(() => onChange?.(start));
   if (id) controls.set(`tog:${id}`, (v) => { if (Boolean(v) !== on) set(Boolean(v)); });
+  if (id) controlValues.set(`tog:${id}`, () => on);
 
   // Clicking anywhere on the switch plate flips it, not just the small lever.
   root.addEventListener('click', (ev) => {
@@ -765,5 +769,6 @@ export function ignitionKey(onStart: () => void, label = 'IGNITION'): HTMLElemen
 
   render();
   controls.set(store, (v) => step(Math.min(2, Number(v)), true));
+  controlValues.set(store, () => (idx === 3 ? 2 : idx)); // START springs back to ON
   return root;
 }

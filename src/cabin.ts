@@ -6,17 +6,62 @@
  *
  * Training faults (TRIGGERS drawer) power the console up too, and it goes
  * dark again a little after the last one is over.
+ *
+ * In the dark every on/off control is off too: ignition keys at OFF,
+ * latching keys released, subsystem switches down, screens unpowered. Their
+ * positions are remembered and put back when the cabin powers up again.
  */
 import { bus, cabinPower, el } from './utils';
-import { sfx } from './sfx';
+import { isMuted, setMuted, sfx } from './sfx';
 import { isShiftRunning } from './shift';
 import { isFaultActive } from './faults';
+import { persist } from './persist';
+import { controlValues, controls } from './widgets';
 
 const BULB_MS = 1100;          // the bulb's flicker before the modules start
 const STAGGER_MS = 140;        // between two modules powering up
 const TRAINING_IDLE_MS = 4000; // training over: lights out after this long
 
 type Power = 'off' | 'booting' | 'on' | 'shutting';
+
+/* ---- on/off controls in the dark ------------------------------------------ */
+
+const SNAPSHOT_KEY = 'cabin:controls';
+
+/** Move controls without each one clicking and clunking (the power-down/up sounds cover it). */
+function quietly(fn: () => void) {
+  const was = isMuted();
+  setMuted(true);
+  try { fn(); } finally { setMuted(was); }
+}
+
+/** Remember every on/off control's position, then switch them all off. */
+function switchOff() {
+  // an earlier dark spell already holds the real positions (the page was reloaded while dark)
+  if (!persist.get<Record<string, number | boolean> | null>(SNAPSHOT_KEY, null)) {
+    const snap: Record<string, number | boolean> = {};
+    controlValues.forEach((get, key) => { snap[key] = get(); });
+    persist.set(SNAPSHOT_KEY, snap);
+  }
+  quietly(() => controlValues.forEach((get, key) => {
+    const off = typeof get() === 'number' ? 0 : false;
+    if (get() !== off) controls.get(key)?.(off);
+  }));
+}
+
+/**
+ * Put the on/off controls back where they were before the lights went out.
+ * Called as the cabin powers up, and before a training fault sets its trap
+ * (so the restore cannot undo the fault's own control changes).
+ */
+export function restoreControls() {
+  const snap = persist.get<Record<string, number | boolean> | null>(SNAPSHOT_KEY, null);
+  if (!snap) return;
+  persist.set(SNAPSHOT_KEY, null);
+  quietly(() => Object.entries(snap).forEach(([key, v]) => {
+    if (controlValues.get(key)?.() !== v) controls.get(key)?.(v);
+  }));
+}
 
 export function initCabin() {
   const consoleEl = document.querySelector<HTMLElement>('.console')!;
@@ -58,6 +103,7 @@ export function initCabin() {
     for (const t of tiles()) { t.classList.add('powered-off'); t.classList.remove('powering-on'); }
     shade.classList.toggle('instant', instant);
     shade.classList.remove('bulb');
+    switchOff();
   }
 
   function powerUp(fast = false) {
@@ -65,6 +111,7 @@ export function initCabin() {
     if (power === 'on' || power === 'booting') return;
     clearTimers();
     power = 'booting';
+    restoreControls();
     cabinPower.on = true;
     document.body.classList.add('cabin-booting');
     // 1. the breaker and the bulb

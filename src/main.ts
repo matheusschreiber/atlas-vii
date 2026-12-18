@@ -6,7 +6,7 @@ import { persist } from './persist';
 import { core, fuelSensor, isFaultActive, radarThreat, traceFault } from './faults';
 import {
   pushButton, toggle, knob, lever, radioGroup, gauge, led, segmentDisplay, ignitionKey,
-  controls,
+  controls, controlValues,
 } from './widgets';
 import { createGuidebook } from './guidebook';
 import { findControl, spotlight } from './locate';
@@ -14,7 +14,7 @@ import { createSideDrawer } from './sidedrawer';
 import { createStatsBoard } from './statsboard';
 import { initFaultFx } from './faultfx';
 import { initFeedback } from './feedback';
-import { initCabin } from './cabin';
+import { initCabin, restoreControls } from './cabin';
 import { createRankBadge, initClearance } from './clearance';
 import { CATALOG, createHullMeter, createShiftButton, createWalletChip, hull, type FaultInfo } from './shift';
 
@@ -474,6 +474,7 @@ function radarDisplay(): HTMLElement {
     status.textContent = radarOn ? 'SCANNING' : 'OFFLINE';
   };
   controls.set('radar:on', (v) => { if (Boolean(v) !== radarOn) power.click(); });
+  controlValues.set('radar:on', () => radarOn);
   power.addEventListener('click', () => {
     radarOn = !radarOn;
     persist.set('radar:on', radarOn);
@@ -574,6 +575,7 @@ function globeDisplay(): HTMLElement {
     (power.querySelector('.radar-power-txt') as HTMLElement).textContent = globeOn ? 'ON' : 'OFF';
   };
   controls.set('globe:on', (v) => { if (Boolean(v) !== globeOn) power.click(); });
+  controlValues.set('globe:on', () => globeOn);
   power.addEventListener('click', () => {
     globeOn = !globeOn;
     persist.set('globe:on', globeOn);
@@ -834,6 +836,7 @@ function faultTrigger(name: string, label: string, code: string, severity: strin
     sfx.warn();
     if (on) {
       screenFlash();
+      restoreControls(); // lights were out: controls back to their places before the fault moves them
       scramble();
     }
     paint();
