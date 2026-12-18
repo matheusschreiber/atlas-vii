@@ -83,6 +83,27 @@ function render(skip?: string) {
 }
 
 /** Scale a tile's contents to the largest size that still fits inside it. */
+/**
+ * [data-balance] grids (the MODES keys) pick the column count whose cells best
+ * match the keys' shape (data-aspect, width/height) in this tile, using only
+ * counts that leave every row full: 12 keys → 1, 2, 3, 4, 6 or 12 columns.
+ */
+function balance(body: HTMLElement, W: number, H: number) {
+  body.querySelectorAll<HTMLElement>('[data-balance]').forEach((g) => {
+    const n = g.children.length;
+    const want = Number(g.dataset.aspect) || 1.4;
+    const h = Math.max(1, H - 28); // less the section title
+    let best = 1, err = Infinity;
+    for (let c = 1; c <= n; c++) {
+      if (n % c) continue;
+      const e = Math.abs(Math.log((W / c) / (h / (n / c)) / want));
+      if (e < err) { err = e; best = c; }
+    }
+    g.style.setProperty('--cols', String(best));
+    g.style.setProperty('--rows', String(n / best));
+  });
+}
+
 function fit(tile: HTMLElement) {
   const body = tile.querySelector<HTMLElement>(':scope > .panel-section');
   if (!body) return;
@@ -90,6 +111,7 @@ function fit(tile: HTMLElement) {
   const W = tile.clientWidth - parseFloat(cs.paddingLeft) - parseFloat(cs.paddingRight);
   const H = tile.clientHeight - parseFloat(cs.paddingTop) - parseFloat(cs.paddingBottom);
   if (W <= 0 || H <= 0) return;
+  balance(body, W, H);
   // Sections marked .fill-tile stretch to the tile's full height once scaled.
   const stretch = body.querySelector(':scope > .fill-tile') !== null;
   body.style.minHeight = '';

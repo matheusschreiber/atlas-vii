@@ -151,7 +151,7 @@ function leftPanel(): HTMLElement {
 
   // Push buttons
   panel.append(divider('MODES'));
-  const btnRow = el('div', { class: 'row btn-row wrap modes-row' });
+  const btnRow = el('div', { class: 'row btn-row wrap modes-row fill-tile', dataset: { balance: '', aspect: '1.45' } });
   btnRow.append(
     pushButton({ label: 'AUTO', color: 'green', size: 'md' }),
     pushButton({ label: 'MANUAL', color: 'amber', size: 'md' }),
