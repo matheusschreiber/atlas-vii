@@ -12,6 +12,7 @@ import { createGuidebook } from './guidebook';
 import { findControl, spotlight } from './locate';
 import { createSideDrawer } from './sidedrawer';
 import { createStatsBoard } from './statsboard';
+import { createRepairsDrawer } from './repairs';
 import { initFaultFx } from './faultfx';
 import { initFeedback } from './feedback';
 import { initCabin, restoreControls } from './cabin';
@@ -35,6 +36,7 @@ const state = {
 let clockEl: HTMLElement;
 let triggersDrawer!: HTMLElement;
 let statsDrawer!: HTMLElement;
+let repairsDrawer!: HTMLElement;
 let altSeg: HTMLElement & { setText?: (s: string) => void };
 let fuelSeg: HTMLElement & { setText?: (s: string) => void };
 let statusSeg: HTMLElement & { setText?: (s: string) => void };
@@ -73,6 +75,7 @@ function makeConsole() {
     { title: 'FAILURES', caption: 'Manual ch. III · Failure procedures', items: failures },
   ]);
   statsDrawer = createStatsBoard();
+  repairsDrawer = createRepairsDrawer();
 
   console_.append(topBar);
 
@@ -960,6 +963,7 @@ bus.on((e) => {
 document.body.appendChild(guidebook.root);
 document.body.appendChild(triggersDrawer);
 document.body.appendChild(statsDrawer);
+document.body.appendChild(repairsDrawer);
 initFaultFx();
 initFeedback();
 initCabin();

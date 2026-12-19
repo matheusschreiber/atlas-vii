@@ -483,6 +483,17 @@ export function createGuidebook(): Guidebook {
     return t;
   });
 
+  // Shrink the tab column to fit the book's height (more chapters, short screens).
+  const fitTabs = () => {
+    const avail = tabs.clientHeight;
+    if (!avail) return;
+    tabs.style.setProperty('--tab-s', '1');
+    const natural = tabs.scrollHeight;
+    tabs.style.setProperty('--tab-s', String(natural > avail ? Math.max(0.5, (avail / natural) * 0.98) : 1));
+  };
+  new ResizeObserver(fitTabs).observe(tabs);
+  document.fonts?.ready.then(fitTabs);
+
   book.append(rings, stack, tabs);
   tray.append(book);
 

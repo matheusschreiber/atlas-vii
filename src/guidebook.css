@@ -784,16 +784,28 @@
 .g-map-sec.tall { padding: 9px 2px; }
 .g-map-split { display: grid; grid-template-columns: 1fr 1fr; gap: 3px; }
 
-/* Side tabs grow with their label so longer words (CONTROLS) aren't cramped */
+/* Side tabs grow with their label so longer words (CONTROLS) aren't cramped.
+   --tab-s (set by guidebook.ts) shrinks the whole column so it always fits
+   the book's height. */
+.guide-tabs {
+  --tab-s: 1;
+  bottom: 14px;
+  gap: calc(5px * var(--tab-s));
+}
 .guide-tab {
+  flex: none;
   height: auto;
-  min-height: 78px;
-  padding: 10px 0;
+  min-height: calc(78px * var(--tab-s));
+  padding: calc(10px * var(--tab-s)) 0;
   display: flex;
   align-items: center;
   justify-content: center;
 }
-.guide-tab span { margin: 0; }
+.guide-tab span {
+  margin: 0;
+  font-size: calc(11px * var(--tab-s));
+  letter-spacing: calc(2px * var(--tab-s));
+}
 
 /* Manual text size (settings) */
 .guide-body > .g-blk { zoom: var(--guide-text, 1); }

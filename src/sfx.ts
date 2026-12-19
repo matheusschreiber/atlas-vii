@@ -166,6 +166,24 @@ export const sfx = {
     tone({ freq: 480, freqEnd: 140, type: 'square', duration: 0.06, gain: 0.05 });
     noise(0.02, 0.02, 1500);
   },
+  /** Welding torch hiss; call in short bursts while the arc is lit. */
+  sizzle(intensity = 0.5) {
+    noise(0.08, 0.02 + 0.03 * intensity, 2600 + Math.random() * 2800);
+  },
+  /** Torch arcing on bare plate, off the seam. */
+  sputter() {
+    noise(0.03, 0.025, 1300 + Math.random() * 600);
+  },
+  /** The weld burns through the plate. */
+  burnThrough() {
+    noise(0.3, 0.1, 420);
+    tone({ freq: 140, freqEnd: 45, type: 'sawtooth', duration: 0.22, gain: 0.06 });
+  },
+  /** A seam is sealed. */
+  seamDone() {
+    tone({ freq: 660, type: 'sine', duration: 0.08, gain: 0.05 });
+    setTimeout(() => tone({ freq: 990, type: 'sine', duration: 0.14, gain: 0.05 }), 110);
+  },
   tick() {
     tone({ freq: 900, type: 'square', duration: 0.01, gain: 0.03 });
   },

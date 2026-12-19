@@ -196,6 +196,13 @@ export const formatCredits = (n: number) => `$${Math.round(n).toLocaleString('en
 /** Hull integrity (%), persistent across shifts. */
 export const hull = {
   get: () => career.hull,
+  /** Off-shift repairs (the REPAIRS drawer). Returns the points actually restored. */
+  repair(amount: number, reason = 'weld'): number {
+    if (running || amount <= 0) return 0;
+    const before = career.hull;
+    setHull(before + amount, reason, true);
+    return career.hull - before;
+  },
 };
 let hullSavedAt = 0;
 function setHull(v: number, reason: string, save = false) {

@@ -357,8 +357,79 @@ export const chapters: Chapter[] = [
     ],
   },
   {
-    id: 'ranks',
+    id: 'integrity',
     numeral: 'IV',
+    title: 'Hull Integrity',
+    tab: 'INTEGRITY',
+    tint: '#4f4a72',
+    intro: 'The ship remembers every shift. Slow hands, wrong controls and faults left burning all wear the hull down, and the damage *carries over* to the next watch. Keep it high: at *0 %* the hull breaches and the shift is lost.',
+    entries: [
+      {
+        id: 'integrity-meter',
+        code: 'IV-1',
+        title: 'Reading the Meter',
+        symptoms: [
+          'The *INTEGRITY* meter in the top bar shows the hull from *0* to *100 %*. A new ship starts at *100 %*.',
+          'The {HULL} lamp on the console follows it: *green* at 70 % and above, *amber* (slow flash) below 70 %, *red* (fast flash) below 35 %.',
+          'The lamp also flashes red while debris is striking the hull (see *II-3*), whatever the meter reads.',
+        ],
+        figure: {
+          kind: 'leds',
+          leds: [
+            { label: '≥ 70%', color: 'green' },
+            { label: '< 70%', color: 'amber', blink: 'slow' },
+            { label: '< 35%', color: 'red', blink: 'fast' },
+          ],
+          caption: 'Fig. 13: The HULL lamp at each band.',
+        },
+        note: 'The meter jolts on every real hit. Watch it during a fault: it tells you how much your hesitation costs.',
+      },
+      {
+        id: 'integrity-wear',
+        code: 'IV-2',
+        title: 'What Wears the Hull',
+        symptoms: [
+          '*Slow response.* Every fault has a grace time: *15 s* for a caution, *10 s* for a critical. After that the hull wears steadily until it is cleared: about *3 %* a minute for a caution, *7 %* for a critical. A fault gone CRITICAL wears *twice* as fast.',
+          '*Mistakes.* Every wrong control costs *1 %* on a caution, *2.5 %* on a critical. The mistake that tips a fault into CRITICAL, and every one after it, costs *3 %* more.',
+          '*Faults left burning.* Anything still open when the shift ends costs *3 %* (caution) or *6 %* (critical).',
+          'Your first two shifts are a grace period: all hull damage is *halved*.',
+          'Training runs from the Triggers tab never touch the hull.',
+        ],
+        never: 'Do not stand down early to dodge a fault. It still burns, still costs hull, and early shifts get no repairs.',
+      },
+      {
+        id: 'integrity-repairs',
+        code: 'IV-3',
+        title: 'Repairs',
+        symptoms: [
+          'Every shift you see through to the end buys *routine repairs*: *+8 %*.',
+          'A *clean* shift (every fault cleared, not one mistake) buys *+20 %*.',
+          'Standing down early buys *nothing*.',
+          'Between shifts, patch the hull yourself: open the *REPAIRS* drawer on the right edge (key *R*). Jobs take turns, a *weld* then a *bolt-down*. Each uses parts, *$12*, paid when the work starts. A perfect job restores *4 %*, a rough one less.',
+          '*Weld.* Hold the torch on the glowing ring and trace the crack to the cross. Move *steadily*: too slow and the plate burns through, too fast leaves a thin *cold joint*.',
+          '*Bolt-down.* Tighten the patch bolts in their stamped order, *1 to 8*. Hold a bolt to ratchet it and let go inside the green band on the torque gauge. Past the band the thread strips. A bolt out of order warps the patch.',
+          'The hull never goes above *100 %*. The shift report shows the damage taken and the hull before and after repairs.',
+        ],
+        never: 'Repair crews stand down while a shift runs. The REPAIRS drawer is locked on shift.',
+        note: 'A clean shift repairs more than a messy shift can usually break. A run of clean watches is the way back from a battered hull.',
+      },
+      {
+        id: 'integrity-breach',
+        code: 'IV-4',
+        title: 'Hull Breach',
+        severity: 'critical',
+        symptoms: [
+          'At *0 %* the klaxon sounds, the console browns out and goes dark, and the shift *fails* on the spot.',
+          'A failed shift banks only *half* its service points (see *V-1*).',
+          'Before the next watch the yard makes an *emergency patch*: the hull goes back to *50 %*, no more.',
+        ],
+        never: 'Do not start a shift below *35 %* and play loose. One critical left too long can finish the hull.',
+      },
+    ],
+  },
+  {
+    id: 'ranks',
+    numeral: 'V',
     title: 'Ranks & Clearance',
     tab: 'RANKS',
     tint: '#6b5a2a',
@@ -366,7 +437,7 @@ export const chapters: Chapter[] = [
     entries: [
       {
         id: 'rank-points',
-        code: 'IV-1',
+        code: 'V-1',
         title: 'Service Points',
         symptoms: [
           'Every fault you clear on shift scores points: about *100* for a caution and *200* for a critical.',
@@ -380,7 +451,7 @@ export const chapters: Chapter[] = [
       },
       {
         id: 'rank-clearance',
-        code: 'IV-2',
+        code: 'V-2',
         title: 'Clearance',
         symptoms: [
           'Only faults your rank is cleared for can break out during a shift.',
@@ -392,18 +463,18 @@ export const chapters: Chapter[] = [
       },
       {
         id: 'rank-ladder',
-        code: 'IV-3',
+        code: 'V-3',
         title: 'The Ranks',
         symptoms: [
           'From Cadet to Commander. Each rank lists the points it needs and the faults it clears.',
         ],
-        figure: { kind: 'ranks', caption: 'Fig. 13: Sleeve insignia and clearances. Click a fault to read its entry.' },
+        figure: { kind: 'ranks', caption: 'Fig. 14: Sleeve insignia and clearances. Click a fault to read its entry.' },
       },
     ],
   },
   {
     id: 'controls',
-    numeral: 'V',
+    numeral: 'VI',
     title: 'Control Reference',
     tab: 'CONTROLS',
     tint: '#33506e',

@@ -18,9 +18,10 @@ export function createSideDrawer(o: {
   label: string;         // handle text
   key: string;           // keyboard shortcut (single letter)
   ariaLabel: string;
+  side?: 'left' | 'right'; // which screen edge it slides from (default left)
   onOpen?: () => void;
 }): SideDrawer {
-  const root = el('aside', { class: `side-drawer ${o.id}`, ariaLabel: o.ariaLabel } as any);
+  const root = el('aside', { class: `side-drawer ${o.id}${o.side === 'right' ? ' right' : ''}`, ariaLabel: o.ariaLabel } as any);
   root.setAttribute('aria-hidden', 'true');
   const tray = el('div', { class: 'side-tray' });
   const handle = el('button', { class: 'side-handle', type: 'button', ariaLabel: `Toggle ${o.ariaLabel.toLowerCase()} (${o.key})` } as any);
