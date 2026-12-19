@@ -13,6 +13,7 @@ import { findControl, spotlight } from './locate';
 import { createSideDrawer } from './sidedrawer';
 import { createStatsBoard } from './statsboard';
 import { createRepairsDrawer } from './repairs';
+import { createNavDrawer } from './nav';
 import { initFaultFx } from './faultfx';
 import { initFeedback } from './feedback';
 import { initCabin, restoreControls } from './cabin';
@@ -37,6 +38,7 @@ let clockEl: HTMLElement;
 let triggersDrawer!: HTMLElement;
 let statsDrawer!: HTMLElement;
 let repairsDrawer!: HTMLElement;
+let navDrawer!: HTMLElement;
 let altSeg: HTMLElement & { setText?: (s: string) => void };
 let fuelSeg: HTMLElement & { setText?: (s: string) => void };
 let statusSeg: HTMLElement & { setText?: (s: string) => void };
@@ -76,6 +78,7 @@ function makeConsole() {
   ]);
   statsDrawer = createStatsBoard();
   repairsDrawer = createRepairsDrawer();
+  navDrawer = createNavDrawer();
 
   console_.append(topBar);
 
@@ -964,6 +967,7 @@ document.body.appendChild(guidebook.root);
 document.body.appendChild(triggersDrawer);
 document.body.appendChild(statsDrawer);
 document.body.appendChild(repairsDrawer);
+document.body.appendChild(navDrawer);
 initFaultFx();
 initFeedback();
 initCabin();

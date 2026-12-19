@@ -4996,5 +4996,94 @@ body .console.ffx-sputter { animation: ffx-sputter 0.7s steps(1); }
   animation: rs-write 0.5s 1.1s ease-out both;
 }
 
-/* the open REPAIRS tray covers the right edge: tuck the EDIT tab away */
-body:has(.side-drawer.repairs.open) .side-handle.edit-tab { translate: 110% -50%; pointer-events: none; }
+/* an open right-edge tray covers that edge: tuck EDIT and the other right handles away */
+body:has(.side-drawer.right.open) .side-handle.edit-tab { translate: 110% -50%; pointer-events: none; }
+body:has(.side-drawer.right.open) .side-drawer.right:not(.open) .side-handle { translate: 110% 0; pointer-events: none; }
+
+/* =====================================================================
+   NAV — the voyage star chart (nav.ts), right edge below EDIT
+   ===================================================================== */
+.side-drawer.nav { --tw: min(860px, calc(100vw - 70px)); }
+.side-drawer.nav .side-handle { top: calc(50% + 58px); }
+.side-drawer.nav .side-handle:hover { transform: translateX(-3px); }
+.side-drawer.nav.active .guide-handle-label { color: #7fd4ff; text-shadow: 0 0 6px rgba(90, 190, 255, 0.8); animation: trig-blink 1.2s ease-in-out infinite; }
+.nv-tray { gap: 10px; font-family: var(--font-mono); }
+.nv-stage { position: relative; flex: none; border: 1px solid #050707; border-radius: 4px; box-shadow: inset 0 0 0 1px rgba(255, 255, 255, 0.08), 0 4px 14px rgba(0, 0, 0, 0.6); }
+.nv-svg { display: block; width: 100%; height: auto; border-radius: 4px; }
+.nv-bg { fill: #0a1626; }
+.nv-grid { stroke: rgba(120, 170, 220, 0.07); stroke-width: 1; }
+.nv-grid.major { stroke: rgba(120, 170, 220, 0.16); }
+.nv-tick { fill: rgba(150, 190, 230, 0.4); font-size: 10px; font-family: var(--font-mono); }
+.nv-star { fill: #dfe9ff; }
+.nv-star.big { fill: #fff6dc; filter: drop-shadow(0 0 2px rgba(255, 240, 200, 0.8)); }
+.nv-route { fill: none; stroke-linecap: round; }
+.nv-route.done { stroke: #ffb347; stroke-width: 2.5; filter: drop-shadow(0 0 3px rgba(255, 160, 60, 0.6)); }
+.nv-route.ahead { stroke: rgba(160, 200, 240, 0.45); stroke-width: 1.6; stroke-dasharray: 2 7; }
+.nv-route.ahead.next { stroke: rgba(200, 225, 255, 0.75); }
+.nv-metal { fill: #9aa8b4; stroke: #e2ecf3; stroke-width: 1; }
+.nv-line { stroke: #cfdbe5; stroke-width: 1.4; fill: none; }
+.nv-ring { fill: none; stroke: #cfdbe5; stroke-width: 1.6; }
+.nv-ring.back { stroke-opacity: 0.45; }
+.nv-band { stroke: rgba(90, 50, 25, 0.45); stroke-width: 2.5; fill: none; }
+.nv-rock { fill: #a3968a; }
+.nv-dome { fill: #d9f1ff; opacity: 0.85; }
+.nv-halo { fill: none; stroke: rgba(130, 240, 190, 0.35); stroke-width: 3; }
+.nv-blink { fill: #ff6a4a; animation: trig-blink 1.1s steps(2) infinite; }
+.nv-hit { fill: transparent; }
+.nv-wp { fill: none; stroke: transparent; stroke-width: 1.5; stroke-dasharray: 3 4; transition: stroke 0.2s; }
+.nv-pin { cursor: pointer; outline: none; }
+.nv-pin:hover .nv-wp, .nv-pin:focus .nv-wp { stroke: rgba(255, 210, 120, 0.8); }
+.nv-pin.next .nv-wp { stroke: rgba(200, 225, 255, 0.55); }
+.nv-pin.ahead .nv-g { opacity: 0.6; }
+.nv-name { fill: #e8f1f8; font-size: 12px; letter-spacing: 1.5px; font-family: var(--font-mono); }
+.nv-kind { fill: rgba(160, 195, 225, 0.7); font-size: 9px; letter-spacing: 1px; font-family: var(--font-mono); }
+.nv-pin.visited .nv-kind { fill: #ffb347; }
+.nv-pin.ahead .nv-name { fill: rgba(220, 232, 245, 0.6); }
+.nv-shipmark { fill: #ffd27a; stroke: #3a2208; stroke-width: 1; }
+.nv-pulse { fill: none; stroke: #ffd27a; stroke-width: 1.5; }
+.nv-here { fill: #ffd27a; font-size: 9px; letter-spacing: 1.5px; font-family: var(--font-mono); }
+.nv-ship { pointer-events: none; }
+.nv-legend rect { fill: rgba(5, 12, 22, 0.75); stroke: rgba(150, 190, 230, 0.25); }
+.nv-legend text { fill: rgba(200, 220, 240, 0.75); font-size: 10px; font-family: var(--font-mono); }
+.nv-card {
+  position: absolute;
+  z-index: 2;
+  width: 230px;
+  display: none;
+  padding: 10px 12px;
+  border: 1px solid rgba(150, 190, 230, 0.35);
+  border-radius: 4px;
+  background: rgba(6, 14, 26, 0.94);
+  box-shadow: 0 6px 18px rgba(0, 0, 0, 0.7);
+  color: #cfdbe5;
+  font-size: 10px;
+  line-height: 1.4;
+  transform: translate(36px, -20%);
+  pointer-events: none;
+}
+.nv-card.left { transform: translate(calc(-100% - 36px), -20%); }
+.nv-card.up { transform: translate(36px, -85%); }
+.nv-card.left.up { transform: translate(calc(-100% - 36px), -85%); }
+.nv-card.show { display: block; }
+.nv-card-kind { font-size: 8px; letter-spacing: 2px; color: rgba(160, 195, 225, 0.7); }
+.nv-card-name { font-size: 14px; letter-spacing: 2px; color: #fff; margin: 2px 0 6px; }
+.nv-card-text { margin: 0 0 6px; color: #b5c4d0; }
+.nv-card dl { display: grid; grid-template-columns: auto 1fr; gap: 2px 8px; margin: 0 0 6px; }
+.nv-card dt { color: rgba(160, 195, 225, 0.6); }
+.nv-card dd { margin: 0; }
+.nv-card-status { padding-top: 6px; border-top: 1px solid rgba(150, 190, 230, 0.2); color: #9fd0ff; }
+.nv-card-status.visited { color: #ffb347; }
+.nv-info { display: grid; grid-template-columns: 1fr auto; gap: 8px; }
+.nv-cell { display: flex; flex-direction: column; gap: 5px; padding: 8px 10px; border: 1px solid #070909; border-radius: 3px; background: linear-gradient(180deg, #2d3638, #151b1d 60%, #0d1213); box-shadow: inset 0 1px #6b7675; }
+.nv-leg { font-size: 11px; letter-spacing: 2px; color: #e8dcc0; }
+.nv-leg-bar { position: relative; height: 8px; border-radius: 2px; background: #070909; box-shadow: inset 0 1px 2px #000; overflow: hidden; }
+.nv-leg-fill { position: absolute; inset: 0 auto 0 0; background: linear-gradient(90deg, #b9741f, #ffb347); box-shadow: 0 0 8px rgba(255, 160, 60, 0.6); }
+.nv-eta { font-size: 9px; letter-spacing: 1.5px; color: var(--tube-amber); text-shadow: 0 0 6px rgba(255, 143, 31, 0.45); }
+.nv-lbl { font-size: 8px; letter-spacing: 1.5px; color: #7d8882; }
+.nv-total { font-size: 12px; color: var(--tube-green); text-shadow: 0 0 6px rgba(85, 224, 154, 0.5); white-space: nowrap; }
+.nv-log-head { font-size: 9px; letter-spacing: 2px; color: #7d8882; }
+.nv-log { margin: 0; padding: 0; list-style: none; display: flex; flex-wrap: wrap; gap: 6px; }
+.nv-log li { display: flex; flex-direction: column; gap: 2px; padding: 5px 9px; border: 1px solid rgba(255, 179, 71, 0.35); border-radius: 3px; background: rgba(255, 179, 71, 0.05); }
+.nv-log-name { font-size: 10px; letter-spacing: 1.5px; color: #ffcf86; }
+.nv-log-when { font-size: 8px; color: #8d978f; }
+.nv-foot { font-size: 9px; line-height: 1.4; color: #7d8882; }
