@@ -5,6 +5,7 @@
  */
 import { bus, el } from './utils';
 import { sfx } from './sfx';
+import { isEditingLayout } from './layout';
 
 export interface SideDrawer {
   root: HTMLElement;
@@ -34,6 +35,7 @@ export function createSideDrawer(o: {
   let opened = false;
   const setOpen = (v: boolean) => {
     if (v === opened) return;
+    if (v && isEditingLayout()) return;   // edit mode: tabs are put away so the tiles' edges stay reachable
     opened = v;
     root.classList.toggle('open', v);
     root.setAttribute('aria-hidden', String(!v));

@@ -107,7 +107,7 @@ export function boltJob(ctx: JobCtx): Job {
       'Tighten the bolts in the stamped order, 1 to 8. Out of order warps the patch.',
       'Hold on a bolt to ratchet it. Let go inside the green band on the gauge.',
       'Past the band the thread strips. Short of it, pull again, but each pull kicks.',
-      `A perfect seal restores ${MAX_RESTORE}% hull.`,
+      `A perfect seal restores ${MAX_RESTORE}% of the hull, ${MAX_RESTORE * 3}% of a crew station.`,
     ],
 
     update(dt, _now, inp) {

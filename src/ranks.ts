@@ -41,11 +41,11 @@ export const isUnlocked = (name: Pattern, xp: number) => requiredRank(name) <= r
 /** The console tiles (layout ids) each fault's procedure is worked on. */
 export const FAULT_TILES: Record<Pattern, string[]> = {
   sawtooth: ['THROTTLES', 'MASTER'],
-  flatline: ['SELECTORS', 'MODES', 'KEYPAD'],
+  flatline: ['BAND SELECT', 'MODES', 'KEYPAD'],
   drift: ['MASTER'],
   spikes: ['SUBSYSTEMS', 'THROTTLES', 'MODES', 'MASTER'],
   oscillation: ['MODES', 'THROTTLES', 'TUNING', 'SUBSYSTEMS', 'FLIGHT MODE', 'MASTER'],
-  fuel: ['KEYPAD', 'MASTER'],
+  fuel: ['AUX LINK', 'MASTER'],
   overheat: ['THROTTLES', 'SUBSYSTEMS', 'MASTER'],
   radiation: ['SUBSYSTEMS', 'MASTER', 'TUNING', 'MODES'],
   collision: ['RADAR', 'FLIGHT MODE', 'MODES', 'MASTER', 'THROTTLES'],

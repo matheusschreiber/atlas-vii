@@ -6,6 +6,8 @@ import { orders } from './orders';
 import { stats } from './shift';
 import type { Pattern } from './faults';
 import { bus, el } from './utils';
+import { isEditingLayout } from './layout';
+import { portraitSvg } from './crew-portraits';
 import { chapters, locations, type Chapter, type Entry, type Figure, type TracePattern } from './guidebook-content';
 
 /* -------------------------------------------------------------------------- */
@@ -258,6 +260,8 @@ function renderFigure(f: Figure): string {
   else if (f.kind === 'gauge') art = gaugeFigure(f.label, f.value, f.redline, f.max);
   else if (f.kind === 'radar') art = radarFigure(f.contacts);
   else if (f.kind === 'ranks') art = ranksFigure();
+  else if (f.kind === 'crew') art = `<div class="g-photo g-crew-card">${[['okafor', 'Lt. Okafor', 'Pilot'], ['holt', 'Chief Holt', 'Engineer'], ['rios', 'Dr. Ríos', 'Science']]
+    .map(([id, n, r]) => `<span class="g-crew">${portraitSvg(id as any, 'g-crew-face')}<b>${n}</b><em>${r}</em></span>`).join('')}</div>`;
   else art = ledsFigure(f.leds);
   return `<figure class="g-fig g-fig-${f.kind}">${art}<figcaption>${rich(f.caption)}</figcaption></figure>`;
 }
@@ -641,6 +645,7 @@ export function createGuidebook(): Guidebook {
   let settleTimer: number | undefined;
 
   const setOpen = (v: boolean) => {
+    if (v && isEditingLayout()) return;   // edit mode: the manual stays put away
     if (v === opened) return;
     opened = v;
     root.classList.toggle('open', v);

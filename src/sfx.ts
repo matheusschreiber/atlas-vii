@@ -231,6 +231,53 @@ export const sfx = {
     src.connect(filter).connect(g).connect(a.destination);
     src.start();
   },
+  /** A cheer from the operator: a two-note whistle and a few claps. */
+  cheer() {
+    tone({ freq: 1300, freqEnd: 2100, type: 'sine', duration: 0.11, gain: 0.05 });
+    setTimeout(() => tone({ freq: 1500, freqEnd: 2500, type: 'sine', duration: 0.16, gain: 0.05 }), 140);
+    for (let i = 0; i < 4; i++) setTimeout(() => noise(0.035, 0.07, 1500 + Math.random() * 900), 330 + i * 95 + Math.random() * 25);
+  },
+  /**
+   * Sticky tape peeling off a panel: the adhesive lets go in a dense crackle
+   * of tiny clicks that speeds up as the strip comes away, over a thin
+   * tearing hiss, then the paper flaps free.
+   */
+  peel() {
+    if (muted) return;
+    const a = ac();
+    const dur = 0.34 + Math.random() * 0.08;
+    const n = Math.floor(a.sampleRate * dur);
+    const buf = a.createBuffer(1, n, a.sampleRate);
+    const data = buf.getChannelData(0);
+    let ring = 0;
+    for (let i = 0; i < n; i++) {
+      const t = i / n;
+      // clicks get denser as the peel speeds up, and stop when it comes free
+      const rate = t < 0.9 ? 0.0025 + 0.02 * t * t : 0.0006;
+      if (Math.random() < rate) ring += (Math.random() < 0.5 ? -1 : 1) * (0.35 + Math.random() * 0.65);
+      ring *= 0.78;                                                   // each click is a sharp tick
+      const env = t < 0.88 ? 0.35 + 0.65 * (t / 0.88) : Math.max(0, 1 - (t - 0.88) / 0.12);
+      const hiss = (Math.random() * 2 - 1) * 0.09 * env;               // the thin tearing bed
+      data[i] = (ring + hiss) * env;
+    }
+    const src = a.createBufferSource();
+    src.buffer = buf;
+    const hp = a.createBiquadFilter();
+    hp.type = 'highpass';
+    hp.frequency.value = 1400;
+    const bp = a.createBiquadFilter();
+    bp.type = 'peaking';
+    bp.Q.value = 0.9;
+    bp.gain.value = 6;
+    bp.frequency.setValueAtTime(2200, a.currentTime);
+    bp.frequency.exponentialRampToValueAtTime(5200, a.currentTime + dur);   // pitch rises with the peel
+    const g = a.createGain();
+    g.gain.value = 0.22 * volume;
+    src.connect(hp).connect(bp).connect(g).connect(a.destination);
+    src.start();
+    // the freed note flutters
+    setTimeout(() => noise(0.05, 0.025, 650), dur * 1000 - 10);
+  },
   /** A fault cleared: a rising chime, with an extra sparkle note when clean. */
   resolved(clean: boolean) {
     const notes = clean ? [784, 988, 1175, 1568] : [784, 988, 1175];

@@ -27,7 +27,8 @@ export type Figure =
   | { kind: 'gauge'; label: string; value: number; redline: number; caption: string; max?: number }
   | { kind: 'radar'; contacts: { angle: number; range: number; lit?: boolean; hostile?: boolean }[]; caption: string }
   | { kind: 'leds'; leds: { label: string; color: 'red' | 'amber' | 'green' | 'blue'; blink?: 'slow' | 'fast' }[]; caption: string }
-  | { kind: 'ranks'; caption: string };
+  | { kind: 'ranks'; caption: string }
+  | { kind: 'crew'; caption: string };
 
 export interface Entry {
   id: string;
@@ -473,8 +474,79 @@ export const chapters: Chapter[] = [
     ],
   },
   {
-    id: 'controls',
+    id: 'crew',
     numeral: 'VI',
+    title: 'The Crew',
+    tab: 'CREW',
+    tint: '#6e3f3a',
+    intro: 'You are not alone aboard the ATLAS-VII. Three officers share the ship with you, each running a station. While you are off shift *they* stand the watch. Look after them and they look after you. Open the *CREW* drawer on the right edge (key *C*) to see them.',
+    entries: [
+      {
+        id: 'crew-roster',
+        code: 'VI-1',
+        title: 'Who Is Aboard',
+        symptoms: [
+          '*Lt. Imani Okafor*, pilot, *FLIGHT DECK*. Cocky and fast. On watch she clears faults quickly but *slips* now and then, more often when tired.',
+          '*Chief Bram Holt*, chief engineer, *ENGINE ROOM*. Gruff and practical. Slow and steady on watch: patches the hull between faults and spends parts doing it. Tired, he can *doze off* mid-job.',
+          '*Dr. Sefa Ríos*, science officer, *SENSOR BAY*. Curious and nervous. Careful with cautions and logs survey data that pays, but often *freezes* on a critical and leaves it for you.',
+        ],
+        figure: { kind: 'crew', caption: 'Fig. 15: The officers of the ATLAS-VII.' },
+      },
+      {
+        id: 'crew-watch',
+        code: 'VI-2',
+        title: 'Crew Watches',
+        symptoms: [
+          'Off shift, with the cabin dark, one officer has the console for *5 minutes*, then hands over to the next: Okafor, Holt, Ríos, and round again.',
+          'The *CREW WATCH* screen on the console shows who has it, the time left, what they are working on and who is next. It runs off the emergency bus and stays lit in the dark.',
+          'Faults still break out on their watch. A glow over the module shows where they are working. Slips leave *scorch marks*, *coffee rings* and *taped notes* on the console. Click a note to peel it off.',
+          'Their work can wear or patch the hull, earn or spend credits, and leave a *half-done fault* that opens your next shift.',
+          'When your shift starts a *WATCH HANDOVER* slip sums up what happened while you were away.',
+          'Their watches *never* move the ship. Only your shifts advance the route on the NAV chart.',
+        ],
+        note: 'Watch the screen before you start a shift: if it says a fault waits for you, be ready for it the moment the lights come up.',
+      },
+      {
+        id: 'crew-cheer',
+        code: 'VI-3',
+        title: 'Cheering Them On',
+        symptoms: [
+          'While an officer works a situation, press *📣 CHEER* on the glow over the module or in the CREW drawer.',
+          'Each cheer makes them work *faster* (Holt most of all) and *steadier*: Okafor slips less, Holt stays awake, and Ríos may find her nerve and finish a critical she would have frozen on.',
+          'Each cheer earns a little trust and rest. Only *three* cheers count per situation.',
+        ],
+        never: 'Do not shout over them. A fourth cheer only breaks their concentration.',
+      },
+      {
+        id: 'crew-trust',
+        code: 'VI-4',
+        title: 'Trust, Rest & Stations',
+        symptoms: [
+          '*Trust* runs from *COLD* through *WARY* and *FRIENDLY* to *TRUSTED* (60 and up). Cold officers are curt and never help.',
+          '*Rest* drops with every fault they work on watch and comes back *+15* for each shift you stand. Tired officers (below about a third) slip more.',
+          '*Station* condition is the state of their part of the ship. Your bad shifts knock it about; a hull breach hits it hard.',
+          'Each officer asks one thing at a time: credits for a part, a weld on their station, or a watch flown a certain way (*clean*, *from memory*, or *quiet*: under 5 % hull damage). It lapses after *3 shifts*.',
+          'A favour granted earns trust (+12 to +15). A request left to lapse costs *10*. Finishing a fault an officer left you earns *10*.',
+          'Patch a station from the REPAIRS drawer: choose it under *WORKING ON*.',
+        ],
+      },
+      {
+        id: 'crew-help',
+        code: 'VI-5',
+        title: 'What Trusted Crew Do for You',
+        symptoms: [
+          '*Okafor* banks the ship clear of the first critical *mistake* hit of a shift. Her flight deck takes the knock instead.',
+          '*Holt* reads you the margin note the first time a fault escalates.',
+          '*Ríos* calls out a critical the moment it hits: its manual code and the first step.',
+          'Their voices come over the radio, bottom left, with the speaker\'s face and who they are talking to.',
+        ],
+        never: 'Do not let an officer\'s trust bottom out. At the next port they leave the ship, and only come back one port later, wary and with their trust reset low.',
+      },
+    ],
+  },
+  {
+    id: 'controls',
+    numeral: 'VII',
     title: 'Control Reference',
     tab: 'CONTROLS',
     tint: '#33506e',
@@ -504,7 +576,7 @@ export const chapters: Chapter[] = [
  */
 const at = (where: string, names: string[]) => Object.fromEntries(names.map((n) => [n, where]));
 export const locations: Record<string, string> = {
-  ...at('SELECTORS', ['BAND', 'CHANNEL']),
+  ...at('BAND SELECT', ['BAND']),
   ...at('TUNING', ['VOLUME', 'SQUELCH', 'FINE TUNE', 'RF GAIN']),
   ...at('SIGNAL', ['FREQUENCY', 'SIGNAL %']),
   ...at('MODES', ['SCAN', 'HAIL', 'JAM', 'RELAY', 'TRACK', 'DECODE', 'PRIORITY', 'NARROW']),
@@ -518,7 +590,7 @@ export const locations: Record<string, string> = {
   ...at('PLANETARY VIEW › header', ['GLOBE PWR']),
   ...at('SUBSYSTEMS', ['LIFE SUPP', 'SHIELDS', 'CLOAK', 'GRAV GEN', 'NAV LIGHT']),
   ...at('KEYPAD', ['KEYPAD', 'SEND']),
-  ...at('KEYPAD › AUX LINK', ['ROUTE']),
+  ...at('AUX LINK', ['ROUTE']),
   ...at('STATUS lamps', ['O2', 'H2O', 'PRESS', 'HULL', 'THRM', 'RAD']),
   ...at('SIGNAL TRACE', ['SIGNAL TRACE']),
 };

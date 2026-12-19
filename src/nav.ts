@@ -323,7 +323,11 @@ export function createNavDrawer(): HTMLElement {
     if (!s || s.shiftNo <= voyage.lastShift) return;
     voyage.lastShift = s.shiftNo;
     voyage.progress = Math.min(TOTAL, voyage.progress + advanceOf(s));
-    if (logArrivals(voyage, s)) sfx.radio();
+    const before = voyage.arrivals.length;
+    if (logArrivals(voyage, s)) {
+      sfx.radio();
+      for (const arr of voyage.arrivals.slice(before)) bus.emit({ type: 'nav-arrival', source: 'nav', value: { name: ROUTE[arr.i].name, i: arr.i } });
+    }
     save();
     paintHandle();
     if (d.isOpen()) render();

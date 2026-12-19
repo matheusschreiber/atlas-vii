@@ -14,11 +14,19 @@ import { formatCredits, hull, isShiftRunning, wallet } from './shift';
 import { H, MAX_RESTORE, W, plateTexture, rand, type Input, type Job, type JobCtx, type JobFactory } from './repair-common';
 import { weldJob } from './repair-weld';
 import { boltJob } from './repair-bolts';
+import { CREW, crew, repairStation, type CrewId } from './crew';
+
+/** A crew station is smaller than the hull: the same job restores more of it. */
+const STATION_SCALE = 3;
 
 const JOBS: { title: string; make: JobFactory }[] = [
   { title: 'WELD', make: weldJob },
   { title: 'BOLT-DOWN', make: boltJob },
 ];
+
+/** The repair job in progress, if any (for the CREW board's ship status). */
+let status: { title: string; target: string; detail: string } | null = null;
+export const repairStatus = () => status;
 
 export function createRepairsDrawer(): HTMLElement {
   let opened = false;
@@ -37,6 +45,21 @@ export function createRepairsDrawer(): HTMLElement {
   const jobName = el('span', { class: 'rp-job' });
   const plateName = el('span', { class: 'rp-plate-name' });
   const hullVal = el('span', { class: 'rp-hull' });
+  // where the work goes: the ship's hull, or a crew member's station
+  let target: 'atlas' | CrewId = 'atlas';
+  const targets = el('div', { class: 'rp-targets' });
+  const targetHull = () => (target === 'atlas' ? hull.get() : crew.state(target).condition);
+  const targetName = () => (target === 'atlas' ? 'HULL' : CREW.find((c) => c.id === target)!.station);
+  function paintTargets() {
+    const opts: ('atlas' | CrewId)[] = ['atlas', ...crew.present().map((c) => c.id)];
+    if (target !== 'atlas' && !opts.includes(target)) target = 'atlas';
+    targets.replaceChildren(el('span', { class: 'rp-lbl', textContent: 'WORKING ON' }), ...opts.map((t) => {
+      const b = el('button', { class: `rp-target${t === target ? ' on' : ''}`, type: 'button', textContent: t === 'atlas' ? 'HULL' : CREW.find((c) => c.id === t)!.station });
+      b.disabled = job.started && !job.done;
+      b.addEventListener('click', () => { target = t; refresh(); });
+      return b;
+    }));
+  }
   const canvas = el('canvas', { class: 'rp-canvas' });
   const stamp = el('div', { class: 'rp-stamp' });
   const msg = el('div', { class: 'rp-msg' });
@@ -54,6 +77,7 @@ export function createRepairsDrawer(): HTMLElement {
   const tips = el('ul', { class: 'rp-tips' });
 
   d.tray.append(
+    targets,
     el('div', { class: 'rp-bar' }, [el('span', {}, [jobName, plateName]), hullVal]),
     stage,
     el('div', { class: 'rp-hud' }, [
@@ -83,11 +107,11 @@ export function createRepairsDrawer(): HTMLElement {
     },
     finish(q, verdict, note) {
       inp.down = false;
-      const restored = hull.repair(MAX_RESTORE * q, 'repair');
+      const restored = target === 'atlas' ? hull.repair(MAX_RESTORE * q, 'repair') : repairStation(target, MAX_RESTORE * STATION_SCALE * q);
       stamp.innerHTML = '';
       stamp.append(
         el('span', { class: 'rp-stamp-title', textContent: verdict }),
-        el('span', { class: 'rp-stamp-sub', textContent: `${note} · +${restored.toFixed(1)}% HULL` }),
+        el('span', { class: 'rp-stamp-sub', textContent: `${note} · +${restored.toFixed(1)}% ${targetName()}` }),
       );
       stamp.dataset.grade = q >= 0.7 ? 'good' : q >= 0.45 ? 'rough' : 'bad';
       stamp.classList.add('show');
@@ -126,7 +150,7 @@ export function createRepairsDrawer(): HTMLElement {
   function blockReason(): string {
     if (isShiftRunning()) return 'shift';
     if (job.done) return 'done';
-    if (!job.paid && hull.get() >= 100) return 'HULL SOUND · NOTHING TO REPAIR';
+    if (!job.paid && targetHull() >= 100) return `${targetName()} SOUND · NOTHING TO REPAIR`;
     if (!job.paid && wallet.get() < job.cost) return `NO ${job.partName.toUpperCase()} · ${formatCredits(job.cost)} NEEDED`;
     return '';
   }
@@ -138,7 +162,8 @@ export function createRepairsDrawer(): HTMLElement {
     msg.classList.toggle('show', Boolean(msg.textContent));
     jobName.textContent = `${job.title} · `;
     plateName.textContent = job.label;
-    hullVal.textContent = `HULL ${hull.get().toFixed(1)}%`;
+    hullVal.textContent = `${targetName()} ${targetHull().toFixed(1)}%`;
+    paintTargets();
     partsInfo.textContent = job.paid ? `${job.partName[0].toUpperCase()}${job.partName.slice(1)} in use` : `${job.partName[0].toUpperCase()}${job.partName.slice(1)} ${formatCredits(job.cost)} · balance ${formatCredits(wallet.get())}`;
     const upcoming = JOBS[(jobIx + 1) % JOBS.length].title;
     nextBtn.disabled = !job.done && job.started;
@@ -149,7 +174,14 @@ export function createRepairsDrawer(): HTMLElement {
       tips.replaceChildren(...job.tips.map((t) => el('li', { textContent: t })), el('li', { textContent: `Each job uses one ${job.partName} (${formatCredits(job.cost)}).` }));
     }
   }
-  bus.on((e) => { if (opened && (e.type === 'hull' || e.type === 'wallet')) refresh(); });
+  bus.on((e) => { if (opened && (e.type === 'hull' || e.type === 'wallet' || e.type === 'crew')) refresh(); });
+  // a crew card's REPAIR button: open on their station
+  bus.on((e) => {
+    if (e.type !== 'repairs-open') return;
+    if (!(job.started && !job.done)) target = e.value as CrewId;
+    d.setOpen(true);
+    refresh();
+  });
   new MutationObserver(() => { if (isShiftRunning()) inp.down = false; refresh(); }).observe(document.body, { attributes: true, attributeFilter: ['class'] });
 
   function paintHud() {
@@ -178,7 +210,7 @@ export function createRepairsDrawer(): HTMLElement {
     cancelAnimationFrame(raf);
     last = performance.now();
     const frame = (now: number) => {
-      if (!opened) { inp.down = false; return; }
+      if (!opened) { inp.down = false; status = null; return; }
       const dt = Math.min(0.05, (now - last) / 1000) || 0.016;
       last = now;
       if (isShiftRunning()) inp.down = false;
@@ -187,6 +219,8 @@ export function createRepairsDrawer(): HTMLElement {
       shake = Math.max(0, shake - dt * 3);
       draw(now);
       paintHud();
+      const st = job.hud(inp).stats[0];
+      status = job.started && !job.done ? { title: job.title, target: targetName(), detail: `${st[0]} ${st[1]}` } : null;
       raf = requestAnimationFrame(frame);
     };
     raf = requestAnimationFrame(frame);

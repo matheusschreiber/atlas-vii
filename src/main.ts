@@ -14,6 +14,9 @@ import { createSideDrawer } from './sidedrawer';
 import { createStatsBoard } from './statsboard';
 import { createRepairsDrawer } from './repairs';
 import { createNavDrawer } from './nav';
+import { createCrewBoard } from './crewboard';
+import { initCrew } from './crew';
+import { crewWatchScreen } from './crewscreen';
 import { initFaultFx } from './faultfx';
 import { initFeedback } from './feedback';
 import { initCabin, restoreControls } from './cabin';
@@ -39,6 +42,7 @@ let triggersDrawer!: HTMLElement;
 let statsDrawer!: HTMLElement;
 let repairsDrawer!: HTMLElement;
 let navDrawer!: HTMLElement;
+let crewDrawer!: HTMLElement;
 let altSeg: HTMLElement & { setText?: (s: string) => void };
 let fuelSeg: HTMLElement & { setText?: (s: string) => void };
 let statusSeg: HTMLElement & { setText?: (s: string) => void };
@@ -49,7 +53,6 @@ function makeConsole() {
   const topBar = el('div', { class: 'top-bar' }, [
     el('div', { class: 'brand' }, [
       el('span', { class: 'brand-name', textContent: 'ATLAS-VII' }),
-      el('span', { class: 'brand-sub', textContent: 'COMMAND CONSOLE' }),
       createRankBadge(),
     ]),
     el('div', { class: 'clock-group' }, [
@@ -79,6 +82,7 @@ function makeConsole() {
   statsDrawer = createStatsBoard();
   repairsDrawer = createRepairsDrawer();
   navDrawer = createNavDrawer();
+  crewDrawer = createCrewBoard();
 
   console_.append(topBar);
 
@@ -104,22 +108,18 @@ function scanlines() {
 function leftPanel(): HTMLElement {
   const panel = el('section', { class: 'panel panel-left', dataset: { panelId: 'left' } });
 
-  // Radios stacked
-  panel.append(divider('SELECTORS'));
-  const radioRow = el('div', { class: 'row' });
-  radioRow.append(
+  // Band selector
+  panel.append(divider('BAND SELECT'));
+  panel.append(el('div', { class: 'row' }, [
     radioGroup({
       label: 'BAND',
       options: ['VHF', 'UHF', 'HF', 'SATCOM'],
       initial: 1,
     }),
-    radioGroup({
-      label: 'CHANNEL',
-      options: ['CH 01', 'CH 02', 'CH 03', 'CH 04'],
-      initial: 0,
-    }),
-  );
-  panel.append(radioRow);
+  ]));
+  // who has the watch (crew or you), on its own always-lit screen
+  panel.append(divider('CREW WATCH'));
+  panel.append(crewWatchScreen());
 
   // Knobs
   panel.append(divider('TUNING'));
@@ -303,8 +303,7 @@ function rightPanel(): HTMLElement {
 
   // Small buttons matrix
   panel.append(divider('KEYPAD'));
-  const keypadRow = el('div', { class: 'keypad-row' });
-  const keypadBay = el('div', { class: 'keypad-bay' });
+  const keypadBay = el('div', { class: 'keypad-bay fill-tile' });   // keys grow to fill the whole tile
   const keypadDisplay = segmentDisplay('------', 'ENTRY') as HTMLElement & { setText?: (s: string) => void };
   keypadDisplay.classList.add('keypad-display');
   keypadBay.append(keypadDisplay);
@@ -364,9 +363,12 @@ function rightPanel(): HTMLElement {
   keypadActions.append(eraseButton, sendButton);
   grid.append(keypadActions);
   keypadBay.append(grid);
+  panel.append(keypadBay);
+
+  // Aux link: its own module
+  panel.append(divider('AUX LINK'));
   const auxBay = el('div', { class: 'aux-bay' });
   auxBay.append(
-    el('div', { class: 'aux-bay-title', textContent: 'AUX LINK' }),
     radioGroup({
       label: 'ROUTE',
       options: ['LOCAL', 'REMOTE', 'AUTO'],
@@ -374,8 +376,7 @@ function rightPanel(): HTMLElement {
     }),
     led({ label: 'LINK READY', color: 'green', blink: 'pulse' }),
   );
-  keypadRow.append(keypadBay, auxBay);
-  panel.append(keypadRow);
+  panel.append(auxBay);
 
   // Status LEDs
   panel.append(divider('STATUS'));
@@ -968,9 +969,11 @@ document.body.appendChild(triggersDrawer);
 document.body.appendChild(statsDrawer);
 document.body.appendChild(repairsDrawer);
 document.body.appendChild(navDrawer);
+document.body.appendChild(crewDrawer);
 initFaultFx();
 initFeedback();
 initCabin();
+initCrew();
 initClearance();
 document.body.appendChild(createEditTab());
 // a side drawer opening puts the manual away

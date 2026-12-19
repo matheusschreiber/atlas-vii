@@ -21,7 +21,8 @@ interface Item { id: string; x: number; y: number; w: number; h: number }
 
 /** Default arrangement: the classic three columns. */
 const DEFAULTS: Item[] = [
-  { id: 'SELECTORS', x: 0, y: 0, w: 6, h: 6 },
+  { id: 'BAND SELECT', x: 0, y: 0, w: 3, h: 6 },
+  { id: 'CREW WATCH', x: 3, y: 0, w: 3, h: 6 },
   { id: 'TUNING', x: 0, y: 6, w: 6, h: 7 },
   { id: 'SIGNAL', x: 0, y: 13, w: 6, h: 6 },
   { id: 'MODES', x: 0, y: 19, w: 6, h: 8 },
@@ -33,7 +34,8 @@ const DEFAULTS: Item[] = [
   { id: 'FLIGHT MODE', x: 10, y: 19, w: 3, h: 8 },
   { id: 'RADAR', x: 13, y: 19, w: 4, h: 8 },
   { id: 'SUBSYSTEMS', x: 17, y: 0, w: 7, h: 6 },
-  { id: 'KEYPAD', x: 17, y: 6, w: 7, h: 10 },
+  { id: 'KEYPAD', x: 17, y: 6, w: 4, h: 10 },
+  { id: 'AUX LINK', x: 21, y: 6, w: 3, h: 10 },
   { id: 'STATUS', x: 17, y: 16, w: 7, h: 3 },
   { id: 'SIGNAL TRACE', x: 17, y: 19, w: 7, h: 8 },
 ];
@@ -181,6 +183,23 @@ export function initLayout(container: HTMLElement, sections: HTMLElement[]) {
     known.set('FLIGHT MODE', { id: 'FLIGHT MODE', x: nav.x + third, y: nav.y, w: nav.w - 2 * third, h: nav.h });
     known.set('RADAR', { id: 'RADAR', x: nav.x + nav.w - third, y: nav.y, w: third, h: nav.h });
   }
+  // Layouts saved before KEYPAD was split: AUX LINK takes the right part of its spot.
+  const kp = known.get('KEYPAD');
+  if (kp && !known.has('AUX LINK')) {
+    const left = Math.max(MIN_W, Math.round(kp.w * 0.57));
+    known.set('KEYPAD', { ...kp, w: left });
+    known.set('AUX LINK', { id: 'AUX LINK', x: kp.x + left, y: kp.y, w: Math.max(MIN_W, kp.w - left), h: kp.h });
+  }
+  // CHANNEL SELECT became the CREW WATCH screen: it keeps the same spot.
+  const chan = known.get('CHANNEL SELECT');
+  if (chan && !known.has('CREW WATCH')) known.set('CREW WATCH', { ...chan, id: 'CREW WATCH' });
+  // Layouts saved before SELECTORS was split: share its old spot between BAND and the CREW WATCH screen.
+  const sel = known.get('SELECTORS');
+  if (sel && !known.has('BAND SELECT')) {
+    const half = Math.max(MIN_W, Math.floor(sel.w / 2));
+    known.set('BAND SELECT', { id: 'BAND SELECT', x: sel.x, y: sel.y, w: half, h: sel.h });
+    known.set('CREW WATCH', { id: 'CREW WATCH', x: sel.x + half, y: sel.y, w: Math.max(MIN_W, sel.w - half), h: sel.h });
+  }
   // Saved positions where there are any; new tiles (or a first visit) get the defaults.
   items = [...tiles.keys()].map((id) => {
     const it = known.get(id) ?? DEFAULTS.find((d) => d.id === id) ?? { id, x: 0, y: 999, w: 6, h: 6 };
@@ -199,6 +218,11 @@ export function resetLayout() {
   render();
   persist.set(KEY, null);
   bus.emit({ type: 'layout', source: 'layout' });
+  fitAll();
+}
+
+/** Fit every tile's contents again (a tile switched its inner layout). */
+export function refitTiles() {
   fitAll();
 }
 

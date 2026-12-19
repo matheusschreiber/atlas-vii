@@ -203,7 +203,23 @@ export const hull = {
     setHull(before + amount, reason, true);
     return career.hull - before;
   },
+  /** Off-shift wear (a crew member's slip). Never takes the hull below `floor`. Returns the points lost. */
+  wear(amount: number, floor = 15, reason = 'crew'): number {
+    if (running || amount <= 0 || career.hull <= floor) return 0;
+    const before = career.hull;
+    setHull(Math.max(floor, before - amount), reason, true);
+    return before - career.hull;
+  },
 };
+
+/* ---- hooks for the crew (crew.ts) ----------------------------------------- */
+type DamageFilter = (amount: number, reason: string, fault?: FaultInfo) => number;
+let damageFilter: DamageFilter | null = null;
+/** Let something soften hull damage on shift (a crew member taking a hit). */
+export function setDamageFilter(f: DamageFilter | null) { damageFilter = f; }
+let openingFault: Pattern | null = null;
+/** Make this fault the first one of the next shift (left over from a crew watch). */
+export function queueOpeningFault(name: Pattern | null) { openingFault = name; }
 let hullSavedAt = 0;
 function setHull(v: number, reason: string, save = false) {
   const prev = career.hull;
@@ -274,6 +290,8 @@ let lastTick = 0;
 
 const open = (name: Pattern) => records.find((r) => r.name === name && r.outcome === null);
 export const isShiftRunning = () => running;
+/** Time left on the running shift (ms), 0 when none runs. */
+export const shiftTimeLeft = () => (running ? Math.max(0, SHIFT_MS - (performance.now() - startedAt)) : 0);
 
 /** Random spacing between faults: generous early, tighter late. */
 const gap = (t: number) => Math.max(MIN_GAP_MS, t < 0.35 ? 9000 + Math.random() * 8000 : t < 0.7 ? 7000 + Math.random() * 6000 : 5000 + Math.random() * 5000);
@@ -323,8 +341,10 @@ function trigger(f: FaultInfo) {
 }
 
 /** Take hull damage during a shift; at 0% the shift fails. */
-function damage(amount: number, reason: string) {
+function damage(amount: number, reason: string, fault?: FaultInfo) {
   if (!running || failing || amount <= 0) return;
+  if (damageFilter) amount = damageFilter(amount, reason, fault);
+  if (amount <= 0) return;
   setHull(career.hull - amount * (shiftNo <= 2 ? WEAR.rookieScale : 1), reason);
   if (career.hull <= 0) fail();
 }
@@ -348,7 +368,9 @@ function tick() {
 
   const live = activeFaults();
   if (live.length === 0 && now >= nextAt) {
-    const f = pick(t);
+    const left = openingFault ? CATALOG.find((x) => x.name === openingFault) : null;
+    openingFault = null;
+    const f = left ?? pick(t);
     if (f) trigger(f);
   }
 }
@@ -405,7 +427,7 @@ bus.on((e) => {
       streak = 0;
       bus.emit({ type: 'streak', source: 'shift', value: { count: 0, mult: 1 } });
     }
-    damage(WEAR.mistake[r.severity] + (r.level >= 3 ? WEAR.criticalHit : 0), 'mistake');
+    damage(WEAR.mistake[r.severity] + (r.level >= 3 ? WEAR.criticalHit : 0), 'mistake', info(r.name));
   }
   if (e.type === 'fault-ended') {
     const r = open(e.source as Pattern);

@@ -141,7 +141,7 @@ export function weldJob(ctx: JobCtx): Job {
       'Hold the torch on the glowing ring and trace the crack to the cross.',
       'Too slow and the plate overheats. At full heat it burns through.',
       'Too fast leaves a thin cold joint that barely holds.',
-      `A perfect seam restores ${MAX_RESTORE}% hull.`,
+      `A perfect seam restores ${MAX_RESTORE}% of the hull, ${MAX_RESTORE * 3}% of a crew station.`,
     ],
 
     update(dt, now, inp) {

@@ -10,6 +10,7 @@ import { bus, el } from './utils';
 import { sfx } from './sfx';
 import { MEMORY_BONUS, formatCredits, info, type ClearedFault } from './shift';
 import type { Pattern } from './faults';
+import { crew, crewSay, type CrewId } from './crew';
 
 /* ---- stamp ---------------------------------------------------------------- */
 
@@ -47,20 +48,13 @@ function stamp(c: ClearedFault) {
 
 /* ---- crew radio --------------------------------------------------------------- */
 
-const CREW = {
-  captain: 'CAPT. OYELARAN',
-  engineer: 'CHIEF ENG. VASQUEZ',
-  nav: 'NAV. LINDQVIST',
-  comms: 'COMMS. HARUKI',
-};
-/** Each crew member's voice pitch (Hz) for the radio babble. */
-const VOICE: Record<keyof typeof CREW, number> = { captain: 105, engineer: 135, nav: 190, comms: 230 };
-type Who = keyof typeof CREW;
+/** 'any' lets whoever is aboard speak up. */
+type Who = CrewId | 'any';
 
-/** Who answers for which fault. */
-const OWNER: Record<Pattern, Who> = {
-  sawtooth: 'engineer', flatline: 'comms', spikes: 'captain', oscillation: 'engineer', drift: 'engineer',
-  overheat: 'engineer', radiation: 'captain', fuel: 'nav', collision: 'nav',
+/** Who answers for which fault: the officer whose station it touches. */
+const OWNER: Record<Pattern, CrewId> = {
+  sawtooth: 'holt', flatline: 'rios', spikes: 'rios', oscillation: 'holt', drift: 'okafor',
+  overheat: 'holt', radiation: 'rios', fuel: 'holt', collision: 'okafor',
 };
 
 const LINES = {
@@ -105,6 +99,38 @@ let typeTimer: number | undefined;
 let lastCriticalAt = 0;
 
 function radio(who: Who, text: string, tone: 'good' | 'warn' | 'bad' | 'info') {
+  // the same radio call as every other crew line: face, colour and role; someone else speaks if they are ashore
+  const aboard = crew.present();
+  if (!aboard.length) return;
+  const id = who !== 'any' && aboard.some((c) => c.id === who) ? who : aboard[Math.floor(Math.random() * aboard.length)].id;
+  crewSay(id, text, tone);
+}
+
+type Tone = 'good' | 'warn' | 'bad' | 'info';
+/** Who is talking: a face for the header, their colour, and who they are talking to. */
+export interface RadioOpts { portrait?: string; color?: string; to?: string; role?: string }
+interface RadioCall { name: string; pitch: number; text: string; tone: Tone; opts: RadioOpts }
+const radioQueue: RadioCall[] = [];
+let radioBusy = false;
+
+/**
+ * A radio call from anyone: `name` in the header, `pitch` (Hz) for the voice.
+ * Calls queue up and play one after another, so a reply never cuts off the line it answers.
+ */
+export function crewRadio(name: string, pitch: number, text: string, tone: Tone, opts: RadioOpts = {}) {
+  radioQueue.push({ name, pitch, text, tone, opts });
+  while (radioQueue.length > 4) radioQueue.shift();   // a backlog drops its oldest chatter
+  if (!radioBusy) nextCall();
+}
+
+function nextCall() {
+  const call = radioQueue.shift();
+  if (!call) { radioBusy = false; return; }
+  radioBusy = true;
+  playCall(call);
+}
+
+function playCall({ name, pitch, text, tone, opts }: RadioCall) {
   if (!radioBox) {
     radioBox = el('div', { class: 'crew-radio', role: 'status', ariaLive: 'polite' } as any);
     document.body.append(radioBox);
@@ -113,14 +139,23 @@ function radio(who: Who, text: string, tone: 'good' | 'warn' | 'bad' | 'info') {
   window.clearTimeout(radioTimer);
   window.clearInterval(typeTimer);
   const body = el('span', { class: 'cr-text' });
-  box.className = `crew-radio show tone-${tone}`;
-  box.replaceChildren(
-    el('span', { class: 'cr-head' }, [el('span', { class: 'cr-dot' }), el('span', { textContent: `RADIO · ${CREW[who]}` })]),
-    body,
-  );
+  box.className = `crew-radio show tone-${tone}${opts.portrait ? ' has-face' : ''}`;
+  box.style.setProperty('--speaker', opts.color ?? 'rgb(var(--cr))');
+  const head = el('span', { class: 'cr-head' }, [
+    el('span', { class: 'cr-dot' }),
+    el('span', { class: 'cr-name', textContent: opts.portrait ? name : `RADIO · ${name}` }),
+    ...(opts.to ? [el('span', { class: 'cr-to', textContent: `▸ ${opts.to}` })] : []),
+  ]);
+  const lines = el('span', { class: 'cr-body' }, [head, ...(opts.role ? [el('span', { class: 'cr-role', textContent: opts.role })] : []), body]);
+  if (opts.portrait) {
+    const face = el('span', { class: 'cr-face talking' });
+    face.innerHTML = opts.portrait;
+    box.replaceChildren(face, lines);
+    window.setTimeout(() => face.classList.remove('talking'), Math.min(3.2, Math.max(0.8, text.length * 0.045)) * 1000);
+  } else box.replaceChildren(lines);
   // garbled speech for about as long as the line takes to type out
   const talk = Math.min(3.2, Math.max(0.8, text.length * 0.045));
-  sfx.babble(talk, VOICE[who] * (tone === 'bad' ? 1.12 : 1));
+  sfx.babble(talk, pitch * (tone === 'bad' ? 1.12 : 1));
   // type it out like a crackly transmission, in step with the voice
   const step = Math.max(1, Math.round(text.length / ((talk * 1000) / 28)));
   let i = 0;
@@ -129,7 +164,13 @@ function radio(who: Who, text: string, tone: 'good' | 'warn' | 'bad' | 'info') {
     body.textContent = `“${text.slice(0, i)}${i < text.length ? '' : '”'}`;
     if (i >= text.length) window.clearInterval(typeTimer);
   }, 28);
-  radioTimer = window.setTimeout(() => box.classList.remove('show'), 1800 + text.length * 55);
+  // on screen long enough to read; a queued call follows right after
+  const hold = Math.min(6500, 1800 + text.length * 55);
+  radioTimer = window.setTimeout(() => {
+    if (radioQueue.length) { nextCall(); return; }
+    box.classList.remove('show');
+    radioBusy = false;
+  }, radioQueue.length ? Math.max(1400, hold - 1200) : hold);
 }
 
 /* ---- wiring -------------------------------------------------------------------- */
@@ -142,7 +183,7 @@ export function initFeedback() {
       const who = OWNER[c.name];
       // let the stamp land before the radio cuts in
       window.setTimeout(() => {
-        if (c.mistakes === 0 && c.streak >= 3) radio('captain', pickLine(LINES.streak, c.streak), 'good');
+        if (c.mistakes === 0 && c.streak >= 3) radio('any', pickLine(LINES.streak, c.streak), 'good');
         else if (c.mistakes === 0) radio(who, pickLine(LINES.clean), 'good');
         else if (c.mistakes >= 2 || c.grade === 'C') radio(who, pickLine(LINES.sloppy), 'bad');
         else if (Math.random() < 0.6) radio(who, pickLine(LINES.okay), 'info');
@@ -152,11 +193,11 @@ export function initFeedback() {
       const now = performance.now();
       if (now - lastCriticalAt > 8000) {
         lastCriticalAt = now;
-        radio(OWNER[e.source as Pattern] ?? 'captain', pickLine(LINES.critical), 'bad');
+        radio(OWNER[e.source as Pattern] ?? 'any', pickLine(LINES.critical), 'bad');
       }
     }
     if (e.type === 'streak-broken' && Number(e.value) >= 2) {
-      radio('captain', pickLine(LINES.streakLost), 'warn');
+      radio('any', pickLine(LINES.streakLost), 'warn');
     }
   });
 }
