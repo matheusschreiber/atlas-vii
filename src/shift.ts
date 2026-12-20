@@ -111,6 +111,8 @@ export interface ShiftLog {
   at: number;
   shiftNo: number;
   durationMs: number;
+  /** How long the ship sailed under you, overtime past the watch included (older logs lack it). */
+  sailMs?: number;
   early: boolean;
   total: number;
   resolved: number;
@@ -552,10 +554,13 @@ function fail(title?: string, sub?: string) {
 /** Length of a full watch, in ms. */
 export const SHIFT_LENGTH_MS = SHIFT_MS;
 
-/** How much of the running shift has passed (0..1), or null with no shift on. */
+/**
+ * How many watches the running shift has sailed so far, or null with no shift on. Past the
+ * 5-minute mark it keeps counting: the ship sails on at full speed until you end the shift.
+ */
 export function shiftProgress(): number | null {
   if (!running) return null;
-  return Math.min(1, (performance.now() - startedAt) / SHIFT_MS);
+  return (performance.now() - startedAt) / SHIFT_MS;
 }
 
 /** End the shift (time up, the operator stands down early, or the hull failed). */
@@ -604,7 +609,7 @@ export function finish(early: boolean, failed = false) {
   }
   report.honours = report.bounty + report.ribbons.reduce((a, b) => a + b.pay, 0);
   career.shiftLog.unshift({
-    at: Date.now(), shiftNo, durationMs: report.durationMs, early, total: report.total, resolved: report.resolved,
+    at: Date.now(), shiftNo, durationMs: report.durationMs, sailMs: now - startedAt, early, total: report.total, resolved: report.resolved,
     avgResponseMs: report.avgResponseMs, mistakes: report.mistakes, damage: report.damage, grade: report.grade,
     basePay: report.basePay, bonusPay: report.bonusPay, pay: report.pay,
     failed, hullStart: report.hullStart, hullEnd: report.hullEnd, bestStreak, points: report.points,
@@ -801,7 +806,7 @@ export function createShiftButton(): HTMLElement {
       clockText = null;
     } else if (timeUp) {
       btn.innerHTML = '<span class="sh-icon">■</span> END SHIFT';
-      btn.title = 'Watch complete · click to end the shift and file the report';
+      btn.title = 'Watch complete · the ship sails on at full speed while you stay on · click to end the shift and file the report';
       clockText = null;
     } else if (confirming) {
       btn.innerHTML = '<span class="sh-icon">■</span> END SHIFT?';

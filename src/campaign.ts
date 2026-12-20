@@ -699,6 +699,7 @@ window.setInterval(() => {
   if (!rate) return;
   step(real * rate);
   if (!isShiftRunning()) crewSail(real);
+  else checkArrivalOnShift();
   updateContact();
   if ((sinceSave += real) > 10) { sinceSave = 0; save(); }
   bus.emit({ type: 'campaign-tick', source: 'campaign' });
@@ -859,7 +860,27 @@ function advanceOf(s: ShiftLog): number {
   if (s.failed) return 0;
   if (s.early) return Math.max(0, Math.min(1, s.durationMs / SHIFT_LENGTH_MS));
   const clean = s.total > 0 && s.mistakes === 0 && s.resolved === s.total;
-  return clean ? 1.25 : 1;
+  // overtime: kept on watch past the 5-minute mark, the ship sailed on at full speed
+  const overtime = Math.max(0, ((s.sailMs ?? s.durationMs) - SHIFT_LENGTH_MS) / SHIFT_LENGTH_MS);
+  return (clean ? 1.25 : 1) + overtime;
+}
+
+/** Under you, the ship reached the end of her lane mid-shift: say so once (she docks when you end it). */
+let arrivalCalled: string | null = null;
+function checkArrivalOnShift() {
+  const p = shipPosition();
+  if (!isShiftRunning() || p.at || !p.to || p.progress < p.len - 1e-6) return;
+  const key = `${C.run}:${p.to}`;
+  if (arrivalCalled === key) return;
+  arrivalCalled = key;
+  const name = titleName(planet(p.to).name);
+  sfx.beep();
+  dispatch(`ATLAS-VII reached ${planet(p.to).name}. Holding off the docks until the watch is filed.`, 'good', C.planets[p.to].owner);
+  const helm = crew.awake()[0];
+  const line = `We have arrived: ${name} off the bow. End the shift and we dock.`;
+  if (helm) crewSay(helm.id, line, 'good');
+  else crewRadio('DIRECTORATE COMMAND', regime(OURS).voice, line, 'good', { portrait: leaderSvg(OURS, 'cr-portrait', true), color: regime(OURS).color, role: 'Arrival', to: 'ATLAS-VII', channel: 'command' });
+  bus.emit({ type: 'campaign', source: 'arrived' });
 }
 
 /** What the end-of-shift report shows for the campaign. */

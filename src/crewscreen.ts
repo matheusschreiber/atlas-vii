@@ -22,14 +22,10 @@ const blocks = (f: number, n = 14) => { const k = Math.round(Math.max(0, Math.mi
 
 /**
  * How long until `left` watches of lane are flown: on your shift at full speed (a watch of lane per
- * shift) until the shift ends, then at the crew's pace; off shift at the crew's pace throughout.
+ * 5 minutes, and on into overtime for as long as you stay on watch); off shift at the crew's pace.
  */
 function etaMs(left: number, onShift: boolean): number {
-  const crewMs = CREW_SAIL_S * 1000;
-  if (!onShift) return left * crewMs;
-  const shiftLeft = shiftTimeLeft();
-  const full = left * SHIFT_LENGTH_MS;
-  return full <= shiftLeft ? full : shiftLeft + (left - shiftLeft / SHIFT_LENGTH_MS) * crewMs;
+  return left * (onShift ? SHIFT_LENGTH_MS : CREW_SAIL_S * 1000);
 }
 
 export function crewWatchScreen(): HTMLElement {
