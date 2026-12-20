@@ -18,7 +18,7 @@ import { createSideDrawer } from './sidedrawer';
 import { formatCredits, hull, isShiftRunning, stats, wallet } from './shift';
 import {
   SLOT_UNITS, UPGRADES, bestKnownSale, buy, buyUpgrade, campaign, colonize, colonizeTerms, condFactor, deliverOrder,
-  AI_WATCH_S, dockedAt, dump, heldOf, holdUnits, laneRival, newCampaign, plotCourse, regionOf, shipRegion, quote, reverseCourse, roomFor, sell, shipPosition, shipRival, type How,
+  AI_WATCH_S, dockedAt, dump, startJourney, heldOf, holdUnits, laneRival, newCampaign, plotCourse, regionOf, shipRegion, quote, reverseCourse, roomFor, sell, shipPosition, shipRival, type How,
 } from './campaign';
 import { chartSvg } from './sectorchart';
 import { GOOD_COLOR, goodIcon, sectionIcon, type SectionIcon } from './icons';
@@ -88,7 +88,23 @@ export function createNavDrawer(): HTMLElement {
     zoomBtn('', 'Zoom all the way out', () => { const cx = target.x + target.w / 2; target.w = MAX_W; target.x = cx - MAX_W / 2; target.y = 0; glide(); }, 'fit'),
   ]);
   // the chart is shown on a monitor: a bezel with screws, a recessed curved screen, a chin with its keys
-  stage.append(host, el('div', { class: 'nv-crt-scan' }), el('div', { class: 'nv-crt-glass' }), legend);
+  // a course plotted in port: the order to cast off, right on the chart
+  const departBtn = el('button', { class: 'nv-depart', type: 'button', hidden: true } as any) as HTMLButtonElement;
+  departBtn.addEventListener('pointerdown', (e) => e.stopPropagation());   // not a drag of the chart
+  departBtn.addEventListener('click', (e) => { e.stopPropagation(); if (startJourney()) centreOnShip(); });
+  const paintDepart = () => {
+    const at = dockedAt(), to = campaign.ship().course;
+    const lane = at && to ? laneBetween(at, to) : null;
+    departBtn.hidden = !lane;
+    if (!lane) return;
+    const rival = laneRival(at!, to!);
+    departBtn.replaceChildren(
+      el('span', { class: 'nv-depart-go', textContent: '▶ START PLOTTED JOURNEY' }),
+      el('span', { class: 'nv-depart-to', textContent: `${planet(to!).name} · ${lenText(lane.len)} watch${lane.len === 1 ? '' : 'es'}${rival ? ` · contested (${regime(rival).short})` : ''}` }),
+    );
+    departBtn.classList.toggle('bad', Boolean(rival));
+  };
+  stage.append(host, el('div', { class: 'nv-crt-scan' }), el('div', { class: 'nv-crt-glass' }), legend, departBtn);
   // the hover card floats above everything on screen, so the monitor's edge never cuts it off
   card.classList.add('nv-card-float');
   document.body.append(card);
@@ -349,7 +365,7 @@ export function createNavDrawer(): HTMLElement {
     ];
     if (rival) dl.push(el('dt', { textContent: 'Space' }), el('dd', { className: 'hz', textContent: `contested · ${regime(rival).short}` }));
     const status = pos.at
-      ? (plotted ? `Course plotted for ${planet(plotted).name}: casts off on your next shift` : 'No course plotted')
+      ? (plotted ? `Course plotted for ${planet(plotted).name}: press START PLOTTED JOURNEY to cast off` : 'No course plotted')
       : `${(pos.len - pos.progress).toFixed(1)} watches to go · ${isShiftRunning() ? 'full speed (your shift)' : 'crew pace'}`;
     card.style.setProperty('--sc', regime(OURS).color);
     return [
@@ -430,7 +446,7 @@ export function createNavDrawer(): HTMLElement {
       fill.style.width = '0%';
       parts.push(el('span', { class: 'nv-leg-bar' }, [fill]));
       parts.push(el('div', { class: 'nv-eta', textContent: plotted
-        ? `COURSE PLOTTED: ${planet(plotted).name} · ${lenText(laneBetween(pos.at, plotted)!.len)} WATCH${laneBetween(pos.at, plotted)!.len === 1 ? '' : 'ES'}${laneRival(pos.at, plotted) ? ` · CONTESTED (${regime(laneRival(pos.at, plotted)!).short})` : ''} · START A SHIFT TO SAIL`
+        ? `COURSE PLOTTED: ${planet(plotted).name} · ${lenText(laneBetween(pos.at, plotted)!.len)} WATCH${laneBetween(pos.at, plotted)!.len === 1 ? '' : 'ES'}${laneRival(pos.at, plotted) ? ` · CONTESTED (${regime(laneRival(pos.at, plotted)!).short})` : ''} · PRESS START PLOTTED JOURNEY ON THE CHART`
         : 'NO COURSE PLOTTED · CLICK A NEIGHBOURING PLANET, OR PICK A LANE BELOW' }));
     } else {
       const rival = shipRival();
@@ -722,7 +738,7 @@ export function createNavDrawer(): HTMLElement {
     );
   }
 
-  function renderPanel() { renderRegimes(); renderCourse(); renderOrders(); renderPort(); renderNews(); }
+  function renderPanel() { paintDepart(); renderRegimes(); renderCourse(); renderOrders(); renderPort(); renderNews(); }
   function renderAll() { renderChart(); renderPanel(); }
 
   // the sector moves on its own: redraw the chart every few seconds while it is open

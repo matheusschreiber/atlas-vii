@@ -8,17 +8,29 @@
  * (which is exactly when the crew has the watch).
  */
 import { cabinPower, el } from './utils';
-import { info, isShiftRunning, shiftTimeLeft } from './shift';
+import { SHIFT_LENGTH_MS, info, isShiftRunning, shiftTimeLeft } from './shift';
 import { activeFaults } from './faults';
 import { WATCH_MS, crew, crewActivity, crewInfo } from './crew';
 import { repairStatus } from './repairs';
 import { refitTiles } from './layout';
 import { CREW_SAIL_S, campaign, shipPosition } from './campaign';
-import { laneBetween, lenText, planet } from './sector';
+import { laneBetween, planet } from './sector';
 
 const mmss = (ms: number) => { const s = Math.max(0, Math.ceil(ms / 1000)); return `${String(Math.floor(s / 60)).padStart(2, '0')}:${String(s % 60).padStart(2, '0')}`; };
 /** A text progress bar, e.g. ▰▰▰▰▱▱▱▱. */
 const blocks = (f: number, n = 14) => { const k = Math.round(Math.max(0, Math.min(1, f)) * n); return '▰'.repeat(k) + '▱'.repeat(n - k); };
+
+/**
+ * How long until `left` watches of lane are flown: on your shift at full speed (a watch of lane per
+ * shift) until the shift ends, then at the crew's pace; off shift at the crew's pace throughout.
+ */
+function etaMs(left: number, onShift: boolean): number {
+  const crewMs = CREW_SAIL_S * 1000;
+  if (!onShift) return left * crewMs;
+  const shiftLeft = shiftTimeLeft();
+  const full = left * SHIFT_LENGTH_MS;
+  return full <= shiftLeft ? full : shiftLeft + (left - shiftLeft / SHIFT_LENGTH_MS) * crewMs;
+}
 
 export function crewWatchScreen(): HTMLElement {
   const head = el('div', { class: 'ws-row ws-head' });
@@ -103,7 +115,7 @@ export function crewWatchScreen(): HTMLElement {
       set(vTo, c ? `${short(c)} ○` : '· · ·');
       vDone.style.width = '0%'; vShip.style.left = '0%';
       voyage.dataset.mode = 'port';
-      set(vInfo, c && lane ? `IN PORT · ${lenText(lane.len)} SHIFT${lane.len === 1 ? '' : 'S'} OF LANE · CASTS OFF NEXT SHIFT` : 'IN PORT · NO COURSE PLOTTED');
+      set(vInfo, c && lane ? `IN PORT · ${mmss(etaMs(lane.len, onShift))} OF LANE · AWAITING DEPARTURE` : 'IN PORT · NO COURSE PLOTTED');
     } else {
       const f = Math.max(0, Math.min(1, pos.progress / pos.len));
       const left = Math.max(0, pos.len - pos.progress);
@@ -112,9 +124,7 @@ export function crewWatchScreen(): HTMLElement {
       vDone.style.width = `${f * 100}%`; vShip.style.left = `${f * 100}%`;
       voyage.dataset.mode = onShift ? 'you' : 'crew';
       const pct = `${Math.round(f * 100)}%`;
-      set(vInfo, left < 0.02 ? `${pct} · ARRIVING` : onShift
-        ? `${pct} · ${left.toFixed(1)} SHIFT${left.toFixed(1) === '1.0' ? '' : 'S'} TO GO · FULL SPEED`
-        : `${pct} · ETA ${mmss(left * CREW_SAIL_S * 1000)} · CREW PACE`);
+      set(vInfo, left < 0.02 ? `${pct} · ARRIVING` : `${pct} · ETA ${mmss(etaMs(left, onShift))} · ${onShift ? 'FULL SPEED' : 'CREW PACE'}`);
     }
     screen.dataset.state = state;
   }

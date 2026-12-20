@@ -48,9 +48,9 @@ let statsDrawer!: HTMLElement;
 let repairsDrawer!: HTMLElement;
 let navDrawer!: HTMLElement;
 let crewDrawer!: HTMLElement;
-let altSeg: HTMLElement & { setText?: (s: string) => void };
-let fuelSeg: HTMLElement & { setText?: (s: string) => void };
-let statusSeg: HTMLElement & { setText?: (s: string) => void };
+let altSeg!: HTMLElement & { setText?: (s: string) => void };
+let fuelSeg!: HTMLElement & { setText?: (s: string) => void };
+let statusSeg!: HTMLElement & { setText?: (s: string) => void };
 
 function makeConsole() {
   const console_ = el('div', { class: 'console' });

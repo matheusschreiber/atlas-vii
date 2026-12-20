@@ -190,14 +190,9 @@ export function dockedAt(): PlanetId | null {
 export function shipPosition(): { at: PlanetId | null; from: PlanetId | null; to: PlanetId | null; progress: number; len: number } {
   const s = C.ship;
   const live = shiftProgress();
-  if (s.at && live !== null && s.course) {
-    // just cast off: on the plotted lane
-    const len = laneBetween(s.at, s.course)?.len ?? 1;
-    return { at: null, from: s.at, to: s.course, progress: Math.min(len, live), len };
-  }
   if (s.at) return { at: s.at, from: null, to: null, progress: 0, len: 0 };
   const len = laneBetween(s.from!, s.to!)?.len ?? 1;
-  return { at: null, from: s.from, to: s.to, progress: Math.min(len, s.progress + (live ?? 0)), len };
+  return { at: null, from: s.from, to: s.to, progress: Math.max(0, Math.min(len, s.progress + (live ?? 0))), len };
 }
 
 /** The rival whose space a lane runs through (either end held by them), or null. */
@@ -392,6 +387,22 @@ export function plotCourse(to: PlanetId | null) {
   sfx.tick();
   changed('course');
 }
+/**
+ * Cast off along the plotted lane: the journey begins now. Off shift the crew sails her (at their
+ * pace); on shift she sails at full speed from this moment (the part of the watch already gone
+ * does not count towards the lane).
+ */
+export function startJourney(): boolean {
+  const s = C.ship;
+  if (!s.at || !s.course || C.over) return false;
+  s.from = s.at; s.to = s.course; s.at = null; s.course = null;
+  s.progress = -(shiftProgress() ?? 0);
+  C.run++;
+  sfx.clunk();
+  dispatch(`ATLAS-VII cast off from ${planet(s.from).name}, bound for ${planet(s.to).name}.`, 'info', C.planets[s.from].owner);
+  changed('departed');
+  return true;
+}
 /** Turn back on the lane flown (off shift, under way). */
 export function reverseCourse() {
   const s = C.ship;
@@ -419,8 +430,9 @@ export function colonizeTerms(p: PlanetId, how: How): Terms {
   const needs = [
     { text: `Supplies: ${formatCredits(cost)}`, met: wallet.get() >= cost },
     { text: `Two officers aboard you can count on (trust ${minTrust}+)`, met: loyalCrew >= 2 },
-    { text: rival ? 'A good record: no failed watch in your last 3' : 'A good record: your last watch not failed', met: recent.length > 0 && recent.every((s) => !s.failed) },
   ];
+  // a good record is what earns a planet's welcome; taking it by force asks only for guns and nerve
+  if (how === 'aid') needs.push({ text: rival ? 'A good record: no failed watch in your last 3' : 'A good record: your last watch not failed', met: recent.length > 0 && recent.every((s) => !s.failed) });
   if (how === 'force') needs.push({ text: 'Hull 40 % or better to face their guns', met: hull.get() >= 40 });
   return { cost, ok: dockedAt() === p && ps.owner !== OURS && !C.over && needs.every((n) => n.met), needs };
 }
@@ -729,13 +741,7 @@ bus.on((e) => {
 let warnedRival: RegimeId | null = null;
 function onShiftStarted() {
   cargoAtStart = cargoCond();
-  const s = C.ship;
-  if (s.at && s.course) {
-    // cast off along the plotted lane
-    s.from = s.at; s.to = s.course; s.at = null; s.progress = 0; s.course = null;
-    C.run++;
-    changed('departed');
-  }
+  // (the ship no longer casts off by herself: START PLOTTED JOURNEY on the NAV chart does that)
   regionKey = ''; regionsSeen = []; faultsThisShift = 0; localThisShift = 0;
   announceRegion(shipRival() ? 7000 : 2500);
   const r = shipRival();
@@ -769,7 +775,7 @@ function onShiftEnded() {
   if (sh.at) course = `Holding at ${planet(sh.at).name}: no course plotted`;
   else {
     const len = laneBetween(sh.from!, sh.to!)!.len;
-    sh.progress += advanceOf(s);
+    sh.progress = Math.max(0, sh.progress + advanceOf(s));
     if (sh.progress >= len - 1e-6) {
       arrived = sh.to!;
       sh.at = arrived; sh.from = sh.to = null; sh.progress = 0; sh.course = null;

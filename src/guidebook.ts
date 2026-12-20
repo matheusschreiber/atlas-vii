@@ -174,9 +174,13 @@ function ledsFigure(leds: Extract<Figure, { kind: 'leds' }>['leds']): string {
 }
 
 /** Radar screen "photographed" for the manual: rings, sweep wedge, contacts. */
+let radarFigs = 0;
 function radarFigure(contacts: Extract<Figure, { kind: 'radar' }>['contacts']): string {
   const cx = 130, cy = 60, r = 50;
   const sweep = 30; // degrees, clockwise from north
+  // ids of its own: the book holds several radar figures (and measures copies of pages), and a
+  // shared gradient id makes a figure fill from another copy's gradient, or from none at all
+  const uid = `gr${++radarFigs}`;
   const pt = (deg: number, rr: number) => {
     const a = (deg * Math.PI) / 180;
     return [cx + Math.sin(a) * rr, cy - Math.cos(a) * rr];
@@ -201,19 +205,19 @@ function radarFigure(contacts: Extract<Figure, { kind: 'radar' }>['contacts']): 
       <span class="g-corner bl"></span><span class="g-corner br"></span>
       <svg viewBox="0 0 260 120" class="g-radar" aria-hidden="true">
         <defs>
-          <radialGradient id="gRadarGlow" cx="50%" cy="50%" r="60%">
+          <radialGradient id="${uid}Glow" cx="50%" cy="50%" r="60%">
             <stop offset="0%" stop-color="#173d2b"/><stop offset="100%" stop-color="#06100c"/>
           </radialGradient>
-          <linearGradient id="gRadarWedge" x1="${wx}" y1="${wy}" x2="${sx}" y2="${sy}" gradientUnits="userSpaceOnUse">
+          <linearGradient id="${uid}Wedge" x1="${wx}" y1="${wy}" x2="${sx}" y2="${sy}" gradientUnits="userSpaceOnUse">
             <stop offset="0%" stop-color="rgba(101,242,160,0)"/><stop offset="100%" stop-color="rgba(101,242,160,.35)"/>
           </linearGradient>
         </defs>
-        <rect width="260" height="120" rx="4" fill="url(#gRadarGlow)"/>
+        <rect width="260" height="120" rx="4" fill="url(#${uid}Glow)"/>
         <g class="g-radar-grid">
           <circle cx="${cx}" cy="${cy}" r="${r / 3}"/><circle cx="${cx}" cy="${cy}" r="${(2 * r) / 3}"/><circle cx="${cx}" cy="${cy}" r="${r}"/>
           <path d="M${cx - r - 8} ${cy}H${cx + r + 8} M${cx} ${cy - r - 6}V${cy + r + 6}"/>
         </g>
-        <path class="g-radar-wedge" d="M${cx} ${cy} L${wx.toFixed(1)} ${wy.toFixed(1)} A ${r} ${r} 0 0 1 ${sx.toFixed(1)} ${sy.toFixed(1)} Z" fill="url(#gRadarWedge)"/>
+        <path class="g-radar-wedge" d="M${cx} ${cy} L${wx.toFixed(1)} ${wy.toFixed(1)} A ${r} ${r} 0 0 1 ${sx.toFixed(1)} ${sy.toFixed(1)} Z" fill="url(#${uid}Wedge)"/>
         <line class="g-radar-arm" x1="${cx}" y1="${cy}" x2="${sx.toFixed(1)}" y2="${sy.toFixed(1)}"/>
         ${blips}
         <circle cx="${cx}" cy="${cy}" r="2" class="g-radar-center"/>
@@ -662,6 +666,7 @@ export function createGuidebook(): Guidebook {
     opened = v;
     root.classList.toggle('open', v);
     root.setAttribute('aria-hidden', String(!v));
+    document.body.classList.toggle('manual-open', v);   // radio calls move to the right, off the book
     book.classList.remove('jostle-in', 'jostle-out');
     void book.offsetWidth;
     book.classList.add(v ? 'jostle-in' : 'jostle-out');

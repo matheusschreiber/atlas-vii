@@ -100,8 +100,9 @@ export function chartSvg(o: ChartOpts = {}): string {
     const cls = `nv-lane${rival ? ' rival' : ''}${option ? ' option' : ''}${plotted ? ' plotted' : ''}`;
     lanes += `<path d="${qPath(c)}" class="${cls}"${tint ? ` style="--lc:${tint}"` : ''}/>`;
     if (mine && !pos.at) {
-      const t = pos.progress / pos.len;
-      const [a, b] = split(c, t);
+      // measured from where she sailed from (a lane's curve runs one fixed way, whichever way she flies it)
+      const t = Math.max(0, Math.min(1, pos.progress / pos.len));
+      const [a, b] = split(laneCurve(pos.from!, pos.to!), t);
       lanes += `<path d="${qPath(a)}" class="nv-route done"/><path d="${qPath(b)}" class="nv-route ahead next"/>`;
     }
     // watches on every lane; bright on the ones you could take from here
