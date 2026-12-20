@@ -104,6 +104,20 @@ function position() {
   return { i, f };
 }
 
+/**
+ * The port the ship is lying in, or null when under way: no shift running, and
+ * either the last watch filed brought her into it, or no watch has been stood
+ * yet (the home yards), or the voyage is over.
+ */
+function dockedAt(): number | null {
+  if (shiftProgress() !== null) return null;
+  const { i } = position();
+  if (i === ROUTE.length - 1) return i;
+  if (i === 0 && voyage.lastShift === 0) return 0;
+  const last = voyage.arrivals.reduce<Arrival | null>((b, a) => (!b || a.i > b.i ? a : b), null);
+  return last && last.i === i && i > 0 && last.shiftNo === voyage.lastShift ? i : null;
+}
+
 /* ---- geometry ------------------------------------------------------------- */
 type P = [number, number];
 /** The curved leg into waypoint i (from i-1): a quadratic Bézier. */
@@ -249,15 +263,14 @@ export function createNavDrawer(): HTMLElement {
   const legFill = el('span', { class: 'nv-leg-fill' });
   const eta = el('div', { class: 'nv-eta' });
   const total = el('div', { class: 'nv-total' });
-  const log = el('ol', { class: 'nv-log' });
+  const port = el('section', { class: 'nv-port' });
   d.tray.append(
     stage,
     el('div', { class: 'nv-info' }, [
       el('div', { class: 'nv-cell nv-leg-cell' }, [legLine, el('span', { class: 'nv-leg-bar' }, [legFill]), eta]),
       el('div', { class: 'nv-cell' }, [el('span', { class: 'nv-lbl', textContent: 'VOYAGE' }), total]),
     ]),
-    el('div', { class: 'nv-log-head', textContent: 'PORTS OF CALL' }),
-    log,
+    port,
     el('div', { class: 'nv-foot', textContent: 'The ship sails while you stand watch: a full watch moves her 1 watch along the route, a clean one 1¼, standing down early only the share served. A failed watch loses the way made.' }),
   );
 
@@ -319,10 +332,34 @@ export function createNavDrawer(): HTMLElement {
     total.textContent = `${Math.round((p / TOTAL) * 100)}% · ${fmtNum(Math.round(p * 100) / 100)} / ${TOTAL} watches`;
     rendered = p;
 
-    log.replaceChildren(...[...voyage.arrivals].reverse().map((a) => el('li', {}, [
-      el('span', { class: 'nv-log-name', textContent: ROUTE[a.i].name }),
-      el('span', { class: 'nv-log-when', textContent: a.i ? `watch Nº ${String(a.shiftNo).padStart(3, '0')} · ${new Date(a.at).toLocaleDateString('en-GB', { day: 'numeric', month: 'short' })}` : 'departure' }),
-    ])));
+    renderPort();
+  }
+  /** In port (no shift on, and the last watch filed brought her in): a card about the place. */
+  function renderPort() {
+    const here = dockedAt();
+    port.hidden = here == null;
+    if (here == null) { port.replaceChildren(); return; }
+    const w = ROUTE[here];
+    const arr = voyage.arrivals.find((a) => a.i === here);
+    const since = here && arr
+      ? `Docked since watch Nº ${String(arr.shiftNo).padStart(3, '0')} · ${new Date(arr.at).toLocaleDateString('en-GB', { day: 'numeric', month: 'short' })}`
+      : 'Moored at the home yards';
+    const next = ROUTE[here + 1];
+    port.className = `nv-port k-${w.kind}`;
+    port.replaceChildren(
+      el('div', { class: 'nv-port-head' }, [
+        el('span', { class: 'nv-port-badge', textContent: here === ROUTE.length - 1 ? 'JOURNEY’S END' : 'IN PORT' }),
+        el('span', { class: 'nv-port-kind', textContent: w.kindLabel.toUpperCase() }),
+      ]),
+      el('div', { class: 'nv-port-name', textContent: w.name }),
+      el('p', { class: 'nv-port-text', textContent: w.text }),
+      el('div', { class: 'nv-port-facts' }, [
+        el('div', {}, [el('span', { class: 'nv-lbl', textContent: 'OFFERS' }), el('span', { class: 'nv-port-v', textContent: w.offers })]),
+        el('div', {}, [el('span', { class: 'nv-lbl', textContent: 'HAZARDS' }), el('span', { class: 'nv-port-v bad', textContent: w.hazards })]),
+        el('div', {}, [el('span', { class: 'nv-lbl', textContent: 'NEXT PORT' }), el('span', { class: 'nv-port-v', textContent: next ? `${next.name} · ${fmtWatches(AT[here + 1] - shown())}` : '—' })]),
+      ]),
+      el('div', { class: 'nv-port-since', textContent: next ? `${since}. Start a shift to set sail.` : since }),
+    );
   }
   stage.addEventListener('click', () => { pinned = null; showCard(null); });
 

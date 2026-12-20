@@ -21,6 +21,7 @@ import { initFaultFx } from './faultfx';
 import { initFeedback } from './feedback';
 import { initCabin, restoreControls } from './cabin';
 import { createRankBadge, initClearance } from './clearance';
+import { initPromotion } from './promotion';
 import { CATALOG, createHullMeter, createShiftButton, createWalletChip, hull, type FaultInfo } from './shift';
 
 const app = document.querySelector<HTMLDivElement>('#app')!;
@@ -985,6 +986,7 @@ initFeedback();
 initCabin();
 initCrew();
 initClearance();
+initPromotion();
 document.body.appendChild(createEditTab());
 // a side drawer opening puts the manual away
 bus.on((e) => { if (e.type === 'side-drawer' && e.value) guidebook.close(); });

@@ -1,0 +1,106 @@
+/**
+ * Promotion ceremony (rewards todo, section 9). Once the shift report that
+ * brought a promotion is closed (and no shift is running), the Captain comes
+ * on the radio, and a signed commission certificate is laid on the desk:
+ * the new rank, its insignia in a wax seal, the new pay grade, the bounty
+ * paid and what it clears. FILE IN LOGBOOK slides it into the STATS drawer;
+ * only then is the old insignia on the rank label swapped for the new one
+ * and the RESTRICTED plates unbolted (clearance.ts listens for 'rank-filed').
+ *
+ * A promotion not filed yet (the page was closed mid-ceremony) is held on
+ * the next visit.
+ */
+import { bus, el } from './utils';
+import { sfx } from './sfx';
+import { RANKS, insigniaSvg, titleCase, unlocksAt } from './ranks';
+import { formatCredits, info, isShiftRunning, service } from './shift';
+import { crewRadio } from './feedback';
+
+export const CAPTAIN = 'CAPT. A. MAREN';
+
+const CAPTAIN_LINES: Record<number, string> = {
+  1: 'Operator. You have kept my ship in one piece long enough. You are an Operator now: your commission is on your desk.',
+  2: 'Good work at that console. Senior Operator, effective now. Sign for it and file it.',
+  3: 'Flight Engineer. The crew trusts your hands on that panel, and so do I. Your papers are on the desk.',
+  4: 'Chief. Not many make it this far on the ATLAS-VII. The commission is yours: wear it well.',
+  5: 'Commander. There is nothing more I can teach you. It has been an honour. Your commission is on the desk.',
+};
+
+const dateText = (at: number | null) => at == null ? 'on record' : new Date(at).toLocaleDateString('en-GB', { day: 'numeric', month: 'long', year: 'numeric' });
+
+/** The certificate itself; also used, small, in the logbook. */
+export function certificate(rank: number, at: number | null, shiftNo: number | null): HTMLElement {
+  const r = RANKS[rank];
+  const seal = el('span', { class: 'cm-seal' });
+  seal.innerHTML = insigniaSvg(rank);
+  const u = unlocksAt(rank);
+  const perks: string[] = [
+    `Pay grade ×${r.pay.toFixed(2)}: every fault cleared on shift pays more.`,
+    `Commission bounty of ${formatCredits(r.bounty)}, paid.`,
+  ];
+  if (u.faults.length) perks.push(`Cleared for ${u.faults.map((n) => `${info(n).code} ${info(n).label.toLowerCase()}`).join(', ')}.`);
+  if (u.tiles.length) perks.push(`The ${u.tiles.join(' & ')} panel${u.tiles.length > 1 ? 's are' : ' is'} unbolted.`);
+  return el('div', { class: 'cm-cert' }, [
+    el('div', { class: 'cm-line', textContent: 'ATLAS-VII · DEEP HAUL SERVICE' }),
+    el('div', { class: 'cm-title', textContent: 'Commission' }),
+    el('p', { class: 'cm-text', textContent: 'By order of the Captain, the operator of the ATLAS-VII is hereby promoted to the rank of' }),
+    el('div', { class: 'cm-rank', textContent: titleCase(r.title) }),
+    seal,
+    el('ul', { class: 'cm-perks' }, perks.map((p) => el('li', { textContent: p }))),
+    el('div', { class: 'cm-foot' }, [
+      el('span', { class: 'cm-given', textContent: `Given aboard${shiftNo ? `, watch Nº ${String(shiftNo).padStart(3, '0')}` : ''} · ${dateText(at)}` }),
+      el('span', { class: 'cm-sign' }, [el('span', { class: 'cm-sig', textContent: 'A. Maren' }), el('span', { class: 'cm-sig-k', textContent: 'CAPTAIN' })]),
+    ]),
+  ]);
+}
+
+export function initPromotion() {
+  let open = false;
+
+  function ceremony() {
+    if (open) return;
+    const rank = service.rank();
+    if (rank <= service.filedRank()) return;
+    // wait for the report to close and the console to be free
+    if (document.querySelector('.shift-report') || isShiftRunning()) { window.setTimeout(ceremony, 700); return; }
+    open = true;
+    const c = service.commissions().find((x) => x.rank === rank);
+    sfx.promotion();
+    crewRadio(CAPTAIN, 120, CAPTAIN_LINES[rank] ?? 'Congratulations. Your commission is on the desk.', 'good', { role: 'Captain · ATLAS-VII', to: 'OPERATOR' });
+
+    const overlay = el('div', { class: 'cm-overlay' });
+    const cert = certificate(rank, c?.at ?? Date.now(), c?.shiftNo ?? null);
+    const file = el('button', { class: 'sr-btn cm-file', type: 'button', textContent: 'FILE IN LOGBOOK' });
+    const card = el('div', { class: 'cm-card', role: 'dialog', ariaLabel: 'Commission certificate' } as any, [cert, file]);
+    overlay.append(card);
+    document.body.append(overlay);
+    window.setTimeout(() => sfx.clunk(), 650);   // the seal lands
+    file.focus();
+
+    const done = () => {
+      file.disabled = true;
+      sfx.page();
+      // slide it into the STATS drawer's handle
+      const to = document.querySelector('.side-drawer.stats .side-handle')?.getBoundingClientRect();
+      const from = card.getBoundingClientRect();
+      if (to) {
+        const dx = to.left + to.width / 2 - (from.left + from.width / 2);
+        const dy = to.top + to.height / 2 - (from.top + from.height / 2);
+        card.style.setProperty('--dx', `${dx}px`);
+        card.style.setProperty('--dy', `${dy}px`);
+      }
+      overlay.classList.add('filing');
+      window.setTimeout(() => {
+        overlay.remove();
+        open = false;
+        service.fileCommission(rank);
+        // more than one rank in one go is filed as the highest
+        ceremony();
+      }, 750);
+    };
+    file.addEventListener('click', done);
+  }
+
+  bus.on((e) => { if (e.type === 'rank') window.setTimeout(ceremony, 600); });
+  window.setTimeout(ceremony, 1500);   // a promotion left unfiled last visit
+}

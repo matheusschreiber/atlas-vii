@@ -5,6 +5,10 @@
  * Console tiles that only locked faults need stay bolted shut
  * (RESTRICTED) until the rank that needs them.
  *
+ * A promotion also pays: a higher pay grade (every fault pays more), a
+ * one-off commission bounty, and a ribbon at each quarter of the way to the
+ * next rank so the long climbs have beats.
+ *
  * Pure data and helpers: no imports from the game modules.
  */
 import type { Pattern } from './faults';
@@ -13,16 +17,34 @@ export interface Rank {
   title: string;
   xp: number;            // service points needed
   unlocks: Pattern[];    // fault types cleared at this rank
+  pay: number;           // pay grade: multiplies what every fault pays
+  bounty: number;        // credits paid once, on commission
 }
 
 export const RANKS: Rank[] = [
-  { title: 'CADET', xp: 0, unlocks: ['sawtooth', 'flatline', 'drift'] },
-  { title: 'OPERATOR', xp: 800, unlocks: ['spikes'] },
-  { title: 'SENIOR OPERATOR', xp: 2200, unlocks: ['oscillation', 'fuel'] },
-  { title: 'FLIGHT ENGINEER', xp: 4500, unlocks: ['overheat', 'radiation'] },
-  { title: 'CHIEF', xp: 8000, unlocks: ['collision'] },
-  { title: 'COMMANDER', xp: 14000, unlocks: [] },
+  { title: 'CADET', xp: 0, unlocks: ['sawtooth', 'flatline', 'drift'], pay: 1, bounty: 0 },
+  { title: 'OPERATOR', xp: 800, unlocks: ['spikes'], pay: 1.1, bounty: 150 },
+  { title: 'SENIOR OPERATOR', xp: 2200, unlocks: ['oscillation', 'fuel'], pay: 1.25, bounty: 300 },
+  { title: 'FLIGHT ENGINEER', xp: 4500, unlocks: ['overheat', 'radiation'], pay: 1.4, bounty: 500 },
+  { title: 'CHIEF', xp: 8000, unlocks: ['collision'], pay: 1.6, bounty: 800 },
+  { title: 'COMMANDER', xp: 14000, unlocks: [], pay: 1.8, bounty: 1200 },
 ];
+
+/* ---- milestone ribbons ------------------------------------------------------ */
+
+/** A ribbon at each quarter of the way from one rank to the next (not the last: that is the promotion). */
+export interface Ribbon { rank: number; quarter: 1 | 2 | 3; xp: number; pay: number }
+const ribbonAt = (r: number, q: 1 | 2 | 3): Ribbon => ({
+  rank: r, quarter: q,
+  xp: Math.round(RANKS[r].xp + (q / 4) * (RANKS[r + 1].xp - RANKS[r].xp)),
+  pay: 25 * (r + 1),
+});
+/** Every ribbon on the ladder, in order. */
+export const RIBBONS: Ribbon[] = RANKS.slice(0, -1).flatMap((_, r) => ([1, 2, 3] as const).map((q) => ribbonAt(r, q)));
+/** Ribbons passed going from one points total to another. */
+export const ribbonsBetween = (from: number, to: number) => RIBBONS.filter((b) => from < b.xp && b.xp <= to);
+/** Ribbons held on the way to the next rank (0–3). */
+export const ribbonsInBand = (xp: number) => { const r = rankIndex(xp); return RIBBONS.filter((b) => b.rank === r && b.xp <= xp).length; };
 
 /** "SENIOR OPERATOR" → "Senior Operator", for handwritten notes. */
 export const titleCase = (s: string) => s.toLowerCase().replace(/\b\p{L}/gu, (c) => c.toUpperCase());

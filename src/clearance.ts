@@ -1,13 +1,15 @@
 /**
  * Clearance UI (progression, see ranks.ts):
  *  - rank insignia beside the ATLAS-VII brand, with progress to the next rank
+ *    and its three milestone ribbons; a promotion swaps the insignia once its
+ *    commission is filed (promotion.ts)
  *  - RESTRICTED cover plates bolted over the tiles the operator is not
- *    cleared for yet; a promotion unbolts them (once the report is closed)
+ *    cleared for yet; a promotion unbolts them once its commission is filed
  *  - training triggers for faults above the operator's rank are locked
  */
 import { bus, el } from './utils';
 import { sfx } from './sfx';
-import { RANKS, insigniaSvg, rankIndex, requiredRank, tileRank } from './ranks';
+import { RANKS, insigniaSvg, requiredRank, ribbonsInBand, tileRank } from './ranks';
 import { service } from './shift';
 import type { Pattern } from './faults';
 
@@ -16,6 +18,8 @@ export function createRankBadge(): HTMLElement {
   const icon = el('span', { class: 'rb-icon' });
   const name = el('span', { class: 'rb-name' });
   const fill = el('span', { class: 'rb-fill' });
+  // a tick at each quarter: inked once its ribbon is earned
+  const ticks = [1, 2, 3].map((q) => { const t = el('span', { class: 'rb-tick' }); t.style.left = `${q * 25}%`; return t; });
   // a typed paper label screwed to the panel: stamped insignia, typed rank, progress in ink
   badge.append(
     el('span', { class: 'rb-screw' }),
@@ -23,24 +27,39 @@ export function createRankBadge(): HTMLElement {
     el('span', { class: 'rb-text' }, [
       el('span', { class: 'rb-k', textContent: 'CLEARANCE' }),
       name,
-      el('span', { class: 'rb-bar' }, [fill]),
+      el('span', { class: 'rb-bar' }, [fill, ...ticks]),
     ]),
     el('span', { class: 'rb-screw' }),
   );
   const paint = () => {
     const xp = service.xp();
-    const i = rankIndex(xp);
+    const i = service.filedRank();          // the insignia worn: a promotion shows once it is filed
+    const pending = service.rank() > i;
     const next = RANKS[i + 1];
     icon.innerHTML = insigniaSvg(i);
     name.textContent = RANKS[i].title;
-    fill.style.width = next ? `${Math.min(100, ((xp - RANKS[i].xp) / (next.xp - RANKS[i].xp)) * 100)}%` : '100%';
+    fill.style.width = next && !pending ? `${Math.min(100, ((xp - RANKS[i].xp) / (next.xp - RANKS[i].xp)) * 100)}%` : '100%';
+    const held = pending ? 3 : ribbonsInBand(xp);
+    ticks.forEach((t, k) => t.classList.toggle('on', k < held));
     badge.dataset.rank = String(i);
-    badge.title = `${RANKS[i].title} · ${xp.toLocaleString('en-US')} service points`
-      + (next ? ` · ${(next.xp - xp).toLocaleString('en-US')} more to ${next.title}` : ' · highest clearance');
+    badge.title = `${RANKS[i].title} · pay grade ×${RANKS[i].pay.toFixed(2)} · ${xp.toLocaleString('en-US')} service points`
+      + (pending ? ' · promotion waiting: see the Captain' : next ? ` · ${(next.xp - xp).toLocaleString('en-US')} more to ${next.title} · ${held}/3 ribbons` : ' · highest clearance');
   };
   bus.on((e) => {
     if (e.type === 'xp') paint();
-    if (e.type === 'rank') { badge.classList.remove('promoted'); void badge.offsetWidth; badge.classList.add('promoted'); }
+    if (e.type === 'ribbon') { badge.classList.remove('ribboned'); void badge.offsetWidth; badge.classList.add('ribboned'); }
+    if (e.type === 'rank-filed') {
+      // the old insignia comes off, the new one is stamped on
+      icon.classList.add('swap-out');
+      window.setTimeout(() => {
+        paint();
+        icon.classList.remove('swap-out');
+        icon.classList.add('swap-in');
+        badge.classList.remove('promoted'); void badge.offsetWidth; badge.classList.add('promoted');
+        sfx.clunk();
+        window.setTimeout(() => icon.classList.remove('swap-in'), 700);
+      }, 450);
+    }
   });
   paint();
   return badge;
@@ -74,7 +93,7 @@ function unbolt(p: HTMLElement, delay: number) {
 
 export function initClearance() {
   const tiles = () => [...document.querySelectorAll<HTMLElement>('.dash > .tile[data-tile-id]')];
-  let shownRank = service.rank();
+  let shownRank = service.filedRank();
 
   // bolt a plate over every tile above the current clearance
   for (const t of tiles()) {
@@ -98,9 +117,8 @@ export function initClearance() {
 
   // a promotion: unbolt the newly cleared tiles once the report is out of the way
   const reveal = () => {
-    const r = service.rank();
+    const r = service.filedRank();
     if (r <= shownRank) return;
-    if (document.querySelector('.shift-report')) { window.setTimeout(reveal, 400); return; }
     shownRank = r;
     let delay = 500;
     for (const t of tiles()) {
@@ -112,5 +130,5 @@ export function initClearance() {
     }
     lockTriggers();
   };
-  bus.on((e) => { if (e.type === 'rank') { sfx.promotion(); window.setTimeout(reveal, 600); } });
+  bus.on((e) => { if (e.type === 'rank-filed') window.setTimeout(reveal, 900); });
 }

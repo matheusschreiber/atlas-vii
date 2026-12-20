@@ -471,6 +471,19 @@ export const chapters: Chapter[] = [
         ],
         figure: { kind: 'ranks', caption: 'Fig. 14: Sleeve insignia and clearances. Click a fault to read its entry.' },
       },
+      {
+        id: 'rank-pay',
+        code: 'V-4',
+        title: 'Promotions & Pay',
+        symptoms: [
+          'Every rank has a *pay grade*: each fault you clear on shift pays that much more, from *×1.00* as a Cadet to *×1.80* as a Commander.',
+          'A promotion pays a one-off *commission bounty*, from *$150* for Operator to *$1,200* for Commander.',
+          'After the report, the *Captain* calls you on the radio and lays your *commission* on the desk. *FILE IN LOGBOOK* to wear the new insignia and unbolt the newly cleared panels.',
+          'On the way to each rank you earn a *ribbon* at every quarter: *25 %*, *50 %* and *75 %*. Each pays a small bonus and inks a tick on your rank label.',
+          'Your ribbons and filed commissions are kept on the first page of the Stats book.',
+        ],
+        note: 'Criticals pay more than cautions, and the pay grade multiplies both. The harder faults that come with a rank are where the money is.',
+      },
     ],
   },
   {

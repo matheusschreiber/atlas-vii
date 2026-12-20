@@ -7,7 +7,7 @@
 import { bus, el } from './utils';
 import { createSideDrawer } from './sidedrawer';
 import { CATALOG, formatCredits, hull, info, service, stats, wallet, type FaultLog, type ShiftLog } from './shift';
-import { RANKS, requiredRank, titleCase } from './ranks';
+import { RANKS, insigniaSvg, requiredRank, ribbonsInBand, titleCase } from './ranks';
 import { createPageTurner } from './pageturn';
 
 const secs = (ms: number) => `${Math.round(ms / 1000)} s`;
@@ -221,7 +221,7 @@ export function createStatsBoard(): HTMLElement {
 
   /** Rank plate: clearance, points and how far to the next clearance. */
   function rankCard(): HTMLElement {
-    const r = service.rank();
+    const r = service.filedRank();
     const xp = service.xp();
     const cur = RANKS[r];
     const nxt = RANKS[r + 1];
@@ -232,10 +232,35 @@ export function createStatsBoard(): HTMLElement {
       el('span', { class: 'st-rank-k', textContent: 'CLEARANCE' }),
       el('span', { class: 'st-rank-v', textContent: titleCase(cur.title) }),
       el('div', { class: 'st-xp' }, [el('span', { class: 'st-xp-bar' }, [fill])]),
-      el('span', { class: 'st-xp-note', textContent: nxt
-        ? `${xp.toLocaleString('en-US')} / ${nxt.xp.toLocaleString('en-US')} service points · next: ${titleCase(nxt.title)}`
-        : `${xp.toLocaleString('en-US')} service points · highest clearance` }),
+      el('span', { class: 'st-xp-note', textContent: service.rank() > r
+        ? `${xp.toLocaleString('en-US')} service points · promotion waiting: see the Captain`
+        : nxt
+          ? `${xp.toLocaleString('en-US')} / ${nxt.xp.toLocaleString('en-US')} service points · next: ${titleCase(nxt.title)} · pay grade ×${cur.pay.toFixed(2)}`
+          : `${xp.toLocaleString('en-US')} service points · highest clearance · pay grade ×${cur.pay.toFixed(2)}` }),
     ]);
+  }
+
+  /** Ribbons toward the next rank, and the commissions filed so far (small seals). */
+  function honours(): HTMLElement {
+    const r = service.filedRank();
+    const held = service.rank() > r ? 3 : ribbonsInBand(service.xp());
+    const ribbons = el('div', { class: 'st-ribbons' }, [
+      el('span', { class: 'st-hon-k', textContent: 'RIBBONS' }),
+      ...([1, 2, 3] as const).map((q) => el('span', { className: `ribbon q${q}${q <= held ? '' : ' empty'}`, title: `${q * 25}% of the way to the next rank` })),
+    ]);
+    const filed = service.commissions().filter((c) => c.rank <= r);
+    const seals = el('div', { class: 'st-commissions' }, filed.length
+      ? filed.map((c) => {
+        const seal = el('span', { class: 'cm-seal small' });
+        seal.innerHTML = insigniaSvg(c.rank);
+        return el('div', { class: 'st-comm', title: `Commissioned ${titleCase(RANKS[c.rank].title)}${c.shiftNo ? ` on watch Nº ${String(c.shiftNo).padStart(3, '0')}` : ''}${c.at ? ` · ${new Date(c.at).toLocaleDateString('en-GB', { day: 'numeric', month: 'short', year: 'numeric' })}` : ''}` }, [
+          seal,
+          el('span', { class: 'st-comm-t', textContent: titleCase(RANKS[c.rank].title) }),
+          el('span', { class: 'st-comm-d', textContent: c.at ? new Date(c.at).toLocaleDateString('en-GB', { day: 'numeric', month: 'short' }) : 'on record' }),
+        ]);
+      })
+      : [el('span', { class: 'st-comm-none', textContent: 'No commissions yet.' })]);
+    return el('div', { class: 'st-honours' }, [ribbons, el('span', { class: 'st-hon-k', textContent: 'COMMISSIONS' }), seals]);
   }
 
   /** Bar chart, inked on the page: pay for each of the last shifts, oldest on the left. */
@@ -292,6 +317,7 @@ export function createStatsBoard(): HTMLElement {
       : '—';
     bodies[0].replaceChildren(el('div', { class: 'st-scroll st-over' }, [
       rankCard(),
+      honours(),
       payChart(shifts),
       el('div', { class: 'st-groups' }, [
         group('Ship & purse', [
@@ -319,7 +345,7 @@ export function createStatsBoard(): HTMLElement {
   }
 
   // keep it live while it is open
-  bus.on((e) => { if ((e.type === 'stats' || e.type === 'wallet' || e.type === 'hull' || e.type === 'xp') && d.isOpen()) render(); });
+  bus.on((e) => { if ((e.type === 'stats' || e.type === 'wallet' || e.type === 'hull' || e.type === 'xp' || e.type === 'rank-filed') && d.isOpen()) render(); });
   showOnly(current);
   render();
   return d.root;

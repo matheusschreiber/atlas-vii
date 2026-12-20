@@ -17,7 +17,7 @@ import { bus, el } from './utils';
 import { sfx } from './sfx';
 import { controls } from './widgets';
 import { activeFaults, cancelAllFaults, startFault, type Pattern } from './faults';
-import { RANKS, isUnlocked, rankIndex, titleCase, unlocksAt } from './ranks';
+import { RANKS, isUnlocked, rankIndex, ribbonsBetween, titleCase, unlocksAt, type Ribbon } from './ranks';
 import { orders } from './orders';
 
 /* ---- fault catalog ------------------------------------------------------ */
@@ -133,14 +133,24 @@ interface Career {
   hull: number;                // hull integrity %, 0..100
   faultLog: FaultLog[];        // newest first
   shiftLog: ShiftLog[];        // newest first
+  commissions: Commission[];   // one per rank above Cadet, oldest first
+  filedRank: number;           // highest commission whose certificate has been filed (the insignia shown)
 }
-const fresh = (): Career => ({ credits: 0, shifts: 0, bestGrade: null, longestStreak: 0, xp: 0, hull: 100, faultLog: [], shiftLog: [] });
+/** A promotion on record: the certificate filed in the logbook. */
+export interface Commission { rank: number; at: number | null; shiftNo: number | null }
+const fresh = (): Career => ({ credits: 0, shifts: 0, bestGrade: null, longestStreak: 0, xp: 0, hull: 100, faultLog: [], shiftLog: [], commissions: [], filedRank: 0 });
 const career: Career = (() => {
   try {
     const saved = JSON.parse(localStorage.getItem(CAREER_KEY) || '{}');
     const c: Career = { ...fresh(), ...saved };
     // records from before ranks existed: credit past shifts (fault pay ≈ half the score)
     if (saved.xp == null) c.xp = Math.round(c.shiftLog.reduce((s, x) => s + (x.basePay ?? 0), 0) * 2);
+    // ranks earned before commissions were kept: on record, undated, already filed
+    if (saved.commissions == null) {
+      const r = rankIndex(c.xp);
+      c.commissions = Array.from({ length: r }, (_, k) => ({ rank: k + 1, at: null, shiftNo: null }));
+      c.filedRank = r;
+    }
     return c;
   } catch {
     return fresh();
@@ -171,6 +181,18 @@ export const stats = {
 export const service = {
   xp: () => career.xp,
   rank: () => rankIndex(career.xp),
+  /** Pay grade multiplier of the current rank. */
+  payGrade: () => RANKS[rankIndex(career.xp)].pay,
+  commissions: (): readonly Commission[] => career.commissions,
+  /** The rank whose insignia is worn: promotions show once their certificate is filed. */
+  filedRank: () => Math.min(career.filedRank, rankIndex(career.xp)),
+  /** The promotion ceremony is over: wear the new insignia. */
+  fileCommission(rank: number) {
+    if (rank <= career.filedRank) return;
+    career.filedRank = rank;
+    saveCareer();
+    bus.emit({ type: 'rank-filed', source: 'shift', value: rank });
+  },
 };
 
 /** Credits ($) earned on shifts. Nothing spends them yet. */
@@ -539,6 +561,15 @@ export function finish(early: boolean, failed = false) {
   report.xpBefore = career.xp;
   career.xp += report.points;
   report.xpAfter = career.xp;
+  // milestone ribbons on the way, and a bounty for every rank gained
+  report.ribbons = ribbonsBetween(report.xpBefore, report.xpAfter);
+  const rankBefore = rankIndex(report.xpBefore), rankAfter = rankIndex(report.xpAfter);
+  report.bounty = 0;
+  for (let k = rankBefore + 1; k <= rankAfter; k++) {
+    report.bounty += RANKS[k].bounty;
+    career.commissions.push({ rank: k, at: Date.now(), shiftNo });
+  }
+  report.honours = report.bounty + report.ribbons.reduce((a, b) => a + b.pay, 0);
   career.shiftLog.unshift({
     at: Date.now(), shiftNo, durationMs: report.durationMs, early, total: report.total, resolved: report.resolved,
     avgResponseMs: report.avgResponseMs, mistakes: report.mistakes, damage: report.damage, grade: report.grade,
@@ -549,6 +580,8 @@ export function finish(early: boolean, failed = false) {
   if (report.grade !== '—' && report.grade !== 'F' && (!career.bestGrade || GRADES.indexOf(report.grade) < GRADES.indexOf(career.bestGrade))) career.bestGrade = report.grade;
   saveCareer();
   if (report.pay > 0) wallet.add(report.pay, 'shift');
+  if (report.honours > 0) wallet.add(report.honours, 'promotion');
+  for (const b of report.ribbons) bus.emit({ type: 'ribbon', source: 'shift', value: b });
   bus.emit({ type: 'shift', source: 'shift', value: 'ended' });
   bus.emit({ type: 'stats', source: 'shift' });
   bus.emit({ type: 'xp', source: 'shift', value: career.xp });
@@ -565,7 +598,8 @@ const speedOf = (severity: Severity, ms: number) => { const par = PAR_MS[severit
 /** Credits a fault solved on shift pays. */
 function faultPay(severity: Severity, ms: number, mistakes: number): number {
   const base = BASE_PAY[severity];
-  return Math.round(Math.max(base * 0.25, base * (1 + 0.5 * speedOf(severity, ms)) - mistakes * 10));
+  // the pay grade of your rank scales every fault's pay
+  return Math.round(Math.max(base * 0.25, base * (1 + 0.5 * speedOf(severity, ms)) - mistakes * 10) * service.payGrade());
 }
 
 /** Grade one cleared fault: S / A / B / C from response time and mistakes. */
@@ -591,6 +625,9 @@ interface Report {
   points: number;      // service points earned (score, halved on a failed shift)
   xpBefore: number;
   xpAfter: number;
+  ribbons: Ribbon[];   // milestone ribbons earned this shift
+  bounty: number;      // commission bounty for a promotion
+  honours: number;     // ribbons + bounty, paid on top of the shift pay
   failed: boolean;
   hullStart: number;
   hullEnd: number;
@@ -633,7 +670,7 @@ function grade(list: FaultRecord[], early: boolean, durationMs: number, failed: 
   return {
     shiftNo, early, durationMs, total: list.length, resolved,
     avgResponseMs: resolved ? respSum / resolved : null,
-    mistakes, damage: 0, bestStreak, score: Math.round(score), points: 0, xpBefore: 0, xpAfter: 0, failed, hullStart: 0, hullEnd: 0, repair: 0, repairKind: '', grade: g,
+    mistakes, damage: 0, bestStreak, score: Math.round(score), points: 0, xpBefore: 0, xpAfter: 0, ribbons: [], bounty: 0, honours: 0, failed, hullStart: 0, hullEnd: 0, repair: 0, repairKind: '', grade: g,
     basePay, bonusPay, pay: basePay + bonusPay, lines,
   };
 }
@@ -792,6 +829,14 @@ function serviceBox(r: Report): HTMLElement {
       el('span', { class: 'sr-rank-next', textContent: next ? `${(next.xp - r.xpAfter).toLocaleString('en-US')} to ${next.title}` : 'highest clearance' }),
     ]),
   ]);
+  // milestone ribbons: a strip of little ribbons, one per quarter passed
+  if (r.ribbons.length) {
+    box.append(el('div', { class: 'sr-ribbons' }, r.ribbons.map((b) => el('div', { class: 'sr-ribbon' }, [
+      el('span', { class: `ribbon q${b.quarter}` }),
+      el('span', { class: 'sr-ribbon-t', textContent: `${b.quarter * 25}% to ${titleCase(RANKS[b.rank + 1].title)}` }),
+      el('span', { class: 'sr-ribbon-p', textContent: `+${formatCredits(b.pay)}` }),
+    ]))));
+  }
   if (after > before) {
     const faults: string[] = [];
     const tiles: string[] = [];
@@ -807,6 +852,7 @@ function serviceBox(r: Report): HTMLElement {
         faults.length ? `Cleared for ${faults.join(', ')}` : '',
         tiles.length ? `${tiles.join(' & ')} panel${tiles.length > 1 ? 's' : ''} unbolted` : '',
       ].filter(Boolean).join(' · ') || 'Full clearance.' }),
+      el('span', { class: 'sr-promo-note', textContent: `Pay grade ×${RANKS[after].pay.toFixed(2)} · commission bounty +${formatCredits(r.bounty)} · the Captain will see you after this report` }),
     ]));
   }
   return box;
@@ -849,9 +895,10 @@ function showReport(r: Report) {
 
   card.append(
     el('div', { class: 'sr-pay-box' }, [
-      row('FAULT PAY', formatCredits(r.basePay)),
+      row(`FAULT PAY${RANKS[rankIndex(r.xpBefore)].pay > 1 ? ` (pay grade ×${RANKS[rankIndex(r.xpBefore)].pay.toFixed(2)})` : ''}`, formatCredits(r.basePay)),
       row(`GRADE BONUS${r.early || r.failed ? ' (forfeit)' : ''}`, formatCredits(r.bonusPay)),
       el('div', { class: 'sr-total' }, [el('span', { textContent: 'SHIFT PAY' }), el('span', { textContent: formatCredits(r.pay) })]),
+      ...(r.honours ? [row(r.bounty ? 'BOUNTY & RIBBONS' : 'RIBBON PAY', `+${formatCredits(r.honours)}`)] : []),
       el('div', { class: 'sr-balance', textContent: `Balance ${formatCredits(wallet.get())}` }),
     ]),
   );
