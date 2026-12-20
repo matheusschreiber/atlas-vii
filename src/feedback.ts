@@ -42,9 +42,14 @@ function stamp(c: ClearedFault) {
   document.body.append(wash, s);
 
   const con = document.querySelector<HTMLElement>('.console');
-  con?.classList.remove('resolved-glow');
-  void con?.offsetWidth;
-  con?.classList.add('resolved-glow');
+  document.querySelectorAll('.resolved-ring').forEach((old) => old.remove());
+  if (con) {
+    const r = con.getBoundingClientRect();
+    const ring = el('div', { class: 'resolved-ring' });
+    Object.assign(ring.style, { left: `${r.left}px`, top: `${r.top}px`, width: `${r.width}px`, height: `${r.height}px` });
+    ring.addEventListener('animationend', () => ring.remove());
+    document.body.append(ring);
+  }
 }
 
 /* ---- crew radio --------------------------------------------------------------- */

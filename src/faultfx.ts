@@ -46,13 +46,53 @@ export function initFaultFx() {
     if (c) c.style.removeProperty('--sway');
   };
 
-  const pulse = (cls: string, ms: number) => {
+  /* One-shot lurches. The console only moves (transform, on the compositor);
+     the light change is a flash overlay fading in and out. Filtering or
+     clipping the whole console here repainted all of it on every pulse. */
+  const flash = el('div', { class: 'ffx-flash' });
+  layer.append(flash);
+  const PULSES = {
+    thump: {
+      ms: 450, easing: 'cubic-bezier(0.2, 0.8, 0.3, 1)',
+      move: [
+        { transform: 'none' },
+        { transform: 'translateY(3px) scale(0.996)', offset: 0.18 },
+        { transform: 'translateY(-1px) scale(1.001)', offset: 0.6 },
+        { transform: 'none' },
+      ],
+      flash: { background: '#000', peak: 0.15, at: 0.18 },
+    },
+    jolt: {
+      ms: 380, easing: 'cubic-bezier(0.3, 0.6, 0.4, 1)',
+      move: [
+        { transform: 'none' },
+        { transform: 'translate(5px, -1px) rotate(0.2deg)', offset: 0.2 },
+        { transform: 'translate(-4px, 1px) rotate(-0.12deg)', offset: 0.45 },
+        { transform: 'translate(2px, 0)', offset: 0.7 },
+        { transform: 'none' },
+      ],
+      flash: { background: '#fff', peak: 0.12, at: 0.2 },
+    },
+    glitch: {
+      ms: 260, easing: 'steps(2)',
+      move: [
+        { transform: 'translateX(-6px) skewX(1.5deg)' },
+        { transform: 'translateX(5px)' },
+        { transform: 'none' },
+      ],
+      flash: { background: 'linear-gradient(180deg, transparent 10%, rgba(60, 255, 220, 0.16) 10% 45%, transparent 45% 52%, rgba(255, 60, 200, 0.14) 52% 88%, transparent 88%)', peak: 1, at: 0 },
+    },
+  } satisfies Record<string, { ms: number; easing: string; move: Keyframe[]; flash: { background: string; peak: number; at: number } }>;
+  const pulse = (kind: keyof typeof PULSES) => {
     const c = consoleEl();
     if (!c || reduceMotion.matches) return;
-    c.classList.remove(cls);
-    void c.offsetWidth;
-    c.classList.add(cls);
-    window.setTimeout(() => c.classList.remove(cls), ms);
+    const p = PULSES[kind];
+    c.animate(p.move, { duration: p.ms, easing: p.easing });
+    flash.style.background = p.flash.background;
+    flash.animate(
+      [{ opacity: p.flash.at ? 0 : p.flash.peak }, { opacity: p.flash.peak, offset: p.flash.at || 0.01 }, { opacity: 0 }],
+      { duration: p.ms, easing: kind === 'glitch' ? 'steps(2)' : 'ease-out' },
+    );
   };
 
   /** Repeating effect at a random interval between lo and hi ms. */
@@ -92,11 +132,11 @@ export function initFaultFx() {
     switch (name) {
       case 'sawtooth':
         // one lurch per tooth of the trace
-        every(1400, 1900, () => pulse('ffx-thump', 450));
+        every(1400, 1900, () => pulse('thump'));
         break;
       case 'flatline':
         scene.append(el('div', { class: 'ffx-static' }));
-        every(1200, 3200, () => pulse('ffx-glitch', 260));
+        every(1200, 3200, () => pulse('glitch'));
         break;
       case 'oscillation': {
         // the sway is a CSS animation (.ffx-oscillation .console); here we only
@@ -183,7 +223,7 @@ export function initFaultFx() {
     else if (e.type === 'fault-escalated' && e.source === current) {
       level = Number(e.value);
       document.body.classList.toggle('ffx-escalated', level >= 3);
-      pulse('ffx-jolt', 380);   // every mistake lands with a jolt
+      pulse('jolt');   // every mistake lands with a jolt
     } else if (e.type === 'status' && current) {
       bStep.textContent = e.value ? String(e.value) : '';
     }

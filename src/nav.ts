@@ -576,7 +576,7 @@ export function createNavDrawer(): HTMLElement {
       el('span', { textContent: 'YOU GET', title: 'What they pay you for one unit (for your best lot, by its condition)' }),
       el('span', { textContent: 'IN HOLD', title: 'Units you carry, and what you paid for each on average' }),
       el('span', { textContent: 'PROFIT', title: 'Selling here now, per unit and for all you hold. If you hold none: the best known resale elsewhere.' }),
-      el('span', {}),
+      el('span', { textContent: 'ACTIONS', title: 'Buy one or five; sell one or all you hold' }),
     ]);
     // the whole hold, sold here and now
     const net = cargoWorth - cargoPaid;

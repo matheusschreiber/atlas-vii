@@ -708,14 +708,22 @@ function timeSeriesChart(): HTMLElement {
     return normal + (patterned - normal) * faultMix;
   };
 
-  const render = () => {
+  // Time-based: 60 samples a second whatever the monitor's refresh rate, so a
+  // 144 Hz screen neither scrolls the trace faster (fault periods are counted in
+  // samples) nor rebuilds the polylines 144 times a second.
+  const SAMPLES_PER_MS = 60 / 1000;
+  let lastFrame = 0;
+  const render = (now: number) => {
+    requestAnimationFrame(render);
+    const dt = lastFrame ? Math.min(100, now - lastFrame) : 1000 / 60;
+    lastFrame = now;
     // unpowered: the trace freezes (and is hidden behind NO SIGNAL)
-    if (!cabinPower.on) { requestAnimationFrame(render); return; }
-    signal += (target - signal) * 0.12;
-    target += (altitudeSignal() - target) * 0.018;
-    sampleAccumulator += speed;
-    const sampled = sampleAccumulator >= 1;
+    if (!cabinPower.on) return;
+    sampleAccumulator += dt * SAMPLES_PER_MS * speed;
+    if (sampleAccumulator < 1) return;
     while (sampleAccumulator >= 1) {
+      signal += (target - signal) * 0.12;
+      target += (altitudeSignal() - target) * 0.018;
       // Nominal trace: slow drift + medium wobble + fine grain, so a dead
       // flatline (II-2) is unmistakable next to it.
       sampleIndex++;
@@ -728,14 +736,11 @@ function timeSeriesChart(): HTMLElement {
       values.shift();
       sampleAccumulator -= 1;
     }
-    if (sampled) {
-      const points = values.map((value, index) => `${((index / (values.length - 1)) * 360).toFixed(1)},${(102 - Math.max(0.04, Math.min(0.96, value)) * 92).toFixed(1)}`).join(' ');
-      trace.setAttribute('points', points);
-      glow.setAttribute('points', points);
-    }
+    const points = values.map((value, index) => `${((index / (values.length - 1)) * 360).toFixed(1)},${(102 - Math.max(0.04, Math.min(0.96, value)) * 92).toFixed(1)}`).join(' ');
+    trace.setAttribute('points', points);
+    glow.setAttribute('points', points);
     const reading = `${Math.round(10000 + signal * 5000).toLocaleString()} m`;
     if (reading !== readout.textContent) readout.textContent = reading;
-    requestAnimationFrame(render);
   };
   bus.on((event) => {
     if (event.type === 'button') target += event.value ? 0.16 : -0.06;
@@ -959,10 +964,16 @@ bus.on((e) => {
   if (e.type === 'alarm') document.querySelector('.console')?.classList.toggle('alarm', Boolean(e.value));
   if (e.type === 'impact') {
     const c = document.querySelector('.console') as HTMLElement | null;
-    if (c) {
-      c.classList.remove('impact');
-      void c.offsetWidth;
-      c.classList.add('impact');
+    if (c && !window.matchMedia('(prefers-reduced-motion: reduce)').matches) {
+      // transform-only shudder via the Web Animations API: no class toggle, no forced reflow
+      c.animate([
+        { transform: 'translate(0, 0)' },
+        { transform: 'translate(-4px, 2px) rotate(-0.15deg)', offset: 0.15 },
+        { transform: 'translate(3px, -2px) rotate(0.1deg)', offset: 0.35 },
+        { transform: 'translate(-2px, 1px)', offset: 0.55 },
+        { transform: 'translate(1px, 0)', offset: 0.75 },
+        { transform: 'translate(0, 0)' },
+      ], { duration: 380, easing: 'cubic-bezier(0.3, 0.6, 0.4, 1)' });
     }
     sfx.clunk();
     window.setTimeout(() => sfx.clunk(), 90);

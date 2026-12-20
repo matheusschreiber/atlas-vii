@@ -1911,15 +1911,28 @@ body {
   background:
     repeating-radial-gradient(circle, rgba(255, 255, 255, 0.12) 0 1px, transparent 1px 3px, rgba(120, 0, 0, 0.18) 3px 4px),
     radial-gradient(circle at 50% 50%, #ff7a45, #e3240f 50%, #8c0d06);
-  animation: beacon-glow 0.8s ease-in-out infinite;
+  box-shadow: inset 0 0 0 1.5px #0b0e0e, inset 0 2px 5px rgba(80, 0, 0, 0.4), 0 0 8px 2px rgba(255, 50, 25, 0.5);
 }
+/* the throbbing outer glow: painted once on its own layer, only its opacity animates */
+.beacon-bulb::after {
+  content: '';
+  position: absolute;
+  left: 50%;
+  top: 50%;
+  width: 38px;
+  height: 38px;
+  translate: -50% -50%;
+  border-radius: 50%;
+  pointer-events: none;
+  opacity: 0;
+  box-shadow: 0 0 18px 6px rgba(255, 60, 30, 0.85), 0 0 40px 12px rgba(255, 40, 20, 0.35);
+}
+.ffx-collision .beacon-bulb::after { will-change: opacity; animation: beacon-glow 0.8s ease-in-out infinite; }
 .ffx-collision .beacon-sweep { opacity: 1; animation: ffx-beacon 1.6s linear infinite; }
 .ffx-collision .beacon-lamp { background: radial-gradient(circle, #fffbe8, #ffc27a 55%, #ff5a20); box-shadow: 0 0 6px 2px rgba(255, 200, 140, 0.9); }
 /* the glow peaks each time a beam faces you (twice a turn) */
-@keyframes beacon-glow {
-  0%, 100% { box-shadow: inset 0 0 0 1.5px #0b0e0e, inset 0 2px 5px rgba(80, 0, 0, 0.5), 0 0 8px 2px rgba(255, 50, 25, 0.5); }
-  50% { box-shadow: inset 0 0 0 1.5px #0b0e0e, inset 0 2px 5px rgba(80, 0, 0, 0.3), 0 0 18px 6px rgba(255, 60, 30, 0.85), 0 0 40px 12px rgba(255, 40, 20, 0.35); }
-}
+@keyframes beacon-glow { 50% { opacity: 1; } }
+
 .knob-row { flex-wrap: wrap; justify-content: space-around; gap: 10px; }
 .btn-row.modes-row {
   display: grid;
@@ -2756,11 +2769,19 @@ body {
   box-shadow: inset 0 0 120px rgba(70, 230, 140, 0.45);
   animation-duration: 0.9s;
 }
-.console.resolved-glow { animation: resolved-glow 1.2s ease-out; }
-@keyframes resolved-glow {
-  0% { box-shadow: 0 0 0 2px rgba(85, 224, 154, 0.9), 0 0 40px rgba(85, 224, 154, 0.55); }
-  100% { box-shadow: 0 0 0 2px rgba(85, 224, 154, 0), 0 0 40px rgba(85, 224, 154, 0); }
+/* green ring round the console when a fault clears: a fixed overlay (feedback.ts
+   sizes it to the console) whose opacity fades, instead of animating a 40px
+   box-shadow on the whole console */
+.resolved-ring {
+  position: fixed;
+  z-index: 950;
+  pointer-events: none;
+  border-radius: 6px;
+  box-shadow: 0 0 0 2px rgba(85, 224, 154, 0.9), 0 0 40px rgba(85, 224, 154, 0.55);
+  will-change: opacity;
+  animation: resolved-glow 1.2s ease-out forwards;
 }
+@keyframes resolved-glow { to { opacity: 0; } }
 .resolve-stamp {
   /* a slip of manual paper with an inked rubber stamp (same look as the manual's stamps) */
   --stamp: #3a6b4a;
@@ -2964,16 +2985,8 @@ body {
 }
 .btn-row.modes-row .push-btn .cap.latched .legend { color: #eef1e7; }
 
-/* Hull strike: short shudder of the whole console on each impact */
-.console.impact { animation: console-impact 0.38s cubic-bezier(0.3, 0.6, 0.4, 1); }
-@keyframes console-impact {
-  0%   { transform: translate(0, 0); }
-  15%  { transform: translate(-4px, 2px) rotate(-0.15deg); }
-  35%  { transform: translate(3px, -2px) rotate(0.1deg); }
-  55%  { transform: translate(-2px, 1px); }
-  75%  { transform: translate(1px, 0); }
-  100% { transform: translate(0, 0); }
-}
+/* Hull strike: the console shudder is a Web Animation (main.ts, impact handler) */
+
 
 /* =====================================================================
    SUBSYSTEM SWITCHES — front-view aircraft toggles: chrome bat lever on a
@@ -4369,11 +4382,22 @@ body.blackout #app { animation: bo-die 3.6s ease-in forwards; }
   place-items: center;
   pointer-events: all;
   background: radial-gradient(ellipse at center, rgba(120, 10, 0, 0.0) 30%, rgba(90, 0, 0, 0.55) 100%);
-  animation: bo-vignette 0.9s ease-in-out infinite alternate;
   transition: opacity 0.6s;
 }
+/* the red throb: a flat wash on its own layer, only its opacity animates
+   (animating background-color repainted the whole screen every frame) */
+.hull-blackout::before {
+  content: '';
+  position: absolute;
+  inset: 0;
+  z-index: -1;
+  background: rgba(60, 0, 0, 0.25);
+  opacity: 0;
+  will-change: opacity;
+  animation: bo-vignette 0.9s ease-in-out infinite alternate;
+}
 .hull-blackout.fading { opacity: 0; }
-@keyframes bo-vignette { to { background-color: rgba(60, 0, 0, 0.25); } }
+@keyframes bo-vignette { to { opacity: 1; } }
 .hb-text { display: flex; flex-direction: column; align-items: center; gap: 8px; font-family: var(--font-mono); opacity: 0; animation: bo-text 0.25s 1.3s steps(2) forwards, bo-flicker 1.1s 1.6s steps(1) infinite; }
 .hb-title { font-size: 54px; font-weight: 700; letter-spacing: 14px; color: #ff4a2a; text-shadow: 0 0 18px rgba(255, 60, 30, 0.9), 0 0 50px rgba(255, 30, 10, 0.6); }
 .hb-sub { font-size: 13px; letter-spacing: 5px; color: #ff9a80; }
@@ -4436,22 +4460,9 @@ body.blackout #app { animation: bo-die 3.6s ease-in forwards; }
 .ffx-escalated .ffx-banner { animation: ffx-banner-in 0.35s, ffx-banner-throb 0.55s ease-in-out infinite; }
 @keyframes ffx-banner-throb { 50% { box-shadow: 0 0 30px rgba(var(--ffx), 0.9), inset 0 0 18px rgba(var(--ffx), 0.4); } }
 
-/* every mistake: a jolt */
-body .console.ffx-jolt { animation: ffx-jolt 0.38s cubic-bezier(0.3, 0.6, 0.4, 1); }
-@keyframes ffx-jolt {
-  20% { transform: translate(5px, -1px) rotate(0.2deg); filter: brightness(1.35); }
-  45% { transform: translate(-4px, 1px) rotate(-0.12deg); }
-  70% { transform: translate(2px, 0); }
-}
-
-/* II-1 sawtooth: pressure thump */
-body .console.ffx-thump { animation: ffx-thump 0.45s cubic-bezier(0.2, 0.8, 0.3, 1); }
-@keyframes ffx-thump {
-  0% { transform: none; }
-  18% { transform: translateY(3px) scale(0.996); filter: brightness(0.85); }
-  60% { transform: translateY(-1px) scale(1.001); }
-  100% { transform: none; }
-}
+/* one-shot lurches (jolt on a mistake, sawtooth thump, flatline glitch): faultfx.ts
+   moves the console with transform only; the light change is this overlay's opacity */
+.ffx-flash { position: absolute; inset: 0; opacity: 0; will-change: opacity; }
 
 /* II-2 flatline: static and tearing */
 .ffx-static {
@@ -4469,12 +4480,6 @@ body .console.ffx-thump { animation: ffx-thump 0.45s cubic-bezier(0.2, 0.8, 0.3,
 .ffx-flatline .seg-screen, .ffx-flatline .time-series-screen { animation: ffx-screen-flicker 0.9s steps(1) infinite; }
 /* (steps(1): the filter changes only twice per cycle, cheap) */
 @keyframes ffx-screen-flicker { 0%, 100% { filter: none; } 40% { filter: brightness(0.55) contrast(1.4); } 46% { filter: none; } 80% { filter: brightness(1.3) hue-rotate(40deg); } }
-body .console.ffx-glitch { animation: ffx-glitch 0.26s steps(2); }
-@keyframes ffx-glitch {
-  0% { transform: translateX(-6px) skewX(1.5deg); filter: hue-rotate(60deg) saturate(2) contrast(1.3); clip-path: inset(10% 0 55% 0); }
-  50% { transform: translateX(5px); filter: invert(0.08) hue-rotate(-40deg); clip-path: inset(48% 0 12% 0); }
-  100% { transform: none; filter: none; clip-path: none; }
-}
 
 /* swaying / listing moves the console as one GPU layer instead of repainting it */
 .ffx-oscillation .console, .ffx-drift .console { will-change: translate, rotate; }
@@ -4561,8 +4566,10 @@ body .console.ffx-glitch { animation: ffx-glitch 0.26s steps(2); }
   position: absolute;
   left: var(--bx, 50%);
   top: var(--by, 50%);
-  width: 300vmax;
-  height: 300vmax;
+  /* the mask fades it out well inside its box: 200vmax still covers the room,
+     and the layer is less than half the pixels of a 300vmax one */
+  width: 200vmax;
+  height: 200vmax;
   translate: -50% -50%;
   background: conic-gradient(from 0deg, rgba(255, 40, 20, 0.3), transparent 9%, transparent 50%, rgba(255, 40, 20, 0.3) 50%, transparent 59%);
   /* brightest near the bulb, fading with distance */
@@ -4574,7 +4581,7 @@ body .console.ffx-glitch { animation: ffx-glitch 0.26s steps(2); }
 @keyframes ffx-beacon { to { rotate: 360deg; } }
 
 @media (prefers-reduced-motion: reduce) {
-  .ffx-drift .console, .ffx-oscillation .console, .ffx-haze::after, .ffx-beacon, .ffx-collision .beacon-dome, .ffx-collision .beacon-sweep, .ffx-static, .ffx-grain, .ffx-fumes, .ffx-target { animation: none; }
+  .ffx-drift .console, .ffx-oscillation .console, .ffx-haze::after, .ffx-beacon, .ffx-collision .beacon-bulb::after, .ffx-collision .beacon-sweep, .ffx-static, .ffx-grain, .ffx-fumes, .ffx-target { animation: none; }
 }
 
 
@@ -6059,10 +6066,13 @@ body:not(.cabin-dark) .crew-ghost.working { display: none; }
 .nv-gtile.small .ico { width: 14px; height: 14px; }
 
 /* the market board: one row per good */
+/* Each row (the header too) is its own grid with the SAME tracks: no 'auto'
+   column, or the header's empty action cell sizes it to 0 and every title
+   slides right of its numbers. The action column is a fixed width for that. */
 .nv-mk { display: flex; flex-direction: column; gap: 4px; }
 .nv-mk-row {
   --gc: #ccc;
-  display: grid; grid-template-columns: 30px minmax(120px, 1.3fr) 76px 92px minmax(96px, 1fr) auto; align-items: center; gap: 10px;
+  display: grid; grid-template-columns: minmax(150px, 1.3fr) 76px 92px 92px minmax(96px, 1fr) 172px; align-items: center; column-gap: 10px;
   padding: 5px 8px 5px 6px; border-radius: 4px; border: 1px solid rgba(255, 255, 255, 0.05); border-left: 3px solid color-mix(in srgb, var(--gc) 70%, transparent);
   background: linear-gradient(90deg, color-mix(in srgb, var(--gc) 9%, transparent), transparent 45%), rgba(0, 0, 0, 0.18);
   transition: background 0.15s, border-color 0.15s;
@@ -6090,7 +6100,7 @@ body:not(.cabin-dark) .crew-ghost.working { display: none; }
 .nv-mk-held { color: var(--tube-amber); }
 .nv-mk-held.none { color: #48514d; }
 .nv-mk-best { font-size: 8px; color: #8a958f; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-.nv-mk-act { display: flex; gap: 6px; }
+.nv-mk-act { display: flex; gap: 6px; justify-content: flex-end; }
 .nv-seg { display: inline-flex; border-radius: 3px; overflow: hidden; border: 1px solid #050707; box-shadow: 0 1px 2px rgba(0, 0, 0, 0.6); }
 .nv-btn.seg { border: 0; border-radius: 0; padding: 4px 7px; font-size: 8px; box-shadow: inset 0 1px rgba(255, 255, 255, 0.18); }
 .nv-btn.seg + .nv-btn.seg { border-left: 1px solid rgba(0, 0, 0, 0.6); }
@@ -6556,10 +6566,10 @@ body:not(.cabin-dark) .crew-ghost.working { display: none; }
 .g-grime-note .cn-tape { position: absolute; top: -5px; left: 50%; translate: -50% 0; width: 36px; height: 11px; background: rgba(240, 232, 200, 0.75); }
 
 /* ---- MARKET BOARD, readable: clear columns, plain numerals, profit at a glance -------- */
-.nv-tray .nv-market-box .nv-mk { display: flex; flex-direction: column; gap: 0; }
+.nv-tray .nv-market-box .nv-mk { gap: 0; }
 .nv-tray .nv-market-box .nv-mk-row {
-  display: grid; grid-template-columns: minmax(150px, 1.5fr) 78px 96px 92px minmax(118px, 1.15fr) auto;
-  align-items: center; gap: 12px; padding: 7px 6px; border: 0; border-bottom: 1px solid rgba(240, 238, 225, 0.09); border-radius: 0; border-left: 3px solid transparent;
+  display: grid; grid-template-columns: minmax(150px, 1.5fr) 78px 96px 92px minmax(118px, 1.15fr) 172px;
+  align-items: center; column-gap: 12px; padding: 7px 6px; border: 0; border-bottom: 1px solid rgba(240, 238, 225, 0.09); border-radius: 0; border-left: 3px solid transparent;
 }
 .nv-tray .nv-market-box .nv-mk-row:nth-child(even):not(.nv-mk-head) { background: rgba(255, 255, 255, 0.022); }
 .nv-tray .nv-market-box .nv-mk-row:hover:not(.nv-mk-head) { background: rgba(255, 255, 255, 0.05); }
