@@ -2,9 +2,10 @@
  * NAV drawer: the voyage. A star chart with the ATLAS-VII's route from the
  * home yards out to Meridian, the places on the way, and where the ship is.
  *
- * Every finished shift moves the ship along the route (measured in watches):
- * a normal shift 1, a clean shift 1.25, standing down early 0.5, a failed
- * shift nothing. Passing a waypoint logs the arrival (watch number and date)
+ * The ship moves along the route (measured in watches) while a shift runs,
+ * one watch over a full shift. When it is filed the move is settled: a normal
+ * shift 1, a clean shift 1.25, standing down early the share of the watch
+ * served, a failed shift nothing. Passing a waypoint logs the arrival (watch number and date)
  * and lights the NAV handle until the chart is opened.
  *
  * The voyage lives in its own localStorage key, apart from the career.
@@ -12,7 +13,7 @@
 import { bus, el } from './utils';
 import { sfx } from './sfx';
 import { createSideDrawer } from './sidedrawer';
-import { stats, type ShiftLog } from './shift';
+import { stats, shiftProgress, SHIFT_LENGTH_MS, type ShiftLog } from './shift';
 
 const KEY = 'atlas-vii:voyage:v1';
 const CW = 1000, CH = 600;               // chart viewBox
@@ -59,7 +60,7 @@ interface Voyage { progress: number; arrivals: Arrival[]; unseen: boolean; lastS
 /** How far one shift moves the ship (watches). */
 function advanceOf(s: ShiftLog): number {
   if (s.failed) return 0;
-  if (s.early) return 0.5;
+  if (s.early) return Math.max(0, Math.min(1, s.durationMs / SHIFT_LENGTH_MS));
   const clean = s.total > 0 && s.mistakes === 0 && s.resolved === s.total;
   return clean ? 1.25 : 1;
 }
@@ -91,11 +92,15 @@ function logArrivals(v: Voyage, s: ShiftLog): boolean {
   return arrived;
 }
 
+/** Where the ship is now: the settled voyage plus the running shift's way so far. */
+const shown = () => Math.min(TOTAL, voyage.progress + (shiftProgress() ?? 0));
+
 /** Index of the last waypoint reached, and how far along the next leg (0..1). */
 function position() {
   let i = 0;
-  while (i < ROUTE.length - 1 && voyage.progress >= AT[i + 1]) i++;
-  const f = i >= ROUTE.length - 1 ? 0 : (voyage.progress - AT[i]) / ROUTE[i + 1].leg;
+  const p = shown();
+  while (i < ROUTE.length - 1 && p >= AT[i + 1]) i++;
+  const f = i >= ROUTE.length - 1 ? 0 : (p - AT[i]) / ROUTE[i + 1].leg;
   return { i, f };
 }
 
@@ -236,7 +241,7 @@ export function createNavDrawer(): HTMLElement {
   d.tray.classList.add('nv-tray');
   d.tray.append(el('div', { class: 'side-head' }, [
     el('span', { class: 'side-title', textContent: 'ASTROGATION · VOYAGE CHART' }),
-    el('span', { class: 'side-sub', textContent: 'ATLAS-VII · Atlas Yards to Meridian · every finished watch moves the ship along the route' }),
+    el('span', { class: 'side-sub', textContent: 'ATLAS-VII · Atlas Yards to Meridian · the ship moves along the route as you stand watch' }),
   ]));
   const stage = el('div', { class: 'nv-stage' });
   const card = el('div', { class: 'nv-card' });
@@ -253,12 +258,14 @@ export function createNavDrawer(): HTMLElement {
     ]),
     el('div', { class: 'nv-log-head', textContent: 'PORTS OF CALL' }),
     log,
-    el('div', { class: 'nv-foot', textContent: 'A finished watch moves the ship 1 watch along the route, a clean one 1¼, standing down early ½. A failed watch holds her in place.' }),
+    el('div', { class: 'nv-foot', textContent: 'The ship sails while you stand watch: a full watch moves her 1 watch along the route, a clean one 1¼, standing down early only the share served. A failed watch loses the way made.' }),
   );
 
   const paintHandle = () => d.root.classList.toggle('active', voyage.unseen);
 
   let pinned: number | null = null;
+  let hovered: number | null = null;
+  let rendered = -1;   // progress the chart was last drawn at
   function showCard(i: number | null) {
     if (i == null) { card.classList.remove('show'); return; }
     const w = ROUTE[i];
@@ -266,7 +273,7 @@ export function createNavDrawer(): HTMLElement {
     const { i: at } = position();
     const status = arr
       ? (i ? `Arrived on watch Nº ${String(arr.shiftNo).padStart(3, '0')} · ${new Date(arr.at).toLocaleDateString('en-GB', { day: 'numeric', month: 'short', year: 'numeric' })}` : 'Departed at the start of the voyage')
-      : `${i === at + 1 ? 'Next port' : 'Ahead'} · ${fmtWatches(AT[i] - voyage.progress)} away`;
+      : `${i === at + 1 ? 'Next port' : 'Ahead'} · ${fmtWatches(AT[i] - shown())} away`;
     card.replaceChildren(
       el('div', { class: 'nv-card-kind', textContent: w.kindLabel.toUpperCase() }),
       el('div', { class: 'nv-card-name', textContent: w.name }),
@@ -287,11 +294,11 @@ export function createNavDrawer(): HTMLElement {
   function render() {
     stage.innerHTML = chartSvg();
     stage.append(card);
-    showCard(pinned);
+    showCard(hovered ?? pinned);
     stage.querySelectorAll<SVGGElement>('.nv-pin').forEach((pin) => {
       const i = Number(pin.dataset.i);
-      pin.addEventListener('mouseenter', () => showCard(i));
-      pin.addEventListener('mouseleave', () => showCard(pinned));
+      pin.addEventListener('mouseenter', () => { hovered = i; showCard(i); });
+      pin.addEventListener('mouseleave', () => { hovered = null; showCard(pinned); });
       pin.addEventListener('focus', () => showCard(i));
       pin.addEventListener('blur', () => showCard(pinned));
       pin.addEventListener('click', (e) => { e.stopPropagation(); pinned = pinned === i ? null : i; showCard(pinned ?? i); });
@@ -306,9 +313,11 @@ export function createNavDrawer(): HTMLElement {
       const next = ROUTE[at + 1];
       legLine.textContent = `${ROUTE[at].name} → ${next.name}`;
       legFill.style.width = `${f * 100}%`;
-      eta.textContent = `ARRIVAL AT ${next.name} IN ${fmtWatches(AT[at + 1] - voyage.progress).toUpperCase()}`;
+      eta.textContent = `ARRIVAL AT ${next.name} IN ${fmtWatches(AT[at + 1] - shown()).toUpperCase()}`;
     }
-    total.textContent = `${Math.round((voyage.progress / TOTAL) * 100)}% · ${fmtNum(voyage.progress)} / ${TOTAL} watches`;
+    const p = shown();
+    total.textContent = `${Math.round((p / TOTAL) * 100)}% · ${fmtNum(Math.round(p * 100) / 100)} / ${TOTAL} watches`;
+    rendered = p;
 
     log.replaceChildren(...[...voyage.arrivals].reverse().map((a) => el('li', {}, [
       el('span', { class: 'nv-log-name', textContent: ROUTE[a.i].name }),
@@ -317,7 +326,13 @@ export function createNavDrawer(): HTMLElement {
   }
   stage.addEventListener('click', () => { pinned = null; showCard(null); });
 
+  // on watch: the ship creeps along the chart as the shift runs
+  window.setInterval(() => {
+    if (shiftProgress() !== null && d.isOpen() && Math.abs(shown() - rendered) >= 0.01) render();
+  }, 1000);
+
   bus.on((e) => {
+    if (e.type === 'shift' && e.value === 'started' && d.isOpen()) render();
     if (e.type !== 'shift' || e.value !== 'ended') return;
     const s = stats.shifts()[0];
     if (!s || s.shiftNo <= voyage.lastShift) return;

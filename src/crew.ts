@@ -66,6 +66,7 @@ export interface CrewState {
   rest: number;             // 0..100: crew watches tire them
   request: Request | null;
   away: boolean;            // left the ship
+  asleep?: boolean;         // in their bunk: silent and out of reach, rest coming back
   awayAt?: string;          // the port they left at
   memory?: string;          // a fault you cleared clean while they watched (for chatter)
   embarrassed?: boolean;    // had a bad watch, owes an apology
@@ -118,6 +119,8 @@ export const crew = {
   watch: () => store.watch,
   leftover: () => store.leftover,
   present: () => CREW.filter((c) => !store.crew[c.id].away),
+  /** Aboard and awake: the ones who talk, help and stand watches. */
+  awake: () => CREW.filter((c) => !store.crew[c.id].away && !store.crew[c.id].asleep),
   shiftsSeen: () => store.shiftsSeen,
 };
 
@@ -131,7 +134,7 @@ export function trustLabel(t: number): { label: string; tone: 'good' | 'info' | 
   if (t >= 20) return { label: 'WARY', tone: 'warn' };
   return { label: 'COLD', tone: 'bad' };
 }
-const trusted = (id: CrewId) => !store.crew[id].away && store.crew[id].trust >= 60;
+const trusted = (id: CrewId) => !store.crew[id].away && !store.crew[id].asleep && store.crew[id].trust >= 60;
 const cold = (id: CrewId) => store.crew[id].trust < 20;
 
 function addTrust(id: CrewId, n: number) {
@@ -142,6 +145,7 @@ function addTrust(id: CrewId, n: number) {
 export function crewSay(id: CrewId, text: string, tone: 'good' | 'warn' | 'bad' | 'info') { say(id, text, tone); }
 
 function say(id: CrewId, text: string, tone: 'good' | 'warn' | 'bad' | 'info', delay = 0) {
+  if (store.crew[id].asleep) return;   // asleep: no radio
   const c = crewInfo(id);
   window.setTimeout(() => crewRadio(c.call, c.voice, text, tone, { portrait: portraitSvg(id, 'cr-portrait', true), color: c.color, role: `${c.role.toUpperCase()} · ${c.station}` }), delay);
 }
@@ -179,7 +183,7 @@ const EXPIRED: Record<CrewId, string> = {
 function issueRequests() {
   for (const c of CREW) {
     const s = store.crew[c.id];
-    if (s.away || s.request) continue;
+    if (s.away || s.asleep || s.request) continue;
     s.request = { ...REQUESTS[c.id](s), issuedAt: store.shiftsSeen, expires: store.shiftsSeen + 3 };
   }
 }
@@ -258,6 +262,7 @@ const BICKER: [CrewId, string, CrewId, string][] = [
 ];
 
 function onShiftEnded() {
+  clearHelp();
   const s = stats.shifts()[0];
   if (!s) return;
   store.shiftsSeen = s.shiftNo;
@@ -277,7 +282,7 @@ function onShiftEnded() {
   for (const c of CREW) {
     const st = store.crew[c.id];
     const r = st.request;
-    if (!r || st.away) continue;
+    if (!r || st.away || st.asleep) continue;   // asleep: the clock on it waits
     const met = (r.kind === 'clean' && clean) || (r.kind === 'memory' && memoryThisShift) || (r.kind === 'quiet' && quiet);
     if (met) fulfil(c.id);
     else if (store.shiftsSeen >= r.expires) {
@@ -290,7 +295,7 @@ function onShiftEnded() {
   if (cleanFaults.length) for (const c of CREW) store.crew[c.id].memory = pick(cleanFaults);
 
   // after-shift chatter (after the report has had a moment)
-  const present = crew.present();
+  const present = crew.awake();
   if (present.length) {
     const who = pick(present);
     const lines = AFTER[who.id];
@@ -299,7 +304,7 @@ function onShiftEnded() {
     if (!cold(who.id) && st.memory && !s.failed && Math.random() < 0.35) text = pick(lines.memory).replace('{fault}', st.memory);
     say(who.id, text, s.failed ? 'bad' : clean ? 'good' : 'info', 3500);
     // and now and then two of them bicker (speech bubbles on the CREW board)
-    const b = BICKER.filter(([a, , c]) => !store.crew[a].away && !store.crew[c].away && !cold(a) && !cold(c));
+    const b = BICKER.filter(([a, , c]) => !store.crew[a].away && !store.crew[c].away && !store.crew[a].asleep && !store.crew[c].asleep && !cold(a) && !cold(c));
     if (b.length && Math.random() < 0.35) {
       const [a, la, c, lc] = pick(b);
       bubble(a, la, 6000);
@@ -318,7 +323,167 @@ function onShiftEnded() {
   renderMarks();
 }
 
+/* ---- asking for help --------------------------------------------------------- */
+/*
+ * On shift each crew member can be asked once to patch the hull: they go off
+ * for a while (longer when tired) and come back with a few points of
+ * integrity. Off shift you can send any officer not on watch to repair a part
+ * of the ship (the hull or a station): it uses a part ($12), takes longer and
+ * restores less than doing the job yourself. Either way it tires them, and
+ * cold or exhausted crew say no (asking again later is fine).
+ * A shift's help still under way when it ends is lost; an off-shift job still
+ * under way when your shift starts is called off and its part refunded.
+ */
+export type HelpTarget = 'hull' | CrewId;
+interface Help { t0: number; dur: number; amount: number; timer: number; done: number | null; target: HelpTarget; onShift: boolean; cost: number }
+const helps = new Map<CrewId, Help>();
+export const HELP_COST = 12;
+const HELP_LINES: Record<CrewId, { yes: string; done: string; no: string; tired: string; busy: string }> = {
+  okafor: { yes: 'On it. Grabbing the patch kit.', done: 'Done. You are welcome.', no: 'Fix it yourself, hotshot.', tired: 'I can barely keep my eyes open. Not now.', busy: 'Kind of flying the ship right now.' },
+  holt: { yes: 'Right. Give me a minute with the welder.', done: 'That will hold. Mind you do not crack it again.', no: 'You made the mess. You clean it.', tired: 'I am running on fumes. Ask me later.', busy: 'I have the console. One job at a time.' },
+  rios: { yes: 'Of course! I will see what I can do.', done: 'All done. It should be a little better now.', no: 'I… would rather not, sorry.', tired: 'I am so tired I would make it worse. Sorry.', busy: 'I am on watch, sorry. After my turn?' },
+};
+export const helpTargetName = (t: HelpTarget) => (t === 'hull' ? 'HULL' : crewInfo(t).station);
+const partOf = (t: HelpTarget) => (t === 'hull' ? hull.get() : store.crew[t].condition);
+
+/** A crew member's current (or, on shift, finished) help job: null if none. */
+export function crewHelp(id: CrewId): { working: boolean; left: number; total: number; got: number; target: HelpTarget; onShift: boolean } | null {
+  const h = helps.get(id);
+  if (!h) return null;
+  const base = { total: h.dur, target: h.target, onShift: h.onShift };
+  if (h.done != null) return { ...base, working: false, left: 0, got: h.done };
+  return { ...base, working: true, left: Math.max(0, h.t0 + h.dur - performance.now()), got: 0 };
+}
+
+/** Parts an officer can be sent to repair off shift (not at 100 %). */
+export function helpTargets(): HelpTarget[] {
+  return (['hull', ...CREW.filter((c) => !store.crew[c.id].away).map((c) => c.id)] as HelpTarget[]).filter((t) => partOf(t) < 99.95);
+}
+
+/** Ask a crew member for help: on shift they patch the hull, off shift they repair `target`. */
+export function askForHelp(id: CrewId, target: HelpTarget = 'hull'): boolean {
+  const st = store.crew[id];
+  const onShift = isShiftRunning();
+  const prev = helps.get(id);
+  if (st.away || st.asleep || prev?.done === null) return false;  // gone, asleep, or still on a job
+  if (onShift && prev) return false;                                // once a shift
+  if (!onShift && store.watch.who === id) { say(id, HELP_LINES[id].busy, 'info'); return false; }
+  if (cold(id)) { say(id, HELP_LINES[id].no, 'bad'); return false; }
+  if (st.rest < 15) { say(id, HELP_LINES[id].tired, 'warn'); return false; }
+  if (onShift) target = 'hull';
+  if (partOf(target) >= 99.95) return false;
+  let cost = 0;
+  if (!onShift) {
+    if (!wallet.spend(HELP_COST, 'crew-repair')) return false;
+    cost = HELP_COST;
+  }
+  // on shift: ~20–33 s for ~3–6 % hull; off shift: ~40–60 s for ~2–3.5 % hull or ~6–10 % of a station
+  const dur = onShift ? 20000 + (100 - st.rest) * 150 : 40000 + (100 - st.rest) * 200;
+  const skill = st.rest / 100 + st.trust / 200;                     // 0 … 1.5
+  const amount = onShift ? 2.5 + st.rest / 40 + st.trust / 100 : target === 'hull' ? 2 + skill : 6 + skill * 2.7;
+  st.rest = clamp(st.rest - (onShift ? 12 : 10), 0, 100);
+  const h: Help = { t0: performance.now(), dur, amount, done: null, timer: 0, target, onShift, cost };
+  h.timer = window.setTimeout(() => finishHelp(id, h), dur);
+  helps.set(id, h);
+  sfx.tick();
+  say(id, target === 'hull' || target === id ? HELP_LINES[id].yes : `${HELP_LINES[id].yes} Heading to the ${helpTargetName(target).toLowerCase()}.`, 'info');
+  changed();
+  return true;
+}
+
+function finishHelp(id: CrewId, h: Help) {
+  let got: number;
+  if (h.target === 'hull') got = h.onShift ? hull.patch(h.amount) : hull.repair(h.amount, 'crew');
+  else {
+    const s = store.crew[h.target];
+    const before = s.condition;
+    s.condition = clamp(s.condition + h.amount, 0, 100);
+    got = s.condition - before;
+    if (h.target !== id) addTrust(h.target, 2);                    // a colleague fixed up your station
+  }
+  h.done = Math.round(got * 10) / 10;
+  if (h.done > 0) say(id, `${HELP_LINES[id].done} (+${h.done.toFixed(1)}% ${helpTargetName(h.target).toLowerCase()})`, 'good');
+  if (!h.onShift) helps.delete(id);                                 // off shift: free for the next job
+  changed();
+}
+
+/** Shift over: forget its help. Shift starting: call off the off-shift jobs (parts refunded). */
+function clearHelp() {
+  for (const h of helps.values()) {
+    window.clearTimeout(h.timer);
+    if (h.done === null && h.cost) wallet.add(h.cost, 'crew-repair');
+  }
+  helps.clear();
+}
+
+/* ---- sleep ---------------------------------------------------------------------- */
+/*
+ * Send an officer to their bunk to get their rest back (about 4 minutes from
+ * empty to full, on shift or off). Asleep they are out of reach: no radio, no
+ * requests, no help, no watches. They wake on their own when fully rested;
+ * waking them early costs trust. Someone has to stay up for the watch.
+ */
+const REST_PER_SEC = 0.4;
+const WAKE_TRUST = 8;
+const SLEEP_LINES: Record<CrewId, { night: string; up: string; woken: string }> = {
+  okafor: { night: 'Finally. Wake me if we hit anything interesting.', up: 'Rise and shine! Back in the game.', woken: 'Seriously? I was dreaming about a beach.' },
+  holt: { night: 'About time. Do not touch my tools.', up: 'Right. Slept like a rock. Back to work.', woken: 'This had better be important.' },
+  rios: { night: 'Thank you. Good night, everyone.', up: 'Good morning! I feel so much better.', woken: 'Oh! I… yes, I am up. I am up.' },
+};
+
+/** Why an officer cannot be sent to bed right now, or null if they can. */
+export function sleepBlock(id: CrewId): string | null {
+  const st = store.crew[id];
+  if (st.away) return 'Not aboard.';
+  if (st.asleep) return 'Already asleep.';
+  if (helps.get(id)?.done === null) return 'Busy with a repair.';
+  if (crew.awake().length <= 1) return 'Someone has to stay up for the watch.';
+  return null;
+}
+
+export function sendToSleep(id: CrewId): boolean {
+  if (sleepBlock(id)) return false;
+  say(id, SLEEP_LINES[id].night, 'info');
+  const onWatch = store.watch.who === id;
+  store.crew[id].asleep = true;            // set before the handover, so the watch skips them
+  if (onWatch) rotateWatch();
+  changed();
+  return true;
+}
+
+/** Wake an officer early: they are not pleased. */
+export function wakeUp(id: CrewId): boolean {
+  const st = store.crew[id];
+  if (!st.asleep) return false;
+  st.asleep = false;
+  addTrust(id, -WAKE_TRUST);
+  say(id, SLEEP_LINES[id].woken, 'warn');
+  changed();
+  return true;
+}
+
+let lastRest = 0;
+window.setInterval(() => {
+  const now = performance.now();
+  const dt = lastRest ? (now - lastRest) / 1000 : 0;
+  lastRest = now;
+  let dirty = false;
+  for (const c of CREW) {
+    const st = store.crew[c.id];
+    if (!st.asleep || st.away) continue;
+    const before = st.rest;
+    st.rest = clamp(st.rest + REST_PER_SEC * dt, 0, 100);
+    if (st.rest >= 100) {
+      st.asleep = false;
+      say(c.id, SLEEP_LINES[c.id].up, 'good');
+      dirty = true;
+    } else if (Math.floor(st.rest / 5) !== Math.floor(before / 5)) dirty = true;   // refresh the bars now and then
+  }
+  if (dirty) changed();
+}, 1000);
+
 function onShiftStarted() {
+  clearHelp();
   okaforTookHit = false;
   holtTalked = false;
   riosCalled = false;
@@ -334,7 +499,7 @@ function onShiftStarted() {
   if (store.leftover) queueOpeningFault(store.leftover.fault);
   if (store.watch.events.length) showHandover();
   // someone who had a bad watch owns up
-  const sorry = CREW.find((c) => store.crew[c.id].embarrassed && !store.crew[c.id].away);
+  const sorry = CREW.find((c) => store.crew[c.id].embarrassed && !store.crew[c.id].away && !store.crew[c.id].asleep);
   if (sorry) {
     store.crew[sorry.id].embarrassed = false;
     const lines: Record<CrewId, string> = {
@@ -484,7 +649,7 @@ export function crewBubbles(): ReadonlyMap<CrewId, { text: string; until: number
 }
 function bubble(id: CrewId, text: string, delay = 0, ms = 4800, to?: CrewId) {
   window.setTimeout(() => {
-    if (store.crew[id].away) return;
+    if (store.crew[id].away || store.crew[id].asleep) return;
     bubbles.set(id, { text, until: performance.now() + ms });
     bus.emit({ type: 'crew-bubble', source: id, value: text });
     // and over the ship's intercom, garbled voice and all, so it is heard on the main screen too
@@ -500,7 +665,7 @@ function bubble(id: CrewId, text: string, delay = 0, ms = 4800, to?: CrewId) {
 /** Someone other than the one on watch says something to them. */
 function chime(kind: keyof typeof TALK, f?: FaultInfo, chance = 0.7) {
   const to = store.watch.who;
-  const others = crew.present().filter((c) => c.id !== to && !cold(c.id));
+  const others = crew.awake().filter((c) => c.id !== to && !cold(c.id));
   if (!others.length || Math.random() > chance) return;
   const who = pick(others).id;
   bubble(who, line(kind, who, to, f), 300, undefined, to);
@@ -511,7 +676,7 @@ const nextInLine = (from: CrewId): CrewId => {
   const order = CREW.map((c) => c.id);
   for (let k = 1; k <= order.length; k++) {
     const id = order[(order.indexOf(from) + k) % order.length];
-    if (!store.crew[id].away) return id;
+    if (!store.crew[id].away && !store.crew[id].asleep) return id;
   }
   return from;
 };
@@ -538,7 +703,7 @@ function watchTick() {
   lastWatchTick = now;
   const off = !isShiftRunning() && !cabinPower.on && document.visibilityState === 'visible';
   if (!off || !dt) return;
-  if (store.crew[store.watch.who].away) rotateWatch();
+  if (store.crew[store.watch.who].away || store.crew[store.watch.who].asleep) rotateWatch();
   store.watch.elapsed = (store.watch.elapsed ?? 0) + dt;
   activity.left -= dt;
   if (activity.left > 0) {

@@ -636,6 +636,7 @@
 .g-plate-rev { font-family: 'IM Fell English', var(--font-label); font-style: italic; font-size: 13px; color: var(--ink-soft); }
 
 .g-toc { margin: 0 0 18px; padding: 0; list-style: none; }
+.g-toc-part { margin-bottom: 0; }
 .g-toc-row {
   display: flex;
   align-items: baseline;

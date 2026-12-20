@@ -358,13 +358,14 @@ function chapterGroup(c: Chapter): Group {
 }
 
 function contentsGroup(): Group {
+  // one block per row, so the list can run on from the title page
   const rows = chapters.map((c, i) => `
     <li><button type="button" class="g-toc-row" data-goto="${i + 1}">
       <span class="g-toc-num">${c.numeral}.</span>
       <span class="g-toc-title">${esc(c.title)}</span>
       <span class="g-toc-dots"></span>
       <span class="g-toc-page" data-group="${i + 1}">·</span>
-    </button></li>`).join('');
+    </button></li>`);
   return {
     tab: 'INDEX', tint: '#5a4630', title: 'Contents',
     blocks: [
@@ -381,10 +382,11 @@ function contentsGroup(): Group {
           <div class="g-orders-row"><span>Relink code (II-2)</span><span class="g-toc-dots"></span><em data-order="code"></em></div>
           <div class="g-orders-row"><span>Core coolant loop (III-1)</span><span class="g-toc-dots"></span><em data-order="coolant"></em></div>`,
       },
-      { html: `<h4>Contents</h4><ol class="g-toc">${rows}</ol>` },
+      { keep: true, html: '<h4>Contents</h4>' },
+      ...rows.map((row, i) => ({ html: `<ol class="g-toc${i < rows.length - 1 ? ' g-toc-part' : ''}">${row}</ol>` })),
+      { keep: true, html: '<h4>How to read this manual</h4>' },
       {
-        html: `<h4>How to read this manual</h4>
-          <div class="g-legend">
+        html: `<div class="g-legend">
             <div class="g-legend-row"><span class="g-ctl">MAIN</span><span>A control you operate: button, lever, switch or knob.</span></div>
             <div class="g-legend-row"><span class="g-ins">CORE TEMP</span><span>An instrument you read: gauge, display or lamp.</span></div>
             <div class="g-legend-row stamps">

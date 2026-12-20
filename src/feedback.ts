@@ -100,7 +100,7 @@ let lastCriticalAt = 0;
 
 function radio(who: Who, text: string, tone: 'good' | 'warn' | 'bad' | 'info') {
   // the same radio call as every other crew line: face, colour and role; someone else speaks if they are ashore
-  const aboard = crew.present();
+  const aboard = crew.awake();
   if (!aboard.length) return;
   const id = who !== 'any' && aboard.some((c) => c.id === who) ? who : aboard[Math.floor(Math.random() * aboard.length)].id;
   crewSay(id, text, tone);

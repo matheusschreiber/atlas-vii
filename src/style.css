@@ -3961,6 +3961,7 @@ body {
 .shift-btn.running .sh-rec { color: #ff5a3a; animation: sh-rec 1.2s steps(2, start) infinite; }
 .shift-btn .sh-clock { min-width: 4ch; text-align: right; font-variant-numeric: tabular-nums; }
 .shift-btn.confirm { color: #fff1e8; background: linear-gradient(180deg, #8a1f14, #4a0d08); }
+.shift-btn.done { color: #0c1a10; background: linear-gradient(180deg, #8ef0a8, #3fae66); animation: shift-invite 2s ease-in-out infinite; }
 @keyframes sh-rec { to { visibility: hidden; } }
 
 
@@ -5251,52 +5252,51 @@ body:has(.side-drawer.right.open) .side-drawer.right:not(.open) .side-handle { t
 .cb-btn { padding: 4px 10px; border: 1px solid #050707; border-radius: 3px; background: linear-gradient(180deg, #4d5759, #262e31); box-shadow: inset 0 1px #a2aca7; color: #e8dcc0; font-family: var(--font-mono); font-size: 9px; letter-spacing: 1.5px; cursor: pointer; white-space: nowrap; }
 .cb-btn:hover:not(:disabled) { filter: brightness(1.15); }
 .cb-btn:disabled { opacity: 0.4; cursor: default; }
+.cb-btn.cb-help { color: #0c1a10; background: linear-gradient(180deg, #8ef0a8, #3fae66); box-shadow: inset 0 1px #d8ffe4, 0 0 8px rgba(85, 224, 154, 0.35); }
+.cb-card.asleep .cb-portrait { filter: drop-shadow(0 3px 4px rgba(0, 0, 0, 0.7)) brightness(0.55) saturate(0.4); }
+.cb-zzz { position: absolute; right: -4px; top: -6px; font-size: 14px; font-weight: 700; letter-spacing: 2px; color: #b9c8ff; text-shadow: 0 0 8px rgba(140, 160, 255, 0.8); animation: cb-zzz 2.4s ease-in-out infinite; }
+@keyframes cb-zzz { 50% { transform: translate(3px, -4px); opacity: 0.6; } }
+.cb-btn.cb-wake { color: #fff1e8; background: linear-gradient(180deg, #8a5a14, #4a2d08); }
+.cb-bed { align-self: stretch; display: flex; flex-direction: column; align-items: center; gap: 3px; }
+.cb-btn.cb-sleep { color: #c9d4ff; background: linear-gradient(180deg, #34406a, #1a2140); box-shadow: inset 0 1px #6f7cb0; }
+.cb-job { align-self: stretch; display: flex; flex-direction: column; align-items: center; gap: 5px; padding: 6px 7px; border: 1px solid rgba(85, 224, 154, 0.18); border-radius: 3px; background: rgba(85, 224, 154, 0.04); }
+.cb-job-pick { align-self: stretch; display: flex; gap: 5px; }
+.cb-job-sel { flex: 1; min-width: 0; padding: 3px 4px; border: 1px solid #050707; border-radius: 3px; background: #0b1011; color: #e8dcc0; font-family: var(--font-mono); font-size: 9px; letter-spacing: 0.5px; }
+.cb-help-prog { align-self: stretch; height: 4px; border-radius: 2px; background: #070909; overflow: hidden; }
+.cb-help-prog > span { display: block; height: 100%; background: var(--tube-green); box-shadow: 0 0 6px rgba(85, 224, 154, 0.6); transition: width 0.5s linear; }
 
-/* 2. ship status, live */
-.cb-status-panel { --cc: var(--tube-green); display: flex; flex-direction: column; gap: 7px; padding: 10px 12px; border: 1px solid #070909; border-radius: 3px; background: linear-gradient(180deg, #1c2325, #0d1213); box-shadow: inset 0 1px #4d5759; }
-.cb-status-grid { display: grid; grid-template-columns: 1fr 230px; gap: 12px; align-items: start; }
-.cb-status-main { display: flex; flex-direction: column; gap: 7px; min-width: 0; }
-.cb-control { display: flex; align-items: baseline; flex-wrap: wrap; gap: 4px 10px; }
-.cb-control-who { font-size: 15px; letter-spacing: 2px; color: var(--cc); text-shadow: 0 0 8px color-mix(in srgb, var(--cc) 60%, transparent); }
-.cb-control-time { font-size: 9px; color: #9fb0a8; }
-.cb-integ { display: grid; grid-template-columns: 64px 1fr 48px; gap: 8px; align-items: center; }
-.cb-integ-val { font-size: 12px; color: #e8ede4; text-align: right; }
-.cb-sit { --t: 85, 224, 154; display: grid; grid-template-columns: 74px 1fr; gap: 2px 10px; padding: 6px 8px; border-left: 3px solid rgb(var(--t)); border-radius: 2px; background: rgba(var(--t), 0.07); }
-.cb-sit.tone-warn { --t: 255, 179, 61; }
-.cb-sit.tone-bad { --t: 255, 90, 58; }
-.cb-sit.tone-info { --t: 143, 199, 232; }
-.cb-sit-kind { grid-row: span 2; align-self: center; font-size: 9px; letter-spacing: 2px; color: rgb(var(--t)); text-shadow: 0 0 6px rgba(var(--t), 0.6); }
-.cb-sit.tone-bad .cb-sit-kind, .cb-sit.tone-warn .cb-sit-kind { animation: trig-blink 1.2s ease-in-out infinite; }
-.cb-sit-title { font-size: 12px; letter-spacing: 1px; color: #f0e6cc; }
-.cb-sit-detail { font-size: 9px; color: #9fb0a8; }
-.cb-sit-prog { grid-column: 1 / -1; height: 3px; border-radius: 2px; background: #070909; overflow: hidden; }
-.cb-sit-prog > span { display: block; height: 100%; background: rgb(var(--t)); transition: width 0.5s linear; }
-.cb-shipbox { height: 110px; border-radius: 3px; background: #0a1626; box-shadow: inset 0 0 0 1px rgba(150, 190, 230, 0.15); }
-.cb-ship { display: block; width: 100%; height: 100%; }
-.cb-axis { stroke: rgba(150, 190, 230, 0.12); stroke-dasharray: 3 4; fill: none; }
-.cb-hullline { fill: none; stroke-width: 1.5; stroke-dasharray: 4 3; }
-.cb-hullline.ok { stroke: rgba(85, 224, 154, 0.6); }
-.cb-hullline.warn { stroke: rgba(255, 179, 61, 0.7); }
-.cb-hullline.bad { stroke: rgba(255, 90, 58, 0.8); animation: trig-blink 1s ease-in-out infinite; }
-.cb-sec { stroke-width: 1.2; stroke-linejoin: round; }
-.cb-sec.dim { fill: rgba(120, 200, 240, 0.04); stroke: rgba(150, 210, 240, 0.25); }
-.cb-sec.ok { fill: rgba(85, 224, 154, 0.14); stroke: rgba(85, 224, 154, 0.8); }
-.cb-sec.warn { fill: rgba(255, 179, 61, 0.25); stroke: #ffb33d; }
-.cb-sec.bad { fill: rgba(255, 90, 58, 0.3); stroke: #ff6a4a; animation: trig-blink 1s ease-in-out infinite; }
-.cb-sec.active { stroke-width: 2.4; filter: drop-shadow(0 0 4px rgba(255, 210, 122, 0.8)); }
-.cb-port { fill: #0a1626; stroke: rgba(150, 210, 240, 0.4); stroke-width: 1; }
-.cb-deck-lbl { fill: rgba(160, 195, 225, 0.6); font-size: 8px; letter-spacing: 1px; font-family: var(--font-mono); }
-
-/* 3. watch log */
-.cb-watch { display: flex; flex-direction: column; gap: 5px; }
-.cb-watch-sub { font-size: 9px; color: #7d8882; }
-.cb-log { margin: 0; padding: 0; list-style: none; display: flex; flex-direction: column; gap: 3px; font-size: 10px; color: #cfd8d2; }
-.cb-log li { display: flex; gap: 8px; }
-.cb-log li.tone-bad { color: #ff8a6a; }
-.cb-log li.tone-warn { color: #ffc46b; }
-.cb-log li.cb-log-handover { color: #8fc7e8; }
-.cb-log-t { color: #6d7772; }
-.cb-log-who { min-width: 18px; color: #9fb0a8; }
+/* 2. the ship in 3D, with the crew aboard */
+.cb-shipview { display: flex; flex-direction: column; gap: 6px; }
+.s3 { position: relative; height: 270px; border-radius: 3px; overflow: hidden; background: #05080e; box-shadow: inset 0 0 0 1px rgba(150, 190, 230, 0.15), inset 0 0 40px rgba(0, 0, 0, 0.8); }
+.s3-canvas { position: absolute; inset: 0; width: 100%; height: 100%; cursor: grab; touch-action: none; }
+.s3.dragging .s3-canvas { cursor: grabbing; }
+.s3-layer { position: absolute; inset: 0; pointer-events: none; }
+.s3-hint { position: absolute; right: 8px; bottom: 6px; font-size: 8px; letter-spacing: 1.5px; color: rgba(160, 195, 225, 0.45); pointer-events: none; }
+.s3-head { position: absolute; left: 0; top: 0; width: 0; height: 0; pointer-events: auto; transition: opacity 0.4s, filter 0.4s; }
+.s3-head::after { content: ''; position: absolute; left: -2.5px; top: -2.5px; width: 5px; height: 5px; border-radius: 50%; background: var(--cc); box-shadow: 0 0 6px var(--cc); }
+.s3-face { position: absolute; left: -16px; bottom: 9px; width: 32px; height: 32px; border-radius: 50%; overflow: hidden; border: 2px solid var(--cc); background: #111; box-shadow: 0 2px 6px rgba(0, 0, 0, 0.8), 0 0 10px color-mix(in srgb, var(--cc) 40%, transparent); transition: width 0.3s, height 0.3s, left 0.3s; }
+.s3-face::after { content: ''; position: absolute; left: 50%; top: 100%; width: 1px; height: 9px; background: var(--cc); }
+.s3-img { display: block; width: 100%; height: 100%; }
+.s3-name { position: absolute; left: 0; bottom: 44px; translate: -50% 0; font-size: 8px; letter-spacing: 1.5px; color: #f0e6cc; white-space: nowrap; text-shadow: 0 1px 2px #000, 0 0 4px #000; transition: bottom 0.3s; }
+.s3-tag { position: absolute; left: 0; top: 6px; translate: -50% 0; padding: 1px 5px; border-radius: 2px; background: rgba(5, 8, 14, 0.85); font-size: 7px; letter-spacing: 1px; color: #9fb0a8; white-space: nowrap; opacity: 0; transition: opacity 0.2s; }
+.s3-head:hover .s3-tag, .s3-head.control .s3-tag { opacity: 1; }
+.s3-head.control .s3-face { left: -22px; width: 44px; height: 44px; }
+.s3-head.control .s3-name { bottom: 56px; color: var(--cc); }
+.s3-head.control .s3-tag { color: #ffd27a; border: 1px solid var(--cc); animation: trig-blink 1.6s ease-in-out infinite; }
+.s3-head.behind { opacity: 0.45; filter: grayscale(0.5); }
+.s3-head.asleep .s3-face { filter: brightness(0.5) saturate(0.3); }
+.s3-head.asleep .s3-tag { opacity: 1; color: #b9c8ff; }
+.s3-head.behind .s3-face { box-shadow: none; }
+.s3-you { position: absolute; left: 0; top: 0; width: 0; height: 0; pointer-events: auto; transition: opacity 0.4s; }
+.s3-you::after { content: ''; position: absolute; left: -2.5px; top: -2.5px; width: 5px; height: 5px; border-radius: 50%; background: var(--tube-green); box-shadow: 0 0 6px var(--tube-green); }
+.s3-you-mark { position: absolute; left: -9px; bottom: 12px; width: 18px; height: 18px; rotate: 45deg; border: 2px solid var(--tube-green); background: rgba(85, 224, 154, 0.18); box-shadow: 0 0 10px rgba(85, 224, 154, 0.6); animation: s3-you 1.8s ease-in-out infinite; }
+.s3-you-mark::after { content: ''; position: absolute; left: 100%; top: 100%; width: 1px; height: 9px; rotate: -45deg; transform-origin: 0 0; background: var(--tube-green); }
+@keyframes s3-you { 50% { box-shadow: 0 0 18px rgba(85, 224, 154, 0.95); background: rgba(85, 224, 154, 0.35); } }
+.s3-you-name { position: absolute; left: 0; bottom: 38px; translate: -50% 0; font-size: 9px; letter-spacing: 2px; color: var(--tube-green); white-space: nowrap; text-shadow: 0 0 6px rgba(85, 224, 154, 0.6), 0 1px 2px #000; }
+.s3-you:hover .s3-tag, .s3-you.control .s3-tag { opacity: 1; }
+.s3-you.control .s3-tag { color: var(--tube-green); border: 1px solid var(--tube-green); }
+.s3-you.behind { opacity: 0.45; }
+.s3-head[hidden] { display: none; }
 
 /* crew at work over a tile: steady glow until done (hidden while the cabin is lit) */
 .crew-ghost.working { animation: cg-work 1.6s ease-in-out infinite; }

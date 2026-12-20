@@ -203,6 +203,13 @@ export const hull = {
     setHull(before + amount, reason, true);
     return career.hull - before;
   },
+  /** On-shift patch (a crew member you asked for help). Returns the points restored. */
+  patch(amount: number, reason = 'crew-help'): number {
+    if (!running || failing || amount <= 0) return 0;
+    const before = career.hull;
+    setHull(before + amount, reason);
+    return career.hull - before;
+  },
   /** Off-shift wear (a crew member's slip). Never takes the hull below `floor`. Returns the points lost. */
   wear(amount: number, floor = 15, reason = 'crew'): number {
     if (running || amount <= 0 || career.hull <= floor) return 0;
@@ -287,6 +294,7 @@ let hullAtStart = 100;
 let streak = 0;                        // clean fixes in a row this shift
 let bestStreak = 0;
 let lastTick = 0;
+let timeUp = false;                    // the clock ran out: waiting for the operator to end the shift
 
 const open = (name: Pattern) => records.find((r) => r.name === name && r.outcome === null);
 export const isShiftRunning = () => running;
@@ -363,7 +371,14 @@ function tick() {
   const elapsed = now - startedAt;
   const t = elapsed / SHIFT_MS;
   paintClock(Math.max(0, SHIFT_MS - elapsed));
-  if (elapsed >= SHIFT_MS) { finish(false); return; }
+  if (elapsed >= SHIFT_MS) {
+    if (!timeUp) {
+      timeUp = true;
+      sfx.clunk();
+      bus.emit({ type: 'shift', source: 'shift', value: 'timeup' });
+    }
+    return;
+  }
   if (SHIFT_MS - elapsed < QUIET_END_MS) return;
 
   const live = activeFaults();
@@ -455,6 +470,7 @@ export function startShift() {
   lastName = null;
   failing = false;
   lastTick = 0;
+  timeUp = false;
   hullAtStart = career.hull;
   streak = 0;
   bestStreak = 0;
@@ -478,6 +494,15 @@ function fail() {
   window.setTimeout(() => finish(false, true), BLACKOUT_MS);
 }
 
+/** Length of a full watch, in ms. */
+export const SHIFT_LENGTH_MS = SHIFT_MS;
+
+/** How much of the running shift has passed (0..1), or null with no shift on. */
+export function shiftProgress(): number | null {
+  if (!running) return null;
+  return Math.min(1, (performance.now() - startedAt) / SHIFT_MS);
+}
+
 /** End the shift (time up, the operator stands down early, or the hull failed). */
 export function finish(early: boolean, failed = false) {
   if (!running) return;
@@ -493,12 +518,13 @@ export function finish(early: boolean, failed = false) {
   for (const r of burning) { r.outcome = 'unresolved'; r.endedAt = now; }
   running = false;
   failing = false;
+  timeUp = false;
   window.clearInterval(tickTimer);
   cancelAllFaults();
   for (const r of burning) logFault({ at: Date.now(), name: r.name, mode: 'shift', outcome: 'unresolved', ms: now - r.startedAt, mistakes: r.mistakes, grade: null, pay: 0 });
   document.body.classList.remove('shift-running');
 
-  const report = grade(records, early, now - startedAt, failed);
+  const report = grade(records, early, Math.min(SHIFT_MS, now - startedAt), failed);
   // hull: what this shift cost, then repairs
   report.hullStart = hullAtStart;
   report.damage = Math.round((hullAtStart - career.hull) * 10) / 10;
@@ -681,9 +707,14 @@ export function createShiftButton(): HTMLElement {
   const paint = () => {
     btn.classList.toggle('running', running);
     btn.classList.toggle('confirm', confirming);
+    btn.classList.toggle('done', running && timeUp);
     if (!running) {
       btn.innerHTML = '<span class="sh-icon">▶</span> START SHIFT';
       btn.title = 'Start a 5-minute watch: faults trigger on their own';
+      clockText = null;
+    } else if (timeUp) {
+      btn.innerHTML = '<span class="sh-icon">■</span> END SHIFT';
+      btn.title = 'Watch complete · click to end the shift and file the report';
       clockText = null;
     } else if (confirming) {
       btn.innerHTML = '<span class="sh-icon">■</span> END SHIFT?';
@@ -700,6 +731,7 @@ export function createShiftButton(): HTMLElement {
   btn.addEventListener('click', () => {
     if (failing) return;
     if (!running) { startShift(); return; }
+    if (timeUp) { finish(false); return; }
     if (!confirming) {
       confirming = true;
       sfx.tick();
