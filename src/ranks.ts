@@ -5,7 +5,8 @@
  * Console tiles that only locked faults need stay bolted shut
  * (RESTRICTED) until the rank that needs them.
  *
- * A promotion also pays: a higher pay grade (every fault pays more), a
+ * A promotion also pays: a higher pay grade (tribute and Command's order
+ * rewards pay more; shifts themselves no longer pay), a
  * one-off commission bounty, and a ribbon at each quarter of the way to the
  * next rank so the long climbs have beats.
  *
@@ -17,7 +18,7 @@ export interface Rank {
   title: string;
   xp: number;            // service points needed
   unlocks: Pattern[];    // fault types cleared at this rank
-  pay: number;           // pay grade: multiplies what every fault pays
+  pay: number;           // pay grade: multiplies tribute and order rewards
   bounty: number;        // credits paid once, on commission
 }
 

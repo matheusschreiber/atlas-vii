@@ -262,6 +262,16 @@ function renderFigure(f: Figure): string {
   else if (f.kind === 'ranks') art = ranksFigure();
   else if (f.kind === 'crew') art = `<div class="g-photo g-crew-card">${[['okafor', 'Lt. Okafor', 'Pilot'], ['holt', 'Chief Holt', 'Engineer'], ['rios', 'Dr. Ríos', 'Science']]
     .map(([id, n, r]) => `<span class="g-crew">${portraitSvg(id as any, 'g-crew-face')}<b>${n}</b><em>${r}</em></span>`).join('')}</div>`;
+  else if (f.kind === 'grime') art = `<div class="g-photo g-grime-card">
+      <div class="g-grime-panel">
+        <span class="g-grime-gauge"><i></i></span>
+        <span class="crew-mark scorch g-grime-scorch"></span>
+        <span class="crew-mark coffee g-grime-coffee"></span>
+        <span class="g-grime-wipe">WIPE</span>
+        <span class="g-grime-cursor">➤</span>
+        <span class="g-grime-note"><span class="cn-tape"></span>Sorry. Spiked the bus. Reset it. · H.</span>
+      </div>
+    </div>`;
   else art = ledsFigure(f.leds);
   return `<figure class="g-fig g-fig-${f.kind}">${art}<figcaption>${rich(f.caption)}</figcaption></figure>`;
 }

@@ -6,6 +6,7 @@
  *  - crew radio chatter: praise after a clean fix, a sharp word after a
  *    sloppy one, a shout when a fault goes CRITICAL or a streak breaks
  */
+import { logRadio, type RadioChannel } from './radiolog';
 import { bus, el } from './utils';
 import { sfx } from './sfx';
 import { MEMORY_BONUS, formatCredits, info, type ClearedFault } from './shift';
@@ -108,7 +109,7 @@ function radio(who: Who, text: string, tone: 'good' | 'warn' | 'bad' | 'info') {
 
 type Tone = 'good' | 'warn' | 'bad' | 'info';
 /** Who is talking: a face for the header, their colour, and who they are talking to. */
-export interface RadioOpts { portrait?: string; color?: string; to?: string; role?: string }
+export interface RadioOpts { portrait?: string; color?: string; to?: string; role?: string; channel?: RadioChannel; noLog?: boolean }
 interface RadioCall { name: string; pitch: number; text: string; tone: Tone; opts: RadioOpts }
 const radioQueue: RadioCall[] = [];
 let radioBusy = false;
@@ -118,6 +119,7 @@ let radioBusy = false;
  * Calls queue up and play one after another, so a reply never cuts off the line it answers.
  */
 export function crewRadio(name: string, pitch: number, text: string, tone: Tone, opts: RadioOpts = {}) {
+  if (!opts.noLog) logRadio({ name, text, tone, channel: opts.channel ?? 'general', color: opts.color, to: opts.to });
   radioQueue.push({ name, pitch, text, tone, opts });
   while (radioQueue.length > 4) radioQueue.shift();   // a backlog drops its oldest chatter
   if (!radioBusy) nextCall();

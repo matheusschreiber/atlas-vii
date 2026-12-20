@@ -1,14 +1,17 @@
 /**
- * STATS drawer: the service record, a leather logbook of four ruled pages
- * that turn like the manual's: 1 overall standing (rank, a pay-per-shift
+ * STATS drawer: the service record, a leather logbook of five ruled pages
+ * that turn like the manual's: 1 overall standing (rank, a points-per-shift
  * chart and grouped totals), 2 a summary (form and a
- * record per fault type), 3 the shifts, 4 the faults (both scroll).
+ * record per fault type), 3 the shifts, 4 the faults (both scroll),
+ * 5 the ledger: every credit in and out, and the profit of each trade run.
  */
 import { bus, el } from './utils';
 import { createSideDrawer } from './sidedrawer';
 import { CATALOG, formatCredits, hull, info, service, stats, wallet, type FaultLog, type ShiftLog } from './shift';
 import { RANKS, insigniaSvg, requiredRank, ribbonsInBand, titleCase } from './ranks';
 import { createPageTurner } from './pageturn';
+import { campaign, type LedgerEntry } from './campaign';
+import { good, planet } from './sector';
 
 const secs = (ms: number) => `${Math.round(ms / 1000)} s`;
 const mmss = (ms: number) => { const s = Math.round(ms / 1000); return `${Math.floor(s / 60)}:${String(s % 60).padStart(2, '0')}`; };
@@ -42,7 +45,7 @@ function shiftRows(list: readonly ShiftLog[]): HTMLTableRowElement[] {
   return list.map((s) => {
     const tr = el('tr', { className: s.failed ? 'failed' : s.early ? 'early' : '' });
     const hullNote = s.hullStart != null && s.hullEnd != null ? ` · hull ${s.hullStart.toFixed(0)}% → ${s.hullEnd.toFixed(0)}% after repairs` : '';
-    tr.title = `Fault pay ${formatCredits(s.basePay)} + grade bonus ${formatCredits(s.bonusPay)}${s.failed ? ' · HULL BREACH, shift failed' : s.early ? ' · stood down early' : ''}${hullNote}`;
+    tr.title = `${s.pay ? `Fault pay ${formatCredits(s.basePay)} + grade bonus ${formatCredits(s.bonusPay)}` : `${s.points ?? 0} service points`}${s.failed ? ' · HULL BREACH, shift failed' : s.early ? ' · stood down early' : ''}${hullNote}`;
     tr.append(
       cell(`Nº ${String(s.shiftNo).padStart(3, '0')}`),
       cell(when(s.at), 'st-dim'),
@@ -53,7 +56,7 @@ function shiftRows(list: readonly ShiftLog[]): HTMLTableRowElement[] {
       cell(s.avgResponseMs == null ? '—' : secs(s.avgResponseMs), 'st-r'),
       cell(s.failed ? 'breach' : `−${Number(s.damage).toFixed(1)}%`, `st-r${s.failed || s.damage >= 25 ? ' st-bad' : ''}`),
       cell(mmss(s.durationMs) + (s.early ? '*' : ''), 'st-r st-dim'),
-      cell(formatCredits(s.pay), 'st-r st-pay'),
+      cell(s.points != null ? `+${s.points}` : '—', 'st-r st-pay'),
     );
     return tr;
   });
@@ -78,6 +81,66 @@ function faultRows(list: readonly FaultLog[]): HTMLTableRowElement[] {
 }
 
 const GRADE_ORDER = ['S', 'A', 'B', 'C', 'D', 'F'];
+
+/* ---- page 5: the ledger ---------------------------------------------------------- */
+const LEDGER_KIND: Record<LedgerEntry['kind'], string> = {
+  buy: 'BOUGHT', sell: 'SOLD', black: 'BLACK MKT', seized: 'SEIZED', fine: 'FINE', tribute: 'TRIBUTE',
+  colonize: 'FLAG', order: 'ORDERS', upgrade: 'UPGRADE', grant: 'GRANT',
+};
+function ledgerPage(): HTMLElement[] {
+  const list = campaign.ledger();
+  if (!list.length) return [el('div', { class: 'st-empty', textContent: 'No credits in or out yet. Buy something cheap at a port (NAV · N) and sell it where it is wanted.' })];
+  // profit per run (a run: from one departure to the next)
+  const runs = new Map<number, { run: number; spent: number; took: number; profit: number; from: string; to: string }>();
+  for (const e of [...list].reverse()) {
+    if (e.kind !== 'buy' && e.kind !== 'sell' && e.kind !== 'black') continue;
+    const r = runs.get(e.run) ?? { run: e.run, spent: 0, took: 0, profit: 0, from: '', to: '' };
+    if (e.kind === 'buy') { r.spent -= e.amount; if (!r.from && e.planet) r.from = planet(e.planet).name; }
+    else { r.took += e.amount; r.profit += e.profit ?? 0; if (e.planet) r.to = planet(e.planet).name; }
+    runs.set(e.run, r);
+  }
+  const runRows = [...runs.values()].filter((r) => r.took > 0).reverse().slice(0, 8);
+  const trade = list.filter((e) => e.kind === 'sell' || e.kind === 'black');
+  const profit = trade.reduce((a, e) => a + (e.profit ?? 0), 0);
+  const tribute = list.filter((e) => e.kind === 'tribute').reduce((a, e) => a + e.amount, 0);
+  const orders = list.filter((e) => e.kind === 'order').reduce((a, e) => a + e.amount, 0);
+  const lost = list.filter((e) => e.kind === 'seized' || e.kind === 'fine').reduce((a, e) => a - e.amount, 0);
+  const out: HTMLElement[] = [
+    el('div', { class: 'st-remarks' }, [
+      el('p', { textContent: `Trade profit ${formatCredits(profit)} on ${trade.length} sale${trade.length === 1 ? '' : 's'} · tribute ${formatCredits(tribute)} · orders ${formatCredits(orders)}${lost ? ` · lost to customs ${formatCredits(lost)}` : ''}.` }),
+    ]),
+  ];
+  if (runRows.length) {
+    const t = el('table', { class: 'st-table st-runs' });
+    const tr = el('tr');
+    ['RUN', 'BOUGHT AT', 'SOLD AT', 'SPENT', 'TOOK', 'PROFIT'].forEach((h, i) => tr.append(el('th', { textContent: h, className: i >= 3 ? 'st-r' : '' })));
+    t.append(el('thead', {}, [tr]), el('tbody', {}, runRows.map((r) => {
+      const row = el('tr');
+      row.append(cell(`Nº ${r.run}`), cell(r.from || '—', 'st-dim'), cell(r.to || '—', 'st-dim'), cell(formatCredits(r.spent), 'st-r'), cell(formatCredits(r.took), 'st-r'), cell(`${r.profit >= 0 ? '+' : '−'}${formatCredits(Math.abs(r.profit))}`, `st-r ${r.profit >= 0 ? 'st-pay' : 'st-bad'}`));
+      return row;
+    })));
+    out.push(el('div', { class: 'st-runs-wrap' }, [el('h4', { class: 'st-group-h', textContent: 'Profit per run' }), t]));
+  }
+  const rows = list.map((e) => {
+    const tr = el('tr', { className: e.amount < 0 ? 'out' : 'in' });
+    tr.title = e.note ?? '';
+    tr.append(
+      cell(when(e.at), 'st-dim'),
+      cell(LEDGER_KIND[e.kind], 'st-mode'),
+      cell(e.good ? `${e.qty ?? ''} ${good(e.good).name.toLowerCase()}`.trim() : e.note ?? '', 'st-name'),
+      cell(e.planet ? planet(e.planet).name : '—', 'st-dim'),
+      cell(e.profit != null ? `${e.profit >= 0 ? '+' : '−'}${formatCredits(Math.abs(e.profit))}` : '', `st-r ${(e.profit ?? 0) >= 0 ? 'st-pay' : 'st-bad'}`),
+      cell(`${e.amount >= 0 ? '+' : '−'}${formatCredits(Math.abs(e.amount))}`, `st-r ${e.amount >= 0 ? 'st-pay' : 'st-bad'}`),
+    );
+    return tr;
+  });
+  const t = el('table', { class: 'st-table st-ledger' });
+  const tr = el('tr');
+  ['WHEN', 'ENTRY', 'WHAT', 'WHERE', 'PROFIT', 'CREDITS'].forEach((h, i) => tr.append(el('th', { textContent: h, className: i >= 4 ? 'st-r' : '' })));
+  t.append(el('thead', {}, [tr]), el('tbody', {}, rows));
+  out.push(el('div', { class: 'st-scroll' }, [t]));
+  return out;
+}
 
 /** Page 2: recent form, a few handwritten remarks, and the record per fault type. */
 function summary(shifts: readonly ShiftLog[], faults: readonly FaultLog[]): HTMLElement[] {
@@ -152,6 +215,7 @@ export function createStatsBoard(): HTMLElement {
     { key: 'summary', title: 'Summary', sub: 'Recent form and your record on each fault', tab: 'SUMMARY' },
     { key: 'shifts', title: 'Shifts', sub: 'Every watch you stood · newest first', tab: 'SHIFTS' },
     { key: 'faults', title: 'Faults', sub: 'Every fault you cleared or lost · newest first', tab: 'FAULTS' },
+    { key: 'ledger', title: 'Ledger', sub: 'Every credit in and out · the trade log', tab: 'LEDGER' },
   ] as const;
   let current = 0;
   const stack = el('div', { class: 'guide-stack st-leaves' });
@@ -263,19 +327,19 @@ export function createStatsBoard(): HTMLElement {
     return el('div', { class: 'st-honours' }, [ribbons, el('span', { class: 'st-hon-k', textContent: 'COMMISSIONS' }), seals]);
   }
 
-  /** Bar chart, inked on the page: pay for each of the last shifts, oldest on the left. */
+  /** Bar chart, inked on the page: service points for each of the last shifts, oldest on the left. */
   function payChart(shifts: readonly ShiftLog[]): HTMLElement {
     const N = 12;
-    const list = shifts.slice(0, N).reverse();
+    const list = shifts.slice(0, N).reverse().map((x) => ({ ...x, pay: x.points ?? 0 }));
     const head = el('div', { class: 'st-chart-head' }, [
-      el('span', { class: 'st-chart-t', textContent: 'Pay per shift' }),
+      el('span', { class: 'st-chart-t', textContent: 'Service points per shift' }),
       el('span', { class: 'st-chart-s', textContent: list.length ? `last ${list.length}` : '' }),
     ]);
     if (!list.length) return el('div', { class: 'st-chart' }, [head, el('div', { class: 'st-chart-empty', textContent: 'Your first shift will be charted here.' })]);
     const max = Math.max(1, ...list.map((x) => x.pay));
     const avg = list.reduce((a, x) => a + x.pay, 0) / list.length;
     const plot = el('div', { class: 'st-plot' });
-    const avgLine = el('div', { class: 'st-avg' }, [el('span', { textContent: `avg ${formatCredits(avg)}` })]);
+    const avgLine = el('div', { class: 'st-avg' }, [el('span', { textContent: `avg ${Math.round(avg)}` })]);
     avgLine.style.bottom = `${(avg / max) * 100}%`;
     plot.append(avgLine);
     const labels = el('div', { class: 'st-xlabels' });
@@ -283,8 +347,8 @@ export function createStatsBoard(): HTMLElement {
       const bar = el('div', { class: `st-bar${x.failed ? ' failed' : ''}${x.pay === max ? ' top' : ''}` });
       bar.style.height = `${Math.max(2, (x.pay / max) * 100)}%`;
       bar.style.setProperty('--i', String(i));
-      bar.title = `Shift Nº ${String(x.shiftNo).padStart(3, '0')} · ${when(x.at)} · grade ${x.grade ?? '—'} · ${formatCredits(x.pay)}${x.failed ? ' · hull breach' : ''}`;
-      bar.append(el('span', { class: 'st-bar-v', textContent: x.failed ? 'breach' : formatCredits(x.pay) }));
+      bar.title = `Shift Nº ${String(x.shiftNo).padStart(3, '0')} · ${when(x.at)} · grade ${x.grade ?? '—'} · ${x.pay} service points${x.failed ? ' · hull breach' : ''}`;
+      bar.append(el('span', { class: 'st-bar-v', textContent: x.failed ? 'breach' : String(x.pay) }));
       plot.append(el('div', { class: 'st-col' }, [bar]));
       labels.append(el('div', { class: 'st-xl' }, [
         el('span', { className: `st-grade g-${x.grade && x.grade !== '—' ? x.grade : 'none'}`, textContent: x.grade ?? '✕' }),
@@ -339,13 +403,14 @@ export function createStatsBoard(): HTMLElement {
       ]),
     ]));
     bodies[1].replaceChildren(...summary(shifts, faults));
-    bodies[2].replaceChildren(table(['SHIFT', 'WHEN', 'GRADE', 'SOLVED', 'ERRORS', 'STREAK', 'AVG', 'HULL', 'LENGTH', 'PAY'], shiftRows(shifts), 'No shifts yet. Press Start Shift in the top bar.'));
+    bodies[2].replaceChildren(table(['SHIFT', 'WHEN', 'GRADE', 'SOLVED', 'ERRORS', 'STREAK', 'AVG', 'HULL', 'LENGTH', 'POINTS'], shiftRows(shifts), 'No shifts yet. Press Start Shift in the top bar.'));
     bodies[3].replaceChildren(table(['CODE', 'FAULT', 'GRADE', 'MODE', 'ERRORS', 'TIME', 'WHEN', 'PAY'], faultRows(faults), 'No faults cleared yet.'));
+    bodies[4].replaceChildren(...ledgerPage());
     bodies.forEach((b, i) => { const sc = b.querySelector('.st-scroll'); if (sc) sc.scrollTop = keep[i]; });
   }
 
   // keep it live while it is open
-  bus.on((e) => { if ((e.type === 'stats' || e.type === 'wallet' || e.type === 'hull' || e.type === 'xp' || e.type === 'rank-filed') && d.isOpen()) render(); });
+  bus.on((e) => { if ((e.type === 'stats' || e.type === 'wallet' || e.type === 'hull' || e.type === 'xp' || e.type === 'rank-filed' || e.type === 'ledger') && d.isOpen()) render(); });
   showOnly(current);
   render();
   return d.root;

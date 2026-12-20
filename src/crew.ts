@@ -141,13 +141,31 @@ function addTrust(id: CrewId, n: number) {
   store.crew[id].trust = clamp(store.crew[id].trust + n, 0, 100);
 }
 
+/**
+ * The crew's opinion of how hard you push for the Directorate (campaign.ts):
+ * trust moves for each officer named, and those with a line say it, one after
+ * another. Officers who left the ship are not asked.
+ */
+export function crewOpinion(changes: Partial<Record<CrewId, number>>, lines: Partial<Record<CrewId, string>> = {}, delay = 2500) {
+  let k = 0;
+  for (const c of CREW) {
+    const n = changes[c.id];
+    const st = store.crew[c.id];
+    if (n == null || st.away) continue;
+    addTrust(c.id, n);
+    const line = lines[c.id];
+    if (line) say(c.id, cold(c.id) && n >= 0 ? pick(COLD_LINES[c.id]) : line, n > 0 ? 'good' : n < 0 ? 'warn' : 'info', delay + k++ * 4200);
+  }
+  changed();
+}
+
 /** A radio line from a crew member, with their face (used by feedback.ts for the after-fix chatter). */
-export function crewSay(id: CrewId, text: string, tone: 'good' | 'warn' | 'bad' | 'info') { say(id, text, tone); }
+export function crewSay(id: CrewId, text: string, tone: 'good' | 'warn' | 'bad' | 'info', delay = 0) { say(id, text, tone, delay); }
 
 function say(id: CrewId, text: string, tone: 'good' | 'warn' | 'bad' | 'info', delay = 0) {
   if (store.crew[id].asleep) return;   // asleep: no radio
   const c = crewInfo(id);
-  window.setTimeout(() => crewRadio(c.call, c.voice, text, tone, { portrait: portraitSvg(id, 'cr-portrait', true), color: c.color, role: `${c.role.toUpperCase()} · ${c.station}` }), delay);
+  window.setTimeout(() => crewRadio(c.call, c.voice, text, tone, { portrait: portraitSvg(id, 'cr-portrait', true), color: c.color, role: `${c.role.toUpperCase()} · ${c.station}`, channel: 'crew' }), delay);
 }
 
 /* ---- requests -------------------------------------------------------------- */
@@ -325,7 +343,8 @@ function onShiftEnded() {
 
 /* ---- asking for help --------------------------------------------------------- */
 /*
- * On shift you can ask for help once (one crew member, once a shift) to patch
+ * On shift you can ask any awake officer for help, as often as they have the rest for
+ * (each ask of the same officer that shift tires them more), to patch
  * the hull: they go off
  * for a while (longer when tired) and come back with a few points of
  * integrity. Off shift you can send any officer not on watch to repair a part
@@ -356,8 +375,11 @@ export function crewHelp(id: CrewId): { working: boolean; left: number; total: n
   return { ...base, working: true, left: Math.max(0, h.t0 + h.dur - performance.now()), got: 0 };
 }
 
-/** On shift: has someone already been asked to patch the hull this shift? */
-export const shiftHelpUsed = () => [...helps.values()].some((h) => h.onShift);
+/** On shift: how many times each officer has patched the hull this shift, and what the last patch got. */
+const shiftHelps = new Map<CrewId, { times: number; last: number }>();
+export const shiftHelpsBy = (id: CrewId) => shiftHelps.get(id) ?? { times: 0, last: 0 };
+/** Rest a hull patch on shift costs: more each time you ask the same officer. */
+export const shiftHelpRest = (id: CrewId) => 12 + 6 * shiftHelpsBy(id).times;
 
 /** Parts an officer can be sent to repair off shift (not at 100 %). */
 export function helpTargets(): HelpTarget[] {
@@ -370,10 +392,9 @@ export function askForHelp(id: CrewId, target: HelpTarget = 'hull'): boolean {
   const onShift = isShiftRunning();
   const prev = helps.get(id);
   if (st.away || st.asleep || prev?.done === null) return false;  // gone, asleep, or still on a job
-  if (onShift && shiftHelpUsed()) return false;                     // once a shift, whoever you ask
   if (!onShift && store.watch.who === id) { say(id, HELP_LINES[id].busy, 'info'); return false; }
   if (cold(id)) { say(id, HELP_LINES[id].no, 'bad'); return false; }
-  if (st.rest < 15) { say(id, HELP_LINES[id].tired, 'warn'); return false; }
+  if (st.rest < (onShift ? Math.max(15, shiftHelpRest(id)) : 15)) { say(id, HELP_LINES[id].tired, 'warn'); return false; }
   if (onShift) target = 'hull';
   if (partOf(target) >= 99.95) return false;
   let cost = 0;
@@ -385,7 +406,7 @@ export function askForHelp(id: CrewId, target: HelpTarget = 'hull'): boolean {
   const dur = onShift ? 20000 + (100 - st.rest) * 150 : 40000 + (100 - st.rest) * 200;
   const skill = st.rest / 100 + st.trust / 200;                     // 0 … 1.5
   const amount = onShift ? 2.5 + st.rest / 40 + st.trust / 100 : target === 'hull' ? 2 + skill : 6 + skill * 2.7;
-  st.rest = clamp(st.rest - (onShift ? 12 : 10), 0, 100);
+  st.rest = clamp(st.rest - (onShift ? shiftHelpRest(id) : 10), 0, 100);
   const h: Help = { t0: performance.now(), dur, amount, done: null, timer: 0, target, onShift, cost };
   h.timer = window.setTimeout(() => finishHelp(id, h), dur);
   helps.set(id, h);
@@ -407,7 +428,8 @@ function finishHelp(id: CrewId, h: Help) {
   }
   h.done = Math.round(got * 10) / 10;
   if (h.done > 0) say(id, `${HELP_LINES[id].done} (+${h.done.toFixed(1)}% ${helpTargetName(h.target).toLowerCase()})`, 'good');
-  if (!h.onShift) helps.delete(id);                                 // off shift: free for the next job
+  if (h.onShift) { const r = shiftHelpsBy(id); shiftHelps.set(id, { times: r.times + 1, last: h.done }); }
+  helps.delete(id);                                                  // free for the next job
   changed();
 }
 
@@ -418,6 +440,7 @@ function clearHelp() {
     if (h.done === null && h.cost) wallet.add(h.cost, 'crew-repair');
   }
   helps.clear();
+  shiftHelps.clear();
 }
 
 /* ---- sleep ---------------------------------------------------------------------- */
@@ -662,7 +685,7 @@ function bubble(id: CrewId, text: string, delay = 0, ms = 4800, to?: CrewId) {
     crewRadio(c.call, c.voice, text, 'info', {
       portrait: portraitSvg(id, 'cr-portrait', true), color: c.color,
       to: listener ? crewInfo(listener).call : undefined,
-      role: `${c.role.toUpperCase()} · ${c.station}`,
+      role: `${c.role.toUpperCase()} · ${c.station}`, channel: 'crew',
     });
   }, delay);
 }
@@ -768,6 +791,7 @@ function endSituation(f: FaultInfo, freeze: boolean, ms: number, cheers = 0) {
       ev.hull = -hull.wear(rand(0.4, 0.8), 15);
       ev.text += ' · dozed off halfway';
       ev.tone = 'bad';
+      addMark(tile, 'scorch');
       me.embarrassed = true;
     }
     if (Math.random() < 0.5 && wallet.spend(5, 'crew:holt')) { ev.credits = -5; ev.text += ' · used parts'; }
@@ -902,7 +926,11 @@ let ghostRaf = 0;
 function trackGhosts() {
   for (const [glow, tile] of ghosts) {
     if (!glow.isConnected) { ghosts.delete(glow); continue; }
+    // write only when the tile actually moved: a style write every frame costs a layout every frame
     const r = tile.getBoundingClientRect();
+    const key = `${r.left}|${r.top}|${r.width}|${r.height}`;
+    if (glow.dataset.at === key) continue;
+    glow.dataset.at = key;
     glow.style.transform = `translate(${r.left}px, ${r.top}px)`;
     glow.style.width = `${r.width}px`;
     glow.style.height = `${r.height}px`;
@@ -929,17 +957,48 @@ function ghost(tileId: string, who: CrewId, text: string, tone: WatchEvent['tone
 }
 
 /* ---- marks and notes ------------------------------------------------------ */
+/*
+ * A mark never takes clicks itself (it would block the controls under it).
+ * Instead, bringing the pointer over one shows a small WIPE tab beside it;
+ * clicking the tab wipes the mark off the panel.
+ */
 function renderMarks() {
-  document.querySelectorAll('.crew-mark').forEach((m) => m.remove());
+  document.querySelectorAll('.crew-mark, .crew-mark-wipe').forEach((m) => m.remove());
   for (const m of store.marks) {
     const tile = document.querySelector<HTMLElement>(`.dash > .tile[data-tile-id="${m.tile}"]`);
     if (!tile) continue;
     const d = el('div', { class: `crew-mark ${m.kind}` });
     d.style.left = `${m.x}%`; d.style.top = `${m.y}%`;
     d.style.rotate = `${m.r}deg`;
-    tile.append(d);
+    const wipe = el('button', { class: 'crew-mark-wipe', type: 'button', textContent: 'WIPE', title: m.kind === 'scorch' ? 'Wipe the scorch mark off' : 'Wipe the coffee ring off' });
+    wipe.style.left = `${m.x}%`; wipe.style.top = `${m.y}%`;
+    wipe.addEventListener('click', (e) => {
+      e.stopPropagation();
+      const i = store.marks.indexOf(m);
+      if (i < 0) return;
+      store.marks.splice(i, 1);
+      save();
+      sfx.tick();
+      wipe.remove();
+      d.classList.add('wiping');
+      d.addEventListener('animationend', () => d.remove(), { once: true });
+    });
+    tile.append(d, wipe);
   }
 }
+// show a mark's WIPE tab while the pointer is over the mark (or the tab)
+let markRaf = 0;
+window.addEventListener('pointermove', (e) => {
+  if (markRaf || !store.marks.length) return;
+  markRaf = requestAnimationFrame(() => {
+    markRaf = 0;
+    document.querySelectorAll<HTMLElement>('.crew-mark:not(.wiping)').forEach((d) => {
+      const r = d.getBoundingClientRect();
+      const near = e.clientX > r.left - 8 && e.clientX < r.right + 40 && e.clientY > r.top - 8 && e.clientY < r.bottom + 24;
+      (d.nextElementSibling as HTMLElement | null)?.classList.toggle('near', near);
+    });
+  });
+}, { passive: true });
 
 let notesBox: HTMLElement | null = null;
 function renderNotes() {

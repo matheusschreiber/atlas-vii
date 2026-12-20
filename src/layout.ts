@@ -38,6 +38,7 @@ const DEFAULTS: Item[] = [
   { id: 'AUX LINK', x: 21, y: 6, w: 3, h: 10 },
   { id: 'STATUS', x: 17, y: 16, w: 7, h: 3 },
   { id: 'SIGNAL TRACE', x: 17, y: 19, w: 7, h: 8 },
+  { id: 'RADIO LOG', x: 0, y: 27, w: 10, h: 11 },
 ];
 
 let dash: HTMLElement;
@@ -114,6 +115,20 @@ function fit(tile: HTMLElement) {
   const H = tile.clientHeight - parseFloat(cs.paddingTop) - parseFloat(cs.paddingBottom);
   if (W <= 0 || H <= 0) return;
   balance(body, W, H);
+  // Sections marked data-fit="width" (scrolling lists, like the radio log) take their zoom from the
+  // tile's width alone and fill its height exactly: their content scrolls instead of shrinking.
+  const byWidth = body.querySelector<HTMLElement>(':scope > [data-fit="width"]');
+  if (byWidth) {
+    const natural = Number(byWidth.dataset.fitWidth) || 280;
+    const s = Math.max(0.75, Math.min(1.7, W / natural));
+    body.style.zoom = String(s);
+    body.style.setProperty('--tile-zoom', String(s));
+    body.style.width = `${W / s}px`;
+    body.style.minHeight = '';
+    body.style.height = `${H / s}px`;
+    return;
+  }
+  body.style.height = '';
   // Sections marked .fill-tile stretch to the tile's full height once scaled.
   const stretch = body.querySelector(':scope > .fill-tile') !== null;
   body.style.minHeight = '';

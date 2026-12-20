@@ -15,6 +15,7 @@ import { sfx } from './sfx';
 import { RANKS, insigniaSvg, titleCase, unlocksAt } from './ranks';
 import { formatCredits, info, isShiftRunning, service } from './shift';
 import { crewRadio } from './feedback';
+import { emblemSvg } from './leaders';
 
 export const CAPTAIN = 'CAPT. A. MAREN';
 
@@ -35,15 +36,16 @@ export function certificate(rank: number, at: number | null, shiftNo: number | n
   seal.innerHTML = insigniaSvg(rank);
   const u = unlocksAt(rank);
   const perks: string[] = [
-    `Pay grade ×${r.pay.toFixed(2)}: every fault cleared on shift pays more.`,
+    `Pay grade ×${r.pay.toFixed(2)}: tribute and Command’s order rewards pay more.`,
     `Commission bounty of ${formatCredits(r.bounty)}, paid.`,
   ];
   if (u.faults.length) perks.push(`Cleared for ${u.faults.map((n) => `${info(n).code} ${info(n).label.toLowerCase()}`).join(', ')}.`);
   if (u.tiles.length) perks.push(`The ${u.tiles.join(' & ')} panel${u.tiles.length > 1 ? 's are' : ' is'} unbolted.`);
   return el('div', { class: 'cm-cert' }, [
-    el('div', { class: 'cm-line', textContent: 'ATLAS-VII · DEEP HAUL SERVICE' }),
+    el('div', { class: 'cm-line', textContent: 'THE DIRECTORATE · FLEET SERVICE · ATLAS-VII' }),
+    Object.assign(el('span', { class: 'cm-emblem' }), { innerHTML: emblemSvg('directorate') }),
     el('div', { class: 'cm-title', textContent: 'Commission' }),
-    el('p', { class: 'cm-text', textContent: 'By order of the Captain, the operator of the ATLAS-VII is hereby promoted to the rank of' }),
+    el('p', { class: 'cm-text', textContent: 'By order of the Captain, in the name of the Director, the operator of the ATLAS-VII is hereby promoted to the rank of' }),
     el('div', { class: 'cm-rank', textContent: titleCase(r.title) }),
     seal,
     el('ul', { class: 'cm-perks' }, perks.map((p) => el('li', { textContent: p }))),
@@ -51,6 +53,7 @@ export function certificate(rank: number, at: number | null, shiftNo: number | n
       el('span', { class: 'cm-given', textContent: `Given aboard${shiftNo ? `, watch Nº ${String(shiftNo).padStart(3, '0')}` : ''} · ${dateText(at)}` }),
       el('span', { class: 'cm-sign' }, [el('span', { class: 'cm-sig', textContent: 'A. Maren' }), el('span', { class: 'cm-sig-k', textContent: 'CAPTAIN' })]),
     ]),
+    el('span', { class: 'cm-motto', textContent: 'Order. Supply. Unity.' }),
   ]);
 }
 
@@ -66,7 +69,7 @@ export function initPromotion() {
     open = true;
     const c = service.commissions().find((x) => x.rank === rank);
     sfx.promotion();
-    crewRadio(CAPTAIN, 120, CAPTAIN_LINES[rank] ?? 'Congratulations. Your commission is on the desk.', 'good', { role: 'Captain · ATLAS-VII', to: 'OPERATOR' });
+    crewRadio(CAPTAIN, 120, CAPTAIN_LINES[rank] ?? 'Congratulations. Your commission is on the desk.', 'good', { role: 'Captain · ATLAS-VII', to: 'OPERATOR', channel: 'general' });
 
     const overlay = el('div', { class: 'cm-overlay' });
     const cert = certificate(rank, c?.at ?? Date.now(), c?.shiftNo ?? null);

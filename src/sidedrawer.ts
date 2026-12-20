@@ -33,10 +33,17 @@ export function createSideDrawer(o: {
   root.append(tray, handle);
 
   let opened = false;
+  // Shut away: once the drawer has slid off screen its contents stop rendering and animating
+  // (they would otherwise keep costing frames while nobody can see them).
+  let shutTimer = 0;
+  root.classList.add('shut');
   const setOpen = (v: boolean) => {
     if (v === opened) return;
     if (v && isEditingLayout()) return;   // edit mode: tabs are put away so the tiles' edges stay reachable
     opened = v;
+    window.clearTimeout(shutTimer);
+    if (v) root.classList.remove('shut');
+    else shutTimer = window.setTimeout(() => { if (!opened) root.classList.add('shut'); }, 600);
     root.classList.toggle('open', v);
     root.setAttribute('aria-hidden', String(!v));
     sfx.slide(v);

@@ -28,7 +28,8 @@ export type Figure =
   | { kind: 'radar'; contacts: { angle: number; range: number; lit?: boolean; hostile?: boolean }[]; caption: string }
   | { kind: 'leds'; leds: { label: string; color: 'red' | 'amber' | 'green' | 'blue'; blink?: 'slow' | 'fast' }[]; caption: string }
   | { kind: 'ranks'; caption: string }
-  | { kind: 'crew'; caption: string };
+  | { kind: 'crew'; caption: string }
+  | { kind: 'grime'; caption: string };
 
 export interface Entry {
   id: string;
@@ -129,6 +130,24 @@ export const chapters: Chapter[] = [
           caption: 'Fig. 2b: Normal sweep, one contact lit.',
         },
         note: 'Running dark? Switch the radar off. An active sweep can be seen from far away.',
+      },
+      {
+        id: 'console-cleaning',
+        code: 'I-6',
+        title: 'Keeping the Console Clean',
+        symptoms: [
+          'When a crew member botches a fault on their watch, the console shows it: a *scorch mark* where something arced, a *coffee ring* where somebody set a mug down in the panic, a *taped note* with their excuse.',
+          'The marks do no harm to the ship, but they sit right over the instruments. A scorch across a gauge face is a needle you might misread.',
+        ],
+        figure: { kind: 'grime', caption: 'Fig. 2c: A scorched panel, a coffee ring, and the WIPE tab.' },
+        steps: [
+          'Bring the pointer over the *scorch mark* or *coffee ring*. A small [WIPE] tab appears beside it.',
+          'Click [WIPE]. The mark is rubbed off the panel for good.',
+          'For a *taped note*, read it first (it may tell you what they left half done), then click the note to peel it off.',
+          'Clean up between watches. The panel holds up to *twelve* marks and *four* notes, so the oldest go first once it fills.',
+        ],
+        never: 'Do not wipe a panel in the middle of a fault. Clean up when the trace is calm.',
+        note: 'Fewer marks means a steadier crew. Keep them rested and trusting you (chapter VI), and they slip less.',
       },
     ],
   },
@@ -345,7 +364,7 @@ export const chapters: Chapter[] = [
           caption: 'Fig. 12: Contact in the upper half: dive under it.',
         },
         steps: [
-          'Switch [RADAR PWR] on.',
+          'If the radar is dark, switch [RADAR PWR] on. Already running? Go straight to the next step.',
           'Engage [SCAN] to lock the contact. Brackets close around it.',
           'Disengage [AUTOPILOT] to take manual control.',
           'Raise [RCS] to *80* or above for the manoeuvring thrusters.',
@@ -441,10 +460,10 @@ export const chapters: Chapter[] = [
         code: 'V-1',
         title: 'Service Points',
         symptoms: [
-          'Every fault you clear on shift scores points: about *100* for a caution and *200* for a critical.',
-          'A quick fix scores up to half as much again. Every wrong control costs *30*.',
+          'Every fault you clear on shift scores points: about *160* for a caution and *320* for a critical.',
+          'A quick fix scores up to half as much again. Every wrong control costs *50*.',
           'A clean streak multiplies the score, up to *2×*. One mistake breaks the streak.',
-          'Clear a fault *from memory*, without opening this manual while it runs, and it scores and pays a quarter more.',
+          'Clear a fault *from memory*, without opening this manual while it runs, and it scores a quarter more.',
           'A failed shift (hull breach) banks only *half* its points. Unsolved faults score nothing.',
           'Training runs from the Triggers tab score no points.',
         ],
@@ -476,13 +495,13 @@ export const chapters: Chapter[] = [
         code: 'V-4',
         title: 'Promotions & Pay',
         symptoms: [
-          'Every rank has a *pay grade*: each fault you clear on shift pays that much more, from *×1.00* as a Cadet to *×1.80* as a Commander.',
+          'Watches draw *no pay* in Directorate service: money comes from trade (chapter VII). Every rank has a *pay grade* that multiplies your planets’ *tribute* and Command’s *order rewards*, from *×1.00* as a Cadet to *×1.80* as a Commander.',
           'A promotion pays a one-off *commission bounty*, from *$150* for Operator to *$1,200* for Commander.',
           'After the report, the *Captain* calls you on the radio and lays your *commission* on the desk. *FILE IN LOGBOOK* to wear the new insignia and unbolt the newly cleared panels.',
           'On the way to each rank you earn a *ribbon* at every quarter: *25 %*, *50 %* and *75 %*. Each pays a small bonus and inks a tick on your rank label.',
           'Your ribbons and filed commissions are kept on the first page of the Stats book.',
         ],
-        note: 'Criticals pay more than cautions, and the pay grade multiplies both. The harder faults that come with a rank are where the money is.',
+        note: 'A higher rank does not make a watch pay, but it makes every planet you hold worth more to you.',
       },
     ],
   },
@@ -565,7 +584,7 @@ export const chapters: Chapter[] = [
         symptoms: [
           '*On shift*, each officer\'s card in the CREW drawer shows *ASK FOR HELP* in place of their requests.',
           'Asked, they go off to *patch the hull*: about *20 s* when rested, up to about *33 s* when tired. The card counts down, and on the ship view they walk out to the hull.',
-          'When they finish they radio in and integrity rises by about *3 to 6 %*: more when they are rested and trust you. You can ask for help *once a shift*: only one officer, so choose who.',
+          'When they finish they radio in and integrity rises by about *3 to 6 %*: more when they are rested and trust you. You can ask as often as you like, any awake officer, one job at a time each: but every ask tires them (*12* rest, then *6* more each time you go back to the same officer that shift).',
           '*Off shift*, send any officer who is not on watch to repair a part of the ship: pick the *HULL* or a *station* under *ASK TO REPAIR* and press *ASK*. Each job uses a part (*$12*).',
           'An off-shift job takes about *40 to 60 s* and restores about *2 to 3.5 %* hull or *6 to 10 %* of a station. Your own work in the REPAIRS drawer does more; theirs leaves you free. One job at a time per officer.',
           'Every job costs them some *rest*. A *cold* officer, or one nearly out of rest, says no. A refusal costs nothing: try again later.',
@@ -576,8 +595,116 @@ export const chapters: Chapter[] = [
     ],
   },
   {
-    id: 'controls',
+    id: 'directorate',
     numeral: 'VII',
+    title: 'The Directorate',
+    tab: 'REGIME',
+    tint: '#7a2a24',
+    intro: 'The ATLAS-VII flies for *the Directorate*. Three rival dictatorships want the same sixteen planets of the Corvane Sector. Every port you land on can be brought under the Directorate’s banner. Open the *NAV* drawer on the right edge (key *N*) for the sector chart, the market and your orders.',
+    entries: [
+      {
+        id: 'regime-rivals',
+        code: 'VII-1',
+        title: 'The Regimes',
+        symptoms: [
+          '*The Directorate* (red): Director Ilse Varga. Order. Supply. Unity. Its planets trade with you about *5 %* in your favour.',
+          '*The Iron Junta* (olive): Marshal Corvin Drach. Military, aggressive, fast to take planets. A *15 %* tariff; *luxuries* are contraband.',
+          '*The Lumen Synod* (violet): Hierarch Oriel Vance. Slow to convert a planet, slow to lose one. *Refuses to trade* with the Directorate; *arms* are contraband.',
+          '*The Halvard Cartel* (cyan): Chairwoman Sela Morrow. Fast ships, buys big worlds quickly. A *25 %* tariff on everything.',
+          'Every planet on the chart wears its regime’s colour; the arc around it is its *loyalty*. A planet whose ring flickers between two colours is being *pressed* by another regime’s ship.',
+        ],
+        note: 'The chart moves on its own: rival fleets fly their lanes while you play, at full speed on shift and slower off it. It stands still while you are away from the console.',
+      },
+      {
+        id: 'regime-sailing',
+        code: 'VII-2',
+        title: 'Plotting a Course',
+        symptoms: [
+          'In port, click a neighbouring planet on the chart (or pick a lane under *LANES OUT*) to plot the next lane. The number on a lane is how many watches it takes.',
+          'Start a shift to sail. A full watch moves the ship *1* watch along, a clean one *1¼*, standing down early the share served, a failed one nothing.',
+          'Off shift the crew keeps her sailing at a *third* of your pace (one watch of lane every 15 minutes at the console), and brings her into port if she gets there first. They do not cast off on their own: that waits for your shift.',
+          'Under way, between shifts, *COME ABOUT* turns the ship back.',
+        ],
+        never: 'Do not start a shift without a course plotted unless you mean to hold at port: the ship will not move.',
+      },
+      {
+        id: 'regime-regions',
+        code: 'VII-2a',
+        title: 'Know Your Waters',
+        symptoms: [
+          'Most watches are calm. When trouble comes, it is often the *place* that brings it.',
+          '*Asteroid belts*: hull strikes and collisions. *Gas giants*: radiation, and heat in the core. *Nebulae*: drift and resonance.',
+          '*Relays* and *fortified moons* flood the bands: dropouts. *Frontier moons* freeze the fuel lines. *Foundry worlds* overheat the core.',
+          'Busy *stations* and *yards* bring traffic. *Settled worlds* are calm, and the middle of a long lane (1½ watches or more), *deep space*, is the quietest place there is.',
+          'The crew calls out the place as you enter it, and again when its trouble breaks out. The shift report lists the waters you crossed.',
+        ],
+        note: 'Read the chapter for the place you are sailing into before the watch, not during it.',
+      },
+      {
+        id: 'regime-contested',
+        code: 'VII-3',
+        title: 'Contested Space',
+        severity: 'caution',
+        symptoms: [
+          'A lane touching a rival’s planet runs through *their space* (dashed in their colour). It is often the short way to their worlds.',
+          'On a watch there, faults come *faster*, and ambushes (*COLLISION*) and jamming (*FLATLINE*) are far more likely.',
+          'Patrols may board you and seize *contraband*. A *failed* watch in rival space costs the Directorate a planet.',
+        ],
+        never: 'Do not fly contested lanes on a weak hull.',
+      },
+      {
+        id: 'regime-trade',
+        code: 'VII-4',
+        title: 'Trade',
+        symptoms: [
+          'Each planet sells some goods cheaply (▼) and pays well for others (▲). Buy where it is cheap, sell where it is wanted.',
+          'Every unit you sell drives the local price down, and every unit you buy drives it up. Prices also drift between watches, and *shortages* spike them.',
+          'The hold has *4 slots* of *10 units*. Directorate ports sell an *expanded hold* and *cold storage* for fragile goods.',
+          'Hull hits on shift damage the cargo, a breach badly. *Fragile* goods (medicine, luxuries) pay most and suffer most. Damaged goods sell for less.',
+          'The market board shows the best sale price you know of elsewhere. Hold *Halcyon Relay* and you hear every market in the sector.',
+        ],
+        note: 'Every purchase, sale and fine is kept in the ledger, the last page of the Stats book, with the profit of each run.',
+      },
+      {
+        id: 'regime-contraband',
+        code: 'VII-5',
+        title: 'Contraband',
+        severity: 'caution',
+        symptoms: [
+          'Goods a regime bans can only be sold in its space on the *black market* (✶), for about twice what they are worth.',
+          'Their customs search the hold when you dock, and their patrols board you on their lanes. What they find is *seized*, with a fine.',
+        ],
+        never: 'Do not let Chief Holt find out you are smuggling.',
+      },
+      {
+        id: 'regime-colonize',
+        code: 'VII-6',
+        title: 'Planting the Flag',
+        symptoms: [
+          'Docked at a planet that is not the Directorate’s, *PLANT THE FLAG* wins it over.',
+          '*By aid*: dearer, and it needs two officers who trust you (*40+*). The planet joins willingly (loyalty *72*).',
+          '*By force*: cheaper, and two officers who are not cold will do, but it costs hull, needs *40 %* of it to start, and the planet resents you (loyalty *38*).',
+          'Either way it needs *supplies* (credits) and a good record: your last watch not failed, or the last three for a rival’s planet. A rival’s planet costs more, the more loyal it is.',
+          'Lt. Okafor loves the glory, Chief Holt just wants the ship in one piece, Dr. Ríos is uneasy about all of it. Their trust follows how you do it.',
+        ],
+      },
+      {
+        id: 'regime-holding',
+        code: 'VII-7',
+        title: 'Holding Planets',
+        symptoms: [
+          'Every *3* watches, the Directorate’s planets pay *tribute*: credits, and parts that patch a little hull.',
+          'Loyalty slips a little every watch, faster on planets you have not visited, and faster still on those taken by force. Docking there shows the flag.',
+          'At zero loyalty a planet *rebels*. A rival ship pressing on it wears loyalty down until it changes hands.',
+          'Command sends *orders*: take a planet before a rival does, a supply run, or a garrison drop. They pay well, and lapse if left too long.',
+        ],
+        never: 'Do not let the Directorate fall to a single planet. When every rival has fallen, the sector is yours.',
+      },
+    ],
+  },
+  {
+    id: 'controls',
+    numeral: 'VIII',
     title: 'Control Reference',
     tab: 'CONTROLS',
     tint: '#33506e',

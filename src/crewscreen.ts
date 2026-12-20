@@ -1,7 +1,8 @@
 /**
  * CREW WATCH screen: a green phosphor display that shows who has the
- * console right now, how long their watch has left, what they are working on
- * and who is next. On your shift it shows you and the shift clock.
+ * console right now, how long their watch has left, what they are working on,
+ * and how far the ship is from her destination. On your shift it shows you and
+ * the shift clock. (Who is next on watch is on the CREW tab.)
  *
  * It runs off the emergency bus, so it stays lit while the cabin is dark
  * (which is exactly when the crew has the watch).
@@ -12,6 +13,8 @@ import { activeFaults } from './faults';
 import { WATCH_MS, crew, crewActivity, crewInfo } from './crew';
 import { repairStatus } from './repairs';
 import { refitTiles } from './layout';
+import { CREW_SAIL_S, campaign, shipPosition } from './campaign';
+import { laneBetween, lenText, planet } from './sector';
 
 const mmss = (ms: number) => { const s = Math.max(0, Math.ceil(ms / 1000)); return `${String(Math.floor(s / 60)).padStart(2, '0')}:${String(s % 60).padStart(2, '0')}`; };
 /** A text progress bar, e.g. ▰▰▰▰▱▱▱▱. */
@@ -24,8 +27,15 @@ export function crewWatchScreen(): HTMLElement {
   const timeBar = el('div', { class: 'ws-row ws-bar' });
   const now = el('div', { class: 'ws-now' });
   const nowBar = el('div', { class: 'ws-row ws-bar ws-nowbar' });
-  const next = el('div', { class: 'ws-row ws-next' });
-  const screen = el('div', { class: 'watch-screen fill-tile', role: 'status', ariaLive: 'off' } as any, [head, who, where, timeBar, now, nowBar, next]);
+  // the voyage: a little route drawing (origin ── ship ── destination) and a readout under it
+  const vFrom = el('span', { class: 'wsv-end from' });
+  const vTo = el('span', { class: 'wsv-end to' });
+  const vDone = el('span', { class: 'wsv-done' });
+  const vShip = el('span', { class: 'wsv-ship', textContent: '▶' });
+  const vTrack = el('span', { class: 'wsv-track' }, [vDone, vShip]);
+  const vInfo = el('div', { class: 'wsv-info' });
+  const voyage = el('div', { class: 'ws-voyage' }, [el('div', { class: 'wsv-route' }, [vFrom, vTrack, vTo]), vInfo]);
+  const screen = el('div', { class: 'watch-screen fill-tile', role: 'status', ariaLive: 'off' } as any, [head, who, where, timeBar, now, nowBar, voyage]);
 
   // a short, wide tile lays the screen out in columns instead of one tall stack
   const watchShape = () => {
@@ -56,7 +66,6 @@ export function crewWatchScreen(): HTMLElement {
       if (f) { const fi = info(f); set(now, `NOW ▸ SOLVING ${fi.label} · ${fi.code}`); state = fi.severity === 'critical' ? 'bad' : 'warn'; }
       else set(now, 'NOW ▸ STANDING BY');
       set(nowBar, '');
-      set(next, `NEXT ▸ ${crewInfo(act.who).call}`);
     } else {
       const c = crewInfo(act.who);
       set(head, `● ON WATCH        LEFT ${mmss(act.watchLeft)}`);
@@ -83,7 +92,29 @@ export function crewWatchScreen(): HTMLElement {
         set(now, left ? `NOW ▸ ALL QUIET · ${info(left.fault).label} WAITS FOR YOU` : 'NOW ▸ ALL QUIET');
         set(nowBar, '');
       }
-      set(next, `NEXT ▸ ${crewInfo(act.next).call}`);
+    }
+    // how close the ship is to where she is going (the crew sails her slower than you do)
+    const pos = shipPosition();
+    const short = (id: Parameters<typeof planet>[0]) => planet(id).name.toUpperCase();
+    if (pos.at) {
+      const c = campaign.ship().course;
+      const lane = c ? laneBetween(pos.at, c) : null;
+      set(vFrom, `◉ ${short(pos.at)}`);
+      set(vTo, c ? `${short(c)} ○` : '· · ·');
+      vDone.style.width = '0%'; vShip.style.left = '0%';
+      voyage.dataset.mode = 'port';
+      set(vInfo, c && lane ? `IN PORT · ${lenText(lane.len)} SHIFT${lane.len === 1 ? '' : 'S'} OF LANE · CASTS OFF NEXT SHIFT` : 'IN PORT · NO COURSE PLOTTED');
+    } else {
+      const f = Math.max(0, Math.min(1, pos.progress / pos.len));
+      const left = Math.max(0, pos.len - pos.progress);
+      set(vFrom, `○ ${short(pos.from!)}`);
+      set(vTo, `${short(pos.to!)} ◉`);
+      vDone.style.width = `${f * 100}%`; vShip.style.left = `${f * 100}%`;
+      voyage.dataset.mode = onShift ? 'you' : 'crew';
+      const pct = `${Math.round(f * 100)}%`;
+      set(vInfo, left < 0.02 ? `${pct} · ARRIVING` : onShift
+        ? `${pct} · ${left.toFixed(1)} SHIFT${left.toFixed(1) === '1.0' ? '' : 'S'} TO GO · FULL SPEED`
+        : `${pct} · ETA ${mmss(left * CREW_SAIL_S * 1000)} · CREW PACE`);
     }
     screen.dataset.state = state;
   }

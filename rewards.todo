@@ -1,0 +1,113 @@
+Reward system — what is left to do
+
+  Shifts @medium:
+    ☐ Occasionally overlap two faults (the shift controller only starts one at a time)
+    ☐ Shift types: calm patrol, storm (more faults, double pay), inspection (an officer grades you)
+    ☐ Per-shift objectives on the watch orders slip ("Clear a RESONANCE under 15 s", "No manual this shift", "Finish with hull ≥ 90 %") for bonus credits
+    ☐ Promotion exam: reaching the points for a rank unlocks a special shift you must pass to get it
+    ☐ Endless "overtime" after the timer: pay keeps climbing until the first mistake
+
+  Comparisons — "am I getting better?" @high:
+    ☐ Report card deltas against your last shift and your best ("avg response 9.1 s ▼ 2.3 s, new best!"), green / red arrows
+    ☐ Par times per fault printed in the manual ("Fleet standard: 18 s"); beating par shows on the stamp ("UNDER PAR")
+    ☐ A duty board of fictional operators ranked around you, that you climb as your career grows ("You passed Ens. Okafor")
+    ☐ "New record" moment: the old personal best struck through in the manual and the new one written beside it
+    ☐ A handful of meaningful commendations ("Hull strike cleared with zero errors", "Five criticals in one shift"); no achievement spam
+
+  Quartermaster — credits that buy something @high:
+    ☐ QUARTERMASTER drawer (key Q): a requisition form with stamped prices, a "funds after purchase" line and a SIGN & SEND button; delivery at the next port
+    ☐ Stores (used up): spare fuse $60 (forgives one mistake), coffee ration $25 (+10 s grace on the first fault), hull patch kit $45 (+6 % hull), crew care package $35 (+20 rest)
+    ☐ Upgrades (bought once): reinforced plating $400 (hull hits −10 %), better welder $250, fault annunciator $500 (names the faulty module for 2 s), padded chair $150
+    ☐ Cabin cosmetics: lamp colours $80, brass / walnut / enamel trims $200, a desk mug, a crew photo on the bezel, a ship's cat on the warmest tile
+    ☐ Rank-gated shelves: each promotion unlocks a catalog page
+    ☐ A personal locker to keep what you buy and earn
+    ☐ Insurance / bonus pay for long streaks
+    ☐ Running costs: port fees ($30–80), wages for a cold officer ($10 a shift), the emergency patch after a breach ($150, still free today)
+    ☐ Debt only for the emergency patch: while in debt the catalog is locked and the credits show red
+    ☐ The ledger: a Stats book page listing every credit in and out
+    ☐ Manual: a "Pay & Requisitions" entry in the Ranks chapter
+
+  In port — things to do at each stop (a "GO ASHORE" section on the NAV port card, only while docked) @medium:
+    ☐ Kestrel Station (market, fuel, parts): spare fuse, coffee ration, crew care package
+    ☐ The Shoals (salvage): salvage plating $90 (+8 % hull), a "mystery crate" $40 (random item or junk)
+    ☐ Varna (fuel skimming): free fuel but a slow start next watch, or $50 to skip it; radiation shielding $300
+    ☐ Halcyon Relay (comms): a call home for one officer $30 (+trust), a weather report $45 (next shift's first fault shown)
+    ☐ Odessa Drift (survey data): sell Ríos's survey data, recalibrated sensors $200 (drift / resonance start gentler)
+    ☐ Thule Outpost (repairs, provisions): drydock repairs at half price ($4 a point), restock before the last leg
+    ☐ Meridian (journey's end): spend what's left on cabin cosmetics
+    ☐ Shore leave: send one officer ashore (full rest and +trust, but no help or watches until the next shift)
+    ☐ Port repairs: faster and cheaper than the REPAIRS drawer, only where a port offers repairs
+    ☐ Limited stock per stop (one of each), so you have to choose
+    ☐ Crew requests for something only one port sells ("pick me up a part at Kestrel")
+    ☐ Bought items shown on the console (mug, fuse tray, plating) and listed as "IN THE HOLD" on the port card
+    ☐ Decide: shop between ports by mail order (slower, dearer)? Does a stalled ship mean more time to shop or extra fees?
+
+  Voyage @medium:
+    ☐ Arrival as an event: the console's planetary view turns to the new place (radio chirp, chart stamp and port card already done)
+    ☐ Promotions line up with ports: reaching a station is where the ceremony happens
+    ☐ Regions flavour the shifts: belts bring HULL STRIKE and COLLISION, a gas giant brings RADIATION, deep space is quiet
+    ☐ A cargo contract: the hold carries supplies for the Meridian colony; bad shifts damage it, and the delivery pays out at the end by how much survived
+    ☐ A deadline: the colony runs short; an ETA vs deadline on the NAV chart, a bonus for arriving early, and colony radio calls that grow more urgent
+    ☐ Route choices: forks on the chart (a safe long way vs a risky short cut through the Shoals or the Drift), so the trip is planned, not just endured
+    ☐ A story thread to follow: a strange signal first heard at Halcyon Relay, a new clue at each port, answered only at Meridian
+    ☐ Crew stories tied to ports: Holt's daughter at Thule, Okafor's old rival at Kestrel, Ríos's research finished in the Drift; each a short scene and a trust boost
+    ☐ Letters from home at relays and stations: a few lines from family, a new photo for the desk (ties into the Cockpit view)
+    ☐ A "crossing" shift at the hard legs (the Shoals, Varna): one special, tougher watch with its own reward and a stamp on the chart
+    ☐ Each port leaves something permanent: a module upgrade, a new desk keepsake, a postcard in a voyage passport (one stamp per port, a collection to complete)
+    ☐ A real ending at Meridian: a landing shift, an ending screen with the voyage summary (watches, grades, cargo, crew who stayed), the title "Captain"
+    ☐ New voyage afterwards: a longer, harder route with new ports, keeping rank, keepsakes and crew; a record for the fastest voyage to beat
+    ☐ Delivery network (in the spirit of Death Stranding's order board): the NAV tab becomes a whole sector map, not one fixed line; many ports joined by possible lanes, most still uncharted
+    ☐ The current run is a delivery: a contract from one port to another (cargo, pay, deadline, how fragile it is); the lane it follows is drawn bold, the others faint
+    ☐ A contract board at each port: when you dock, pick the next delivery from 2–4 offers (short and safe, long and rich, urgent, fragile); that sets the next route
+    ☐ Plan the journey: choose between lanes to the same port (shorter through a belt or nebula with its hazards, or longer and quiet); the chart shows watches, hazards and pay for each
+    ☐ Charting the map: lanes and ports you have flown are inked in; new ports appear as you reach their neighbours, so the map fills in as you play
+    ☐ Port standing: every delivery raises your standing with the port it serves; higher standing unlocks better contracts, shop items and a keepsake from that port
+    ☐ Cargo condition counts: hull hits and failed shifts damage the cargo; the pay and the port's standing depend on how it arrives
+    ☐ The long goal: Meridian is far across the map; deliveries are how you earn the way there, and chain into bigger contracts that reach it
+
+  Visible progression on the console @medium:
+    ☐ The cabin evolves with rank: worn, flickering panels for a Cadet; clean, better-lit panels for a Chief
+    ☐ Wear-and-tear you earned: scratches near controls you use a lot, a coffee ring, notes on the bezel with your best times
+    ☐ Service hash marks on a nameplate (one per 10 shifts)
+
+  Cockpit view — a home screen with the front window and a desk @medium:
+    ☐ New "cockpit" view as the home screen: the ship's front window on top, the desk and cabin below; the current button dashboard stays as it is
+    ☐ Front window in real 3D (three.js, ~150 KB, the project's first dependency): drifting starfield, the planet or station nearby, the odd comet
+    ☐ Click the console on the desk to zoom into the current dashboard; a back button or Esc zooms out again
+    ☐ Desk items drawn flat (SVG / CSS) in the illustrated style, not 3D models: mug, family photos, framed commissions, uniform patch, ship's cat
+    ☐ Performance: pause the 3D scene entirely while on the dashboard, cap the pixel ratio, stop when the tab is hidden, no CSS blur / filters over the window
+    ☐ During a shift (option A, preferred): starting a shift zooms into the dashboard and keeps you there; the cockpit is the off-shift place, with an alarm light on the desk
+    ☐ Or decide option B instead: step back to the cockpit mid-shift, with faults showing there too (beacon flashing, the window shaking, smoke)
+    ☐ The planet in the window follows the NAV chart, and changes on arrival (the "arrival as an event" item in Voyage)
+    ☐ Quartermaster and port purchases appear on the desk; filed commissions hang framed on the wall
+    ☐ The cabin gets cleaner and better lit with rank (ties into Visible progression)
+    ☐ First step: a rough prototype of the window scene and the zoom in and out, to check performance before building the desk
+
+  Dictatorship story lore — conquer the sector, planet by planet @idea:
+    ✔ The premise: the ATLAS-VII is one ship of a regime's fleet (the Directorate?); every port you land on can be brought under its banner @done(26-12-20)
+    ✔ "Colonize" on landing: a planet's population is won over to the regime (propaganda, supplies, a garrison); a choice made from the NAV port card while docked @done(26-12-20)
+    ✔ Rival regimes: 2–3 other dictators hold their own planets, each with a name, a colour, a leader portrait and a style (military junta, theocracy, corporate cartel) @done(26-12-20)
+    ✔ Galaxy map by regime: the NAV map shows every planet tinted with the regime it supports; contested planets flicker between colours @done(26-12-20)
+    ✔ Rival fleets on the map: other ships fly their own routes in real time; you see their lanes, where they are heading, and which planets they are taking @done(26-12-20)
+    ✔ Your regime has a fleet too: several ships, AI-flown, with you as one of them; the Directorate sends orders ("Take Varna before the Cartel does") @done(26-12-20)
+    ✔ Small sector, not a galaxy: about 12–20 planets, so taking all of it is reachable over a long campaign @done(26-12-20)
+    ✔ Holding planets: each colonized planet pays tribute (credits, parts) every few shifts, but can rebel if neglected or if a rival leans on it @done(26-12-20)
+    ✔ How colonizing costs you: it takes supplies (credits), loyal crew, and a good shift record; a failed shift in a rival's space can lose a planet @done(26-12-20)
+    ✔ Contested lanes: flying through a rival's space is riskier (more faults, ambushes such as COLLISION or jamming FLATLINE), but the short cut to their planets @done(26-12-20)
+    ✔ The crew has opinions: Okafor loves the glory, Holt just wants the ship in one piece, Ríos is uneasy about it; their trust shifts with how hard you push @done(26-12-20)
+    ✔ Propaganda as flavour: regime radio broadcasts between shifts, the Directorate emblem on the nameplate and the commission @done(26-12-20)
+    ☐ Propaganda posters on the cockpit wall (waits for the Cockpit view)
+    ✔ Win and lose: the campaign ends when the sector is yours, or when the regime falls (too many planets lost); an ending screen with the final map @done(26-12-20)
+    ✔ Moral weight (optional): planets can be won by force or by aid; the choice changes their loyalty, the crew's mood and the ending @done(26-12-20)
+    ✔ Ties in with the delivery network: deliveries become supply runs and garrison drops for the regime; port standing becomes loyalty (as Command's supply-run and garrison orders; the contract board itself is still in Voyage) @done(26-12-20)
+    ✔ Money from trade, not from shifts: clearing faults no longer pays; shifts only keep the ship (and the cargo) alive and earn rank @done(26-12-20)
+    ✔ Buy low, sell high: each planet produces some goods cheaply (ore at the Shoals, fuel at Varna, food on colony worlds) and wants others; land, sell the hold, buy the next load @done(26-12-20)
+    ✔ Prices move: selling a lot of one good at a planet drives its price down, and prices drift with shortages, so trade routes have to be planned and change over time @done(26-12-20)
+    ✔ The hold is limited: a few cargo slots, so you choose what to carry; upgrades (bigger hold, cold storage for fragile goods) are bought with trade money @done(26-12-20)
+    ✔ Cargo condition: a bad shift damages the hold (hull hits, failed shifts), and damaged goods sell for less; fragile goods pay most but suffer most @done(26-12-20)
+    ✔ Regime and trade: your own planets sell to you cheaper and pay a better price; rival planets tax you, or refuse to trade until colonized @done(26-12-20)
+    ✔ Contraband and embargoes: rivals ban some goods; smuggling them through their space pays well but risks seizure @done(26-12-20)
+    ✔ Trade is how colonizing is paid for: supplies to win a planet over are bought with trade profits, so trading and conquering feed each other @done(26-12-20)
+    ✔ The ledger becomes a trade log: what you bought where, what you sold, profit per run; a market price board on the port card @done(26-12-20)
+
+  Suggested order: Quartermaster + report deltas first (cheapest, biggest felt change), then In port, then shift objectives.

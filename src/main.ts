@@ -17,11 +17,15 @@ import { createNavDrawer } from './nav';
 import { createCrewBoard } from './crewboard';
 import { initCrew } from './crew';
 import { crewWatchScreen } from './crewscreen';
+import { radioLogScreen } from './radiolog';
 import { initFaultFx } from './faultfx';
 import { initFeedback } from './feedback';
 import { initCabin, restoreControls } from './cabin';
 import { createRankBadge, initClearance } from './clearance';
 import { initPromotion } from './promotion';
+import { initCampaign } from './campaign';
+import { initEnding } from './ending';
+import { emblemSvg } from './leaders';
 import { CATALOG, createHullMeter, createShiftButton, createWalletChip, hull, type FaultInfo } from './shift';
 
 const app = document.querySelector<HTMLDivElement>('#app')!;
@@ -53,6 +57,7 @@ function makeConsole() {
 
   const topBar = el('div', { class: 'top-bar' }, [
     el('div', { class: 'brand' }, [
+      Object.assign(el('span', { class: 'brand-flag', title: 'The Directorate · Order. Supply. Unity.' }), { innerHTML: emblemSvg('directorate') }),
       el('span', { class: 'brand-name', textContent: 'ATLAS-VII' }),
       createRankBadge(),
     ]),
@@ -121,6 +126,9 @@ function leftPanel(): HTMLElement {
   // who has the watch (crew or you), on its own always-lit screen
   panel.append(divider('CREW WATCH'));
   panel.append(crewWatchScreen());
+  // every call over the radio, with channel filters
+  panel.append(divider('RADIO LOG'));
+  panel.append(radioLogScreen());
 
   // Knobs
   panel.append(divider('TUNING'));
@@ -987,6 +995,8 @@ initCabin();
 initCrew();
 initClearance();
 initPromotion();
+initCampaign();
+initEnding();
 document.body.appendChild(createEditTab());
 // a side drawer opening puts the manual away
 bus.on((e) => { if (e.type === 'side-drawer' && e.value) guidebook.close(); });

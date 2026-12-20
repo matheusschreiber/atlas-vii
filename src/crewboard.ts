@@ -9,7 +9,7 @@
 import { bus, el } from './utils';
 import { createSideDrawer } from './sidedrawer';
 import { formatCredits, hull, isShiftRunning, wallet } from './shift';
-import { CREW, HELP_COST, askForHelp, shiftHelpUsed, sendToSleep, sleepBlock, wakeUp, crew, crewActivity, crewBubbles, crewHelp, helpTargetName, helpTargets, payRequest, trustLabel, type CrewId, type CrewInfo } from './crew';
+import { CREW, HELP_COST, askForHelp, shiftHelpRest, shiftHelpsBy, sendToSleep, sleepBlock, wakeUp, crew, crewActivity, crewBubbles, crewHelp, helpTargetName, helpTargets, payRequest, trustLabel, type CrewId, type CrewInfo } from './crew';
 import { portraitSvg } from './crew-portraits';
 import { createShipView } from './ship3d';
 
@@ -45,6 +45,13 @@ export function createCrewBoard(): HTMLElement {
 
   /* ---- the three cards ---- */
   const bubbleEls = new Map<CrewId, HTMLElement>();
+  /** When the next crew member takes the watch (on the card of whoever it is). */
+  const nextWhen = el('span', { class: 'cb-nextwhen' });
+  const mmss = (ms: number) => { const t = Math.max(0, Math.ceil(ms / 1000)); return `${String(Math.floor(t / 60)).padStart(2, '0')}:${String(t % 60).padStart(2, '0')}`; };
+  function paintNext() {
+    const text = isShiftRunning() ? 'after your shift' : `in ${mmss(crewActivity().watchLeft)}`;
+    if (nextWhen.textContent !== text) nextWhen.textContent = text;
+  }
   function card(c: CrewInfo): HTMLElement {
     const s = crew.state(c.id);
     const t = trustLabel(s.trust);
@@ -74,21 +81,25 @@ export function createCrewBoard(): HTMLElement {
     } else if (isShiftRunning() && !s.away) {
       // on shift: no favours to do, but you can ask them for a hand with the hull
       const h = crewHelp(c.id);
-      if (!h && shiftHelpUsed()) {
-        req.append(el('span', { class: 'cb-req-head', textContent: 'ON SHIFT' }), el('span', { class: 'cb-req-text dim', textContent: 'The crew already lent a hand this shift.' }));
-      } else if (!h) {
-        req.append(el('span', { class: 'cb-req-head', textContent: 'ON SHIFT' }), el('span', { class: 'cb-req-text dim', textContent: 'Ask them to patch the hull. One crew member, once a shift; it tires them.' }));
-        const b = el('button', { class: 'cb-btn cb-help', type: 'button', textContent: 'ASK FOR HELP' });
-        b.addEventListener('click', () => { askForHelp(c.id); renderCards(); });
-        req.append(b);
-      } else if (h.working) {
+      const done = shiftHelpsBy(c.id);
+      if (h?.working) {
         const fill = el('span', {});
         const txt = el('span', { class: 'cb-req-text' });
         helpEls.set(c.id, { fill, txt });
-        req.append(el('span', { class: 'cb-req-head', textContent: 'PATCHING THE HULL' }), txt, el('span', { class: 'cb-help-prog' }, [fill]));
+        req.append(el('span', { class: 'cb-req-head', textContent: done.times ? `PATCHING THE HULL · #${done.times + 1}` : 'PATCHING THE HULL' }), txt, el('span', { class: 'cb-help-prog' }, [fill]));
       } else {
-        req.append(el('span', { class: 'cb-req-head', textContent: 'HELPED THIS SHIFT' }),
-          el('span', { class: 'cb-req-text', textContent: h.got > 0 ? `Patched +${h.got.toFixed(1)}% hull.` : 'Nothing left to patch.' }));
+        const cost = shiftHelpRest(c.id);
+        const tired = s.rest < Math.max(15, cost);
+        req.append(
+          el('span', { class: 'cb-req-head', textContent: done.times ? `HELPED ${done.times}× THIS SHIFT` : 'ON SHIFT' }),
+          el('span', { class: 'cb-req-text dim', textContent: done.times
+            ? `Last patch ${done.last > 0 ? `+${done.last.toFixed(1)}% hull` : 'found nothing to fix'}. Again costs ${cost} rest.`
+            : `Ask them to patch the hull. Costs ${cost} rest, more each time you ask.` }),
+        );
+        const b = el('button', { class: 'cb-btn cb-help', type: 'button', textContent: tired ? 'TOO TIRED' : done.times ? 'ASK AGAIN' : 'ASK FOR HELP' }) as HTMLButtonElement;
+        b.disabled = tired || hull.get() >= 99.95;
+        b.addEventListener('click', () => { askForHelp(c.id); renderCards(); });
+        req.append(b);
       }
     } else if (s.away) {
       req.append(el('span', { class: 'cb-req-text dim', textContent: `Left the ship at ${s.awayAt ?? 'the last port'}.` }));
@@ -120,6 +131,7 @@ export function createCrewBoard(): HTMLElement {
       el('div', { class: 'cb-photo' }, [speech, face,
         ...(s.asleep && !s.away ? [el('span', { class: 'cb-zzz', textContent: 'z z z' })] : []),
         ...(inControl && !s.away ? [el('span', { class: 'cb-onwatch', textContent: 'IN CONTROL' })] : []),
+        ...(act.next === c.id && !inControl && !s.away ? [el('span', { class: 'cb-nextwatch' }, [el('span', { textContent: 'NEXT ON WATCH' }), nextWhen])] : []),
       ]),
       el('span', { class: 'cb-name', textContent: c.name }),
       el('span', { class: 'cb-role', textContent: `${c.role} · ${c.station}` }),
@@ -204,7 +216,7 @@ export function createCrewBoard(): HTMLElement {
   /* ---- who is in control: the cards mark it, refresh them when it changes ---- */
   let lastLevelKey = '';
   function checkControl() {
-    const key = `${isShiftRunning()}|${crewActivity().who}`;
+    const key = `${isShiftRunning()}|${crewActivity().who}|${crewActivity().next}`;
     if (key !== lastLevelKey) { lastLevelKey = key; renderCards(); }
   }
 
@@ -214,6 +226,7 @@ export function createCrewBoard(): HTMLElement {
     timer = window.setInterval(() => {
       if (!d.isOpen()) { window.clearInterval(timer); ship.stop(); return; }
       checkControl();
+      paintNext();
       paintHelp();
       ship.sync();
       paintBubbles();
@@ -227,5 +240,6 @@ export function createCrewBoard(): HTMLElement {
     if (e.type === 'crew' || e.type === 'shift') ship.sync();
   });
   renderCards();
+  paintNext();
   return d.root;
 }

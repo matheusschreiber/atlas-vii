@@ -1,9 +1,12 @@
 /**
  * Shifts: the core loop. A shift is a timed watch during which faults
  * trigger on their own. Difficulty ramps inside the shift (cautions early,
- * criticals later). Only one fault runs at a time, with at least
- * MIN_GAP_MS of calm between two of them.
- * Each shift ends with a report card and pays credits into the wallet.
+ * criticals later). Only one fault runs at a time, with long calm stretches
+ * between them (and some watches calmer than others), so that the faults the
+ * ship's surroundings bring (campaign.ts: belts, giants, nebulae…) stand out.
+ * Each shift ends with a report card. Under the Directorate, shifts no
+ * longer pay: they keep the ship (and the cargo) alive and earn rank; money
+ * comes from trade (campaign.ts). Rank bounties and ribbons still pay.
  *
  * Stakes: the ship's hull integrity carries over from shift to shift. Slow
  * responses, mistakes and escalations wear it down (criticals much faster
@@ -76,7 +79,7 @@ export const CATALOG: FaultInfo[] = [
     controls.get('ign:AUX IGNITION')?.(2);   // ON
   } },
   { name: 'collision', label: 'COLLISION', code: 'III-4', severity: 'critical', scramble: () => {
-    controls.get('radar:on')?.(false);
+    // the radar is left as it is: a dark radar has to be switched on, a running one just carries on
     controls.get('btn:SCAN')?.(false);
     controls.get('btn:AUTOPILOT')?.(true);
     controls.get('lever:RCS')?.(15);
@@ -195,7 +198,7 @@ export const service = {
   },
 };
 
-/** Credits ($) earned on shifts. Nothing spends them yet. */
+/** Credits ($): earned by trade, tribute and Directorate orders; rank bounties and ribbons. */
 export const wallet = {
   get: () => career.credits,
   add(amount: number, reason = 'shift') {
@@ -246,6 +249,15 @@ type DamageFilter = (amount: number, reason: string, fault?: FaultInfo) => numbe
 let damageFilter: DamageFilter | null = null;
 /** Let something soften hull damage on shift (a crew member taking a hit). */
 export function setDamageFilter(f: DamageFilter | null) { damageFilter = f; }
+/** Let the campaign bias which faults break out (contested lanes: ambushes, jamming). */
+let faultBias: ((f: FaultInfo) => number) | null = null;
+export function setFaultBias(f: ((f: FaultInfo) => number) | null) { faultBias = f; }
+/** Let the campaign tighten the calm between faults (× on the gap; below 1 = busier). */
+let paceScale: (() => number) | null = null;
+export function setPaceScale(f: (() => number) | null) { paceScale = f; }
+/** Let the campaign add a section to the end-of-shift report (cargo, sector). */
+let reportExtras: (() => HTMLElement | null) | null = null;
+export function setReportExtras(f: (() => HTMLElement | null) | null) { reportExtras = f; }
 let openingFault: Pattern | null = null;
 /** Make this fault the first one of the next shift (left over from a crew watch). */
 export function queueOpeningFault(name: Pattern | null) { openingFault = name; }
@@ -262,15 +274,20 @@ function setHull(v: number, reason: string, save = false) {
 /* ---- tuning ------------------------------------------------------------- */
 
 const SHIFT_MS = 5 * 60 * 1000;
-const FIRST_FAULT_MS = 6000;
+const FIRST_FAULT_MS: [number, number] = [15000, 32000];   // the first fault, somewhere in this window
 const QUIET_END_MS = 25000;           // no new faults this close to the end
 const MIN_GAP_MS = 5000;              // calm between one fault ending and the next starting
 const PAR_MS: Record<Severity, number> = { caution: 35000, critical: 70000 };
 const BASE_PAY: Record<Severity, number> = { caution: 40, critical: 90 };
-const BASE_SCORE: Record<Severity, number> = { caution: 100, critical: 200 };
+/* Fewer faults a watch than there used to be: each one scores more, so rank comes about as fast. */
+const BASE_SCORE: Record<Severity, number> = { caution: 160, critical: 320 };
+const MISTAKE_SCORE = 50;
 /** Cleared "from memory" (the manual stayed shut the whole time): score and pay × this. */
 export const MEMORY_BONUS = 1.25;
-const GRADE_BONUS: Record<string, number> = { S: 100, A: 50, B: 20, C: 0, D: 0 };
+/** Shifts no longer pay (the Directorate pays for trade): no grade bonus either. */
+const GRADE_BONUS: Record<string, number> = { S: 0, A: 0, B: 0, C: 0, D: 0 };
+/** Fault pay on shift. Kept as a switch: the Directorate campaign turned it off. */
+const FAULT_PAY = false;
 const GRADES = ['S', 'A', 'B', 'C', 'D', 'F'];
 
 /* Hull wear (percentage points). A fault left alone wears the hull once its
@@ -324,7 +341,14 @@ export const isShiftRunning = () => running;
 export const shiftTimeLeft = () => (running ? Math.max(0, SHIFT_MS - (performance.now() - startedAt)) : 0);
 
 /** Random spacing between faults: generous early, tighter late. */
-const gap = (t: number) => Math.max(MIN_GAP_MS, t < 0.35 ? 9000 + Math.random() * 8000 : t < 0.7 ? 7000 + Math.random() * 6000 : 5000 + Math.random() * 5000);
+/** This watch's own pace: most are ordinary, a fair share are calm (× on every gap). */
+let watchPace = 1;
+const rollWatchPace = () => { const r = Math.random(); return r < 0.3 ? 1.5 + Math.random() * 0.4 : r < 0.85 ? 1 + Math.random() * 0.25 : 0.85; };
+/** Calm between faults: long early, shorter late; scaled by the watch's pace and the ship's surroundings. */
+const gap = (t: number) => {
+  const base = t < 0.35 ? 30000 + Math.random() * 25000 : t < 0.7 ? 22000 + Math.random() * 18000 : 16000 + Math.random() * 16000;
+  return Math.max(MIN_GAP_MS, base * watchPace * (paceScale?.() ?? 1));
+};
 
 /** Pick the next fault for this point in the shift (t = 0..1). */
 function pick(t: number): FaultInfo | null {
@@ -337,7 +361,7 @@ function pick(t: number): FaultInfo | null {
     if (t < 0.7) return first ? 0.5 : 1;
     return first ? 1.5 : 3;
   };
-  const pool = CATALOG.filter((f) => isUnlocked(f.name, career.xp)).map((f) => ({ f, w: weight(f) })).filter((x) => x.w > 0);
+  const pool = CATALOG.filter((f) => isUnlocked(f.name, career.xp)).map((f) => ({ f, w: weight(f) * (faultBias?.(f) ?? 1) })).filter((x) => x.w > 0);
   const total = pool.reduce((s, x) => s + x.w, 0);
   if (!total) return null;
   let r = Math.random() * total;
@@ -497,7 +521,8 @@ export function startShift() {
   streak = 0;
   bestStreak = 0;
   startedAt = performance.now();
-  nextAt = startedAt + FIRST_FAULT_MS;
+  watchPace = rollWatchPace();
+  nextAt = startedAt + (FIRST_FAULT_MS[0] + Math.random() * (FIRST_FAULT_MS[1] - FIRST_FAULT_MS[0])) * Math.min(1.3, watchPace);
   document.body.classList.add('shift-running');
   sfx.clunk();
   bus.emit({ type: 'shift', source: 'shift', value: 'started' });
@@ -595,8 +620,9 @@ export function finish(early: boolean, failed = false) {
 /** 0..1: 1 = solved in half the par time or faster. */
 const speedOf = (severity: Severity, ms: number) => { const par = PAR_MS[severity]; return Math.max(0, Math.min(1, (par - ms) / (par / 2))); };
 
-/** Credits a fault solved on shift pays. */
+/** Credits a fault solved on shift pays (nothing, while FAULT_PAY is off). */
 function faultPay(severity: Severity, ms: number, mistakes: number): number {
+  if (!FAULT_PAY) return 0;
   const base = BASE_PAY[severity];
   // the pay grade of your rank scales every fault's pay
   return Math.round(Math.max(base * 0.25, base * (1 + 0.5 * speedOf(severity, ms)) - mistakes * 10) * service.payGrade());
@@ -651,7 +677,7 @@ function grade(list: FaultRecord[], early: boolean, durationMs: number, failed: 
     if (r.outcome === 'resolved') {
       resolved++;
       respSum += ms;
-      score += Math.max(0, BASE_SCORE[r.severity] * (1 + 0.5 * speedOf(r.severity, ms)) - r.mistakes * 30) * r.mult * memoryMult(r);
+      score += Math.max(0, BASE_SCORE[r.severity] * (1 + 0.5 * speedOf(r.severity, ms)) - r.mistakes * MISTAKE_SCORE) * r.mult * memoryMult(r);
       pay = faultPay(r.severity, ms, r.mistakes) * r.mult * memoryMult(r);
     }
     pay = Math.round(pay);
@@ -715,11 +741,18 @@ export function createHullMeter(): HTMLElement {
   const bar = el('span', { class: 'hm-fill' });
   const val = el('span', { class: 'hm-val' });
   chip.append(el('span', { class: 'hm-label', textContent: 'INTEGRITY' }), el('span', { class: 'hm-bar' }, [bar]), val);
+  // the fill slides (a transform, run by the compositor) rather than changing its width:
+  // hull wear ticks many times a second during a fault, and a width change repainted the whole page
+  let shown = '';
   const paint = () => {
     const h = career.hull;
-    bar.style.width = `${h}%`;
-    val.textContent = `${h.toFixed(1)}%`;
-    chip.dataset.level = h >= 70 ? 'ok' : h >= 35 ? 'warn' : 'danger';
+    const text = `${h.toFixed(1)}%`;
+    if (text === shown) return;
+    shown = text;
+    bar.style.transform = `translateX(${(h - 100).toFixed(1)}%)`;
+    val.textContent = text;
+    const level = h >= 70 ? 'ok' : h >= 35 ? 'warn' : 'danger';
+    if (chip.dataset.level !== level) chip.dataset.level = level;
   };
   bus.on((e) => {
     if (e.type !== 'hull') return;
@@ -790,7 +823,7 @@ export function createShiftButton(): HTMLElement {
 
 /** Top-bar credit counter. */
 export function createWalletChip(): HTMLElement {
-  const chip = el('div', { class: 'wallet-chip', title: 'Credits earned on shifts' });
+  const chip = el('div', { class: 'wallet-chip', title: 'Credits · earned by trade, tribute and Directorate orders' });
   const val = el('span', { class: 'wl-val', textContent: formatCredits(wallet.get()) });
   chip.append(el('span', { class: 'wl-label', textContent: 'CREDITS' }), val);
   bus.on((e) => {
@@ -893,11 +926,15 @@ function showReport(r: Report) {
     card.append(el('div', { class: 'sr-empty', textContent: 'No faults logged this watch.' }));
   }
 
+  const extras = reportExtras?.();
+  if (extras) card.append(extras);
   card.append(
     el('div', { class: 'sr-pay-box' }, [
-      row(`FAULT PAY${RANKS[rankIndex(r.xpBefore)].pay > 1 ? ` (pay grade ×${RANKS[rankIndex(r.xpBefore)].pay.toFixed(2)})` : ''}`, formatCredits(r.basePay)),
-      row(`GRADE BONUS${r.early || r.failed ? ' (forfeit)' : ''}`, formatCredits(r.bonusPay)),
-      el('div', { class: 'sr-total' }, [el('span', { textContent: 'SHIFT PAY' }), el('span', { textContent: formatCredits(r.pay) })]),
+      ...(FAULT_PAY ? [
+        row(`FAULT PAY${RANKS[rankIndex(r.xpBefore)].pay > 1 ? ` (pay grade ×${RANKS[rankIndex(r.xpBefore)].pay.toFixed(2)})` : ''}`, formatCredits(r.basePay)),
+        row(`GRADE BONUS${r.early || r.failed ? ' (forfeit)' : ''}`, formatCredits(r.bonusPay)),
+        el('div', { class: 'sr-total' }, [el('span', { textContent: 'SHIFT PAY' }), el('span', { textContent: formatCredits(r.pay) })]),
+      ] : [el('div', { class: 'sr-nopay', textContent: 'Watches draw no pay in Directorate service: trade, tribute and orders fill the purse.' })]),
       ...(r.honours ? [row(r.bounty ? 'BOUNTY & RIBBONS' : 'RIBBON PAY', `+${formatCredits(r.honours)}`)] : []),
       el('div', { class: 'sr-balance', textContent: `Balance ${formatCredits(wallet.get())}` }),
     ]),
