@@ -677,6 +677,18 @@ export const chapters: Chapter[] = [
         never: 'Do not let Chief Holt find out you are smuggling.',
       },
       {
+        id: 'regime-contact',
+        code: 'VII-5a',
+        title: 'Ships in the Lane',
+        symptoms: [
+          'Sailing a lane, you may come within hailing range of another ship on it. The pilot calls it out and a *CONTACT* tab lights up on the right edge.',
+          '*WAVE*: friendly colours. Relations with that government rise (*+8*). *ATTACK*: with the hull at *70 %* or better she goes down, for a few points of hull. Under *70 %* she outguns you: every system shuts down. On shift the watch fails; off shift the engines stay dead for four minutes.',
+          'Relations run from *−100* to *+100* and show on the regime cards in NAV. Friends charge less tariff and search your hold less; enemies charge more and search harder. The Synod trades with you at *+50*.',
+          'Directorate ships can only be saluted. Firing on your own navy is mutiny.',
+        ],
+        never: 'Never pick a fight with a damaged hull. Weld first (REPAIRS), shoot later.',
+      },
+      {
         id: 'regime-colonize',
         code: 'VII-6',
         title: 'Planting the Flag',

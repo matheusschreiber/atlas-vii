@@ -235,6 +235,14 @@ export const hull = {
     setHull(before + amount, reason);
     return career.hull - before;
   },
+  /** A hit in a fight, on shift or off. On shift it can breach the hull (the shift fails); off shift it stops at 1 %. */
+  hit(amount: number, reason = 'combat'): number {
+    if (amount <= 0) return 0;
+    const before = career.hull;
+    if (running) { if (!failing) damage(amount, reason); }
+    else setHull(Math.max(1, before - amount), reason, true);
+    return before - career.hull;
+  },
   /** Off-shift wear (a crew member's slip). Never takes the hull below `floor`. Returns the points lost. */
   wear(amount: number, floor = 15, reason = 'crew'): number {
     if (running || amount <= 0 || career.hull <= floor) return 0;
@@ -531,13 +539,13 @@ export function startShift() {
   tick();
 }
 
-/** Hull at 0%: black the console out, then file the failed shift. */
-function fail() {
+/** Hull at 0% (or the ship shut down in a fight): black the console out, then file the failed shift. */
+function fail(title?: string, sub?: string) {
   if (failing) return;
   failing = true;
   window.clearInterval(tickTimer);
   cancelAllFaults();   // the fault-ended handler logs them as unsolved
-  blackout();
+  blackout(title, sub);
   window.setTimeout(() => finish(false, true), BLACKOUT_MS);
 }
 
@@ -717,12 +725,21 @@ function flash() {
   document.body.append(f);
 }
 
+/**
+ * Outgunned in a fight: every system trips. On shift the watch fails, exactly like a breached hull;
+ * off shift the console just goes dark for a moment (the campaign keeps the engines down).
+ */
+export function shutdown(title: string, sub: string) {
+  if (running) { fail(title, `${sub} · SHIFT FAILED`); return; }
+  blackout(title, sub);
+}
+
 /** Hull gone: the console browns out and dies, with a breach klaxon. */
-function blackout() {
+function blackout(title = 'HULL BREACH', sub = 'INTEGRITY 0% · SHIFT FAILED') {
   const overlay = el('div', { class: 'hull-blackout' }, [
     el('div', { class: 'hb-text' }, [
-      el('span', { class: 'hb-title', textContent: 'HULL BREACH' }),
-      el('span', { class: 'hb-sub', textContent: 'INTEGRITY 0% · SHIFT FAILED' }),
+      el('span', { class: 'hb-title', textContent: title }),
+      el('span', { class: 'hb-sub', textContent: sub }),
     ]),
   ]);
   document.body.classList.add('blackout');

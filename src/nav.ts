@@ -147,6 +147,10 @@ export function createNavDrawer(): HTMLElement {
         el('span', { class: 'nv-rg-body' }, [
           el('span', { class: 'nv-rg-name', textContent: r.name }),
           el('span', { class: 'nv-rg-lead', textContent: `${r.leader} · ${r.style}` }),
+          ...(r.id === OURS ? [] : [(() => {
+            const v = campaign.relation(r.id);
+            return el('span', { class: `nv-rg-rel ${v > 0 ? 'up' : v < 0 ? 'down' : ''}`, title: 'Relations with the ATLAS-VII: wave at their ships to improve them, attack to wreck them. Good relations cut tariffs and searches.', textContent: `relations ${v > 0 ? '+' : ''}${v}` });
+          })()]),
           el('span', { class: 'nv-rg-bar' }, PLANETS.map((_, k) => el('i', { class: k < held ? 'on' : '' }))),
         ]),
         el('span', { class: 'nv-rg-n', textContent: held ? String(held) : 'FALLEN' }),
@@ -311,6 +315,7 @@ export function createNavDrawer(): HTMLElement {
       el('dt', { textContent: 'Flag' }), el('dd', { textContent: `${rg.name} · ${rg.style.toLowerCase()}` }),
       el('dt', { textContent: 'Home port' }), el('dd', { textContent: planet(f.home).name }),
       el('dt', { textContent: 'Speed' }), el('dd', { textContent: rg.speed > 1.05 ? 'fast' : rg.speed < 0.95 ? 'slow' : 'standard' }),
+      ...(friendly ? [] : [el('dt', { textContent: 'Relations' }), el('dd', { textContent: `${campaign.relation(m.regime) > 0 ? '+' : ''}${campaign.relation(m.regime)}` })]),
     ];
     let status = '';
     let threat = '';
@@ -749,6 +754,7 @@ export function createNavDrawer(): HTMLElement {
       const svg = host.querySelector('svg');
       if (svg) { if (e.value) svg.unpauseAnimations(); else svg.pauseAnimations(); }
     }
+    if (e.type === 'contact' && d.isOpen()) renderPanel();
     if (e.type === 'campaign-tick') {
       if (d.isOpen() && ++ticks % 3 === 0) { renderChart(); if (isShiftRunning()) renderCourse(); }
       return;

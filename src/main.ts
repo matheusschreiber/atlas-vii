@@ -25,6 +25,7 @@ import { createRankBadge, initClearance } from './clearance';
 import { initPromotion } from './promotion';
 import { initCampaign } from './campaign';
 import { initEnding } from './ending';
+import { initContact } from './contact';
 import { emblemSvg } from './leaders';
 import { CATALOG, createHullMeter, createShiftButton, createWalletChip, hull, type FaultInfo } from './shift';
 
@@ -997,6 +998,7 @@ initClearance();
 initPromotion();
 initCampaign();
 initEnding();
+initContact();
 document.body.appendChild(createEditTab());
 // a side drawer opening puts the manual away
 bus.on((e) => { if (e.type === 'side-drawer' && e.value) guidebook.close(); });

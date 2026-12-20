@@ -37,7 +37,7 @@ import type { Pattern } from './faults';
 import { leaderSvg } from './leaders';
 import { logRadio } from './radiolog';
 import {
-  SHIFT_LENGTH_MS, formatCredits, hull, isShiftRunning, service, setFaultBias, setPaceScale, setReportExtras,
+  SHIFT_LENGTH_MS, formatCredits, hull, shutdown, isShiftRunning, service, setFaultBias, setPaceScale, setReportExtras,
   shiftProgress, stats, wallet, type ShiftLog,
 } from './shift';
 import {
@@ -78,7 +78,7 @@ export interface Order {
   reward: number; issued: number; due: number; text: string;
 }
 export interface Dispatch { at: number; text: string; regime: RegimeId | null; tone: Tone }
-export interface Ship { at: PlanetId | null; from: PlanetId | null; to: PlanetId | null; progress: number; course: PlanetId | null }
+export interface Ship { at: PlanetId | null; from: PlanetId | null; to: PlanetId | null; progress: number; course: PlanetId | null; downUntil?: number }
 export interface Ending { won: boolean; at: number; shiftNo: number; shown: boolean }
 interface Campaign {
   v: 1;
@@ -110,6 +110,7 @@ interface Campaign {
   over: Ending | null;
   unseen: boolean;               // something on the chart you have not looked at
   briefed: boolean;
+  relations: Partial<Record<RegimeId, number>>;   // −100 … 100: how a government feels about the ATLAS-VII
 }
 
 const KEY = 'atlas-vii:campaign:v1';
@@ -144,7 +145,7 @@ function fresh(no = 1, keep?: Partial<Campaign>): Campaign {
     markets: freshMarkets(), shortages: [], seen: {}, ledger: [], run: 1,
     order: null, ordersDone: 0, ordersFailed: 0, dispatches: [],
     lastShift: stats.shiftsWorked(), tributeAt: stats.shiftsWorked(), tributeTotal: 0,
-    wonForce: 0, wonAid: 0, lost: 0, over: null, unseen: true, briefed: false,
+    wonForce: 0, wonAid: 0, lost: 0, over: null, unseen: true, briefed: false, relations: {},
   };
 }
 
@@ -163,6 +164,8 @@ function changed(kind = 'state') { save(); bus.emit({ type: 'campaign', source: 
 /* ---- reading the state ---------------------------------------------------------------- */
 export const campaign = {
   no: () => C.no,
+  /** How a government feels about you: −100 (at war) … 100 (fast friends). */
+  relation: (r: RegimeId) => C.relations[r] ?? 0,
   time: () => C.time,
   planet: (id: PlanetId): Readonly<PlanetState> => C.planets[id],
   fleet: (): readonly Mover[] => C.fleet.filter((m) => !m.gone),
@@ -269,8 +272,11 @@ export function quote(p: PlanetId, g: GoodId): Quote {
   if (!owner) return { buy: Math.round(raw * B), sell: Math.round(raw * S), black: false, banned: false };
   const r = regime(owner);
   if (r.bans.includes(g)) return { buy: null, sell: Math.round(good(g).base * 2.1 * Math.max(0.35, 1 + C.markets[p].pressure[g])), black: true, banned: true, why: `Contraband in ${r.adj} space: black market only` };
-  if (r.refuses) return { buy: null, sell: null, black: false, banned: false, why: `${r.name} does not trade with the Directorate` };
-  return { buy: Math.round(raw * B * (1 + r.tariff)), sell: Math.round(raw * S * (1 - r.tariff)), black: false, banned: false };
+  const rel = C.relations[owner] ?? 0;
+  if (r.refuses && rel < FRIENDS_TRADE) return { buy: null, sell: null, black: false, banned: false, why: `${r.name} does not trade with the Directorate (relations ${rel} of ${FRIENDS_TRADE} needed)` };
+  // good relations shave the tariff (up to half of it), bad ones raise it (up to double)
+  const tariff = r.tariff * (rel >= 0 ? 1 - rel / 200 : 1 - rel / 100);
+  return { buy: Math.round(raw * B * (1 + tariff)), sell: Math.round(raw * S * (1 - tariff)), black: false, banned: false };
 }
 /** Damaged goods sell for less: perfect cargo full price, ruined cargo 30 %. */
 export const condFactor = (cond: number) => 0.3 + 0.7 * clamp(cond, 0, 100) / 100;
@@ -693,6 +699,7 @@ window.setInterval(() => {
   if (!rate) return;
   step(real * rate);
   if (!isShiftRunning()) crewSail(real);
+  updateContact();
   if ((sinceSave += real) > 10) { sinceSave = 0; save(); }
   bus.emit({ type: 'campaign-tick', source: 'campaign' });
 }, 1000);
@@ -701,6 +708,7 @@ window.setInterval(() => {
 function crewSail(real: number) {
   const sh = C.ship;
   if (sh.at || !sh.from || !sh.to || !crew.awake().length) return;
+  if (sh.downUntil && Date.now() < sh.downUntil) return;   // shut down after a lost fight: adrift
   const len = laneBetween(sh.from, sh.to)!.len;
   sh.progress += real / CREW_SAIL_S;
   if (sh.progress < len - 1e-6) return;
@@ -713,6 +721,136 @@ function crewSail(real: number) {
   crewSay(who, `Brought her into ${titleName(planet(arrived).name)} while you were off watch. All fast.`, 'good');
   changed('docked');
   save();
+}
+
+/* ---- contacts: passing another ship on the lane ------------------------------------------------ */
+/*
+ * Sailing a lane, the ATLAS-VII comes within hailing range of any fleet ship flying the same lane
+ * (either way). A CONTACT tab appears (contact.ts) with two orders: ATTACK or WAVE.
+ *   ATTACK, with the hull at ATTACK_HULL % or more: the other ship is destroyed, for a few points of
+ *          hull. Below that she outguns you: every system trips (on shift the watch fails, off shift
+ *          the engines stay dead for a few minutes). Either way that government hates you for it.
+ *   WAVE:  friendly colours; relations with that government improve.
+ * Relations (−100 … 100) shave or raise tariffs, make patrols search less or more, and a refusing
+ * regime trades at FRIENDS_TRADE or better.
+ */
+export const ATTACK_HULL = 70;
+const FRIENDS_TRADE = 50;
+const WAVE_REL = 8;
+const CONTACT_RANGE = 0.2;      // watches of lane: hailing range
+const PASSED_RANGE = 0.35;      // and out of it again
+const ADRIFT_MS = 4 * 60 * 1000;
+export interface Contact { id: string; name: string; regime: RegimeId; result: string | null; tone: Tone }
+let contact: Contact | null = null;
+const met = new Set<string>();  // one contact per ship per departure
+
+/** How far apart (in watches of lane) the ATLAS-VII and a fleet ship are, or null if not on her lane. */
+function laneGap(m: Mover): number | null {
+  const p = shipPosition();
+  if (p.at || m.at || m.gone || !p.from || !p.to || !m.from || !m.to) return null;
+  const same = m.from === p.from && m.to === p.to, back = m.from === p.to && m.to === p.from;
+  if (!same && !back) return null;
+  const along = same ? m.progress : p.len - m.progress;
+  return Math.abs(along - p.progress);
+}
+function updateContact() {
+  if (contact) {
+    if (contact.result) return;   // showing how it went; cleared by the timer
+    const m = C.fleet.find((f) => f.id === contact!.id);
+    const gap = m ? laneGap(m) : null;
+    if (gap == null || gap > PASSED_RANGE) {
+      dispatch(`${contact.name} passed the ATLAS-VII without a word.`, 'info', contact.regime);
+      contact = null;
+      bus.emit({ type: 'contact', source: 'passed' });
+    }
+    return;
+  }
+  for (const m of C.fleet) {
+    const key = `${C.run}:${m.id}`;
+    if (met.has(key)) continue;
+    const gap = laneGap(m);
+    if (gap == null || gap > CONTACT_RANGE) continue;
+    met.add(key);
+    const f = FLEET.find((x) => x.id === m.id)!;
+    contact = { id: m.id, name: f.name, regime: m.regime, result: null, tone: 'info' };
+    sfx.radio();
+    const rg = regime(m.regime);
+    const who = crew.awake().some((c) => c.id === 'okafor') ? 'okafor' : crewActivity().who;
+    crewSay(who, m.regime === OURS
+      ? `Contact: ${f.name}, one of ours, passing close on our lane. Give them a wave?`
+      : `Contact! ${f.name}, ${rg.adj} colours, closing on our lane. Your call: guns or a wave.`, m.regime === OURS ? 'info' : 'warn');
+    bus.emit({ type: 'contact', source: 'new' });
+    return;
+  }
+}
+export const currentContact = (): Readonly<Contact> | null => contact;
+/** Can the ATLAS-VII take this one on? */
+export const canWinFight = () => hull.get() >= ATTACK_HULL;
+
+function settle(result: string, tone: Tone) {
+  if (!contact) return;
+  contact.result = result; contact.tone = tone;
+  changed('contact');
+  bus.emit({ type: 'contact', source: 'result' });
+  const done = contact;
+  window.setTimeout(() => { if (contact === done) { contact = null; bus.emit({ type: 'contact', source: 'closed' }); } }, 9000);
+}
+const relate = (r: RegimeId, d: number) => { if (r !== OURS) C.relations[r] = clamp((C.relations[r] ?? 0) + d, -100, 100); };
+
+/** Friendly colours: relations with that government improve. */
+export function waveContact() {
+  if (!contact || contact.result) return;
+  const c = contact, rg = regime(c.regime);
+  const voice = (text: string) => crewRadio(c.name, rg.voice, text, 'good', { portrait: leaderSvg(c.regime, 'cr-portrait', true), color: rg.color, role: `${rg.short} vessel`, to: 'ATLAS-VII', channel: c.regime === OURS ? 'command' : 'outside' });
+  if (c.regime === OURS) {
+    voice(pick(['Fair winds, ATLAS-VII. Order. Supply. Unity.', 'Good to see the flag out here. Safe passage.']));
+    crewOpinion({ okafor: 1 }, {}, 0);
+    settle(`You saluted ${c.name}. A brother ship salutes back.`, 'good');
+    return;
+  }
+  const before = C.relations[c.regime] ?? 0;
+  relate(c.regime, WAVE_REL);
+  const now = C.relations[c.regime] ?? 0;
+  voice(before < -30
+    ? pick(['…We see you, Directorate. Keep your distance.', 'Noted. Do not mistake this for friendship.'])
+    : pick([`${rg.motto} Safe travels, ATLAS-VII.`, 'Colours seen and returned. Fair space to you.', 'A wave from a Directorate ship. Now we have seen everything.']));
+  crewOpinion({ rios: 2 }, Math.random() < 0.5 ? { rios: 'That was kind. They will remember it.' } : {}, 2500);
+  dispatch(`The ATLAS-VII exchanged friendly signals with ${c.name} (${rg.short}).`, 'good', c.regime);
+  settle(`Friendly signals exchanged with ${c.name}. ${rg.name} relations ${before} → ${now}.${c.regime === 'synod' && now >= FRIENDS_TRADE && before < FRIENDS_TRADE ? ' The Synod will trade with you now.' : ''}`, 'good');
+}
+
+/** Guns: with a strong hull the other ship goes down; a weak one gets the ATLAS-VII shut down. */
+export function attackContact() {
+  if (!contact || contact.result || contact.regime === OURS) return;
+  const c = contact, rg = regime(c.regime);
+  const m = C.fleet.find((f) => f.id === c.id);
+  if (!m) return;
+  if (canWinFight()) {
+    m.gone = true;
+    const cost = 8 + Math.round(Math.random() * 6);
+    hull.hit(cost, 'combat');
+    relate(c.regime, -30);
+    bus.emit({ type: 'impact', source: 'combat', value: 0.6 });
+    sfx.clunk();
+    crewOpinion({ okafor: 3, holt: -1, rios: -3 }, pick([
+      { okafor: 'Splash one! Did you see that?' },
+      { rios: 'There were people on that ship…' },
+      { holt: 'That is a few more holes in my hull. Hope it was worth it.' },
+    ]), 1500);
+    dispatch(`The ATLAS-VII destroyed ${c.name} on the lane. ${rg.name} swears revenge.`, 'bad', c.regime);
+    crewRadio(`${rg.short} RADIO`, rg.voice, pick(['A ship of ours, murdered on an open lane. This will be answered.', 'The Directorate fires on us without warning. Remember this.']), 'bad', { portrait: leaderSvg(c.regime, 'cr-portrait', true), color: rg.color, role: `${rg.leader} · ${rg.style}`, to: 'ATLAS-VII', channel: 'outside' });
+    settle(`${c.name} destroyed. Hull −${cost}%. ${rg.name} relations ${C.relations[c.regime]}.`, 'warn');
+    return;
+  }
+  // outgunned: every system trips
+  hull.hit(20, 'combat');
+  relate(c.regime, -15);
+  bus.emit({ type: 'impact', source: 'combat', value: 1 });
+  if (!isShiftRunning()) C.ship.downUntil = Date.now() + ADRIFT_MS;
+  shutdown('SYSTEMS SHUTDOWN', `OUTGUNNED BY ${c.name}`);
+  crewOpinion({ holt: -3, okafor: -1 }, { holt: `We picked a fight at ${Math.round(hull.get() + 20)}% hull. Never again.` }, 4500);
+  dispatch(`${c.name} (${rg.short}) outgunned the ATLAS-VII and left her adrift.`, 'bad', c.regime);
+  settle(`Outgunned: your hull was under ${ATTACK_HULL}%. Systems shut down${isShiftRunning() ? '' : `, engines dead for ${ADRIFT_MS / 60000} minutes`}.`, 'bad');
 }
 
 /* ---- your shifts ----------------------------------------------------------------------------- */
@@ -883,6 +1021,8 @@ function dock(p: PlanetId, events: string[]) {
 /** Customs or a patrol: banned goods may be seized, with a fine. */
 function inspect(r: RegimeId, chance: number, events: string[], who: string) {
   const bans = regime(r).bans;
+  // friends look the other way more often; enemies search harder
+  chance *= clamp(1 - (C.relations[r] ?? 0) / 150, 0.3, 1.6);
   for (const lot of [...C.hold]) {
     if (!bans.includes(lot.good)) continue;
     if (Math.random() < chance) {
