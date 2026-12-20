@@ -1786,6 +1786,140 @@ body {
 .gauge { min-width: 0; padding: 5px; border-radius: 2px; background: radial-gradient(circle, #d9d5bc 0, #9a9887 74%, #575a55 100%); border: 3px solid #121617; box-shadow: inset 0 0 0 2px #8f9790, inset 0 0 0 4px #252b2c, 0 3px 8px #000; }
 .gauge-row { gap: 5px; }
 .gauge-row .gauge { min-width: 0; padding-inline: 2px; }
+
+/* collision warning beacon in the middle of the gauge row, seen from above:
+   a round ruby lens with fresnel rings in a screwed steel bezel, behind a
+   wire guard; when lit, a reflector turns inside it with the sweep */
+/* its panel: same frame and face as a gauge, as tall as the row, with
+   screws in the corners, the label on top and a status plate below */
+.beacon-panel {
+  flex: none;
+  align-self: stretch;
+  width: 78px;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: space-between;
+  gap: 6px;
+  padding: 9px 4px 7px;
+  border-radius: 2px;
+  border: 3px solid #121617;
+  background:
+    radial-gradient(circle at 7px 7px, #3a3f3c 0 1.6px, transparent 2.2px),
+    radial-gradient(circle at calc(100% - 7px) 7px, #3a3f3c 0 1.6px, transparent 2.2px),
+    radial-gradient(circle at 7px calc(100% - 7px), #3a3f3c 0 1.6px, transparent 2.2px),
+    radial-gradient(circle at calc(100% - 7px) calc(100% - 7px), #3a3f3c 0 1.6px, transparent 2.2px),
+    radial-gradient(circle, #d9d5bc 0, #9a9887 74%, #575a55 100%);
+  box-shadow: inset 0 0 0 2px #8f9790, inset 0 0 0 4px #252b2c, 0 3px 8px #000;
+}
+.beacon-panel .gauge-label { letter-spacing: 3px; }
+.beacon-state { min-width: 0; width: 100%; padding: 3px 0; font-size: 11px; letter-spacing: 1px; }
+.beacon-state .alert { display: none; }
+.ffx-collision .beacon-state { color: var(--ruby); animation: readWarn 0.6s ease-in-out infinite; }
+.ffx-collision .beacon-state .ok { display: none; }
+.ffx-collision .beacon-state .alert { display: inline; }
+.beacon-bulb {
+  position: relative;
+  flex: none;
+  width: 54px;
+  height: 54px;
+  border-radius: 50%;
+  display: grid;
+  place-items: center;
+  background:
+    /* four screws round the bezel */
+    radial-gradient(circle at 50% 5px, #d4d9d3 0 1.3px, #262b2b 1.8px, transparent 2.4px),
+    radial-gradient(circle at 50% calc(100% - 5px), #d4d9d3 0 1.3px, #262b2b 1.8px, transparent 2.4px),
+    radial-gradient(circle at 5px 50%, #d4d9d3 0 1.3px, #262b2b 1.8px, transparent 2.4px),
+    radial-gradient(circle at calc(100% - 5px) 50%, #d4d9d3 0 1.3px, #262b2b 1.8px, transparent 2.4px),
+    /* brushed steel ring, lit from the top left */
+    conic-gradient(from 200deg, #4d5554, #b9c0bb, #5d6563, #2b3131, #7d8582, #4d5554);
+  box-shadow: inset 0 0 0 1px #111516, inset 0 1px 1px rgba(255, 255, 255, 0.5), 0 3px 6px rgba(0, 0, 0, 0.8), 0 0 0 2px #0b0e0e;
+}
+.beacon-dome {
+  position: relative;
+  width: 38px;
+  height: 38px;
+  border-radius: 50%;
+  overflow: hidden;
+  background:
+    /* fresnel rings */
+    repeating-radial-gradient(circle, rgba(255, 255, 255, 0.07) 0 1px, transparent 1px 3px, rgba(0, 0, 0, 0.14) 3px 4px),
+    /* glass: deep ruby, lighter at the middle */
+    radial-gradient(circle at 50% 50%, #7e1a12, #4a0b07 55%, #220403);
+  box-shadow: inset 0 0 0 1.5px #0b0e0e, inset 0 2px 5px rgba(0, 0, 0, 0.7);
+}
+/* glare on the glass, on top of everything inside */
+.beacon-dome::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  border-radius: 50%;
+  background: radial-gradient(ellipse 34% 22% at 34% 26%, rgba(255, 235, 225, 0.55), transparent 70%);
+  z-index: 2;
+}
+/* the turning reflector: two beams, like the sweep in the room (dark when idle) */
+.beacon-sweep {
+  position: absolute;
+  inset: 0;
+  border-radius: 50%;
+  opacity: 0;
+  background: conic-gradient(from 0deg, rgba(255, 240, 200, 0.95), rgba(255, 120, 60, 0.4) 6%, transparent 13%, transparent 50%, rgba(255, 240, 200, 0.95) 50%, rgba(255, 120, 60, 0.4) 56%, transparent 63%);
+}
+/* the lamp in the middle */
+.beacon-lamp {
+  position: absolute;
+  left: 50%;
+  top: 50%;
+  width: 9px;
+  height: 9px;
+  translate: -50% -50%;
+  border-radius: 50%;
+  background: radial-gradient(circle at 40% 35%, #c98a7a, #5a120c 70%);
+  box-shadow: 0 0 0 1.5px #2a0705;
+  z-index: 1;
+}
+/* wire guard: a cross and a ring over the lens */
+.beacon-cage {
+  position: absolute;
+  left: 50%;
+  top: 50%;
+  width: 26px;
+  height: 26px;
+  translate: -50% -50%;
+  border-radius: 50%;
+  border: 1.5px solid #262c2c;
+  box-shadow: 0 1px 1px rgba(0, 0, 0, 0.6), inset 0 1px rgba(255, 255, 255, 0.08);
+  pointer-events: none;
+}
+.beacon-cage::before,
+.beacon-cage::after {
+  content: '';
+  position: absolute;
+  left: 50%;
+  top: 50%;
+  width: 38px;
+  height: 1.5px;
+  translate: -50% -50%;
+  background: #262c2c;
+  box-shadow: 0 1px rgba(0, 0, 0, 0.5);
+}
+.beacon-cage::after { rotate: 90deg; }
+
+/* lit: the glass glows, the lamp burns and the reflector turns with the room's sweep */
+.ffx-collision .beacon-dome {
+  background:
+    repeating-radial-gradient(circle, rgba(255, 255, 255, 0.12) 0 1px, transparent 1px 3px, rgba(120, 0, 0, 0.18) 3px 4px),
+    radial-gradient(circle at 50% 50%, #ff7a45, #e3240f 50%, #8c0d06);
+  animation: beacon-glow 0.8s ease-in-out infinite;
+}
+.ffx-collision .beacon-sweep { opacity: 1; animation: ffx-beacon 1.6s linear infinite; }
+.ffx-collision .beacon-lamp { background: radial-gradient(circle, #fffbe8, #ffc27a 55%, #ff5a20); box-shadow: 0 0 6px 2px rgba(255, 200, 140, 0.9); }
+/* the glow peaks each time a beam faces you (twice a turn) */
+@keyframes beacon-glow {
+  0%, 100% { box-shadow: inset 0 0 0 1.5px #0b0e0e, inset 0 2px 5px rgba(80, 0, 0, 0.5), 0 0 8px 2px rgba(255, 50, 25, 0.5); }
+  50% { box-shadow: inset 0 0 0 1.5px #0b0e0e, inset 0 2px 5px rgba(80, 0, 0, 0.3), 0 0 18px 6px rgba(255, 60, 30, 0.85), 0 0 40px 12px rgba(255, 40, 20, 0.35); }
+}
 .knob-row { flex-wrap: wrap; justify-content: space-around; gap: 10px; }
 .btn-row.modes-row {
   display: grid;
@@ -3592,14 +3726,73 @@ body {
 .st-page .side-title { font-family: 'Cinzel', Georgia, serif; font-size: 24px; font-weight: 700; letter-spacing: 2px; color: var(--ink); text-shadow: none; }
 .st-page .side-sub { font-family: 'IM Fell English', Georgia, serif; font-style: italic; font-size: 12px; letter-spacing: 0.3px; color: var(--ink-soft); }
 
-/* career totals: handwritten entries on dotted leaders */
-.st-totals { display: grid; grid-template-columns: 1fr; row-gap: 6px; }
-.st-tile { display: flex; align-items: baseline; gap: 6px; padding: 1px 0; border-bottom: 1px solid rgba(43, 29, 18, 0.12); }
-.st-tile-k { order: 0; font-family: var(--label); font-size: 12px; letter-spacing: 1px; color: var(--ink-soft); }
-.st-tile::after { content: ''; order: 1; flex: 1; border-bottom: 1px dotted rgba(43, 29, 18, 0.45); transform: translateY(-3px); }
-.st-tile-v { order: 2; font-family: var(--hand); font-size: 22px; line-height: 1.05; color: var(--ink-blue); font-variant-numeric: normal; }
+/* page 1: rank plate, pay chart and grouped totals */
+.st-over { display: flex; flex-direction: column; gap: 14px; padding-right: 4px; }
+
+.st-rank { display: grid; grid-template-columns: auto 1fr; align-items: baseline; column-gap: 12px; row-gap: 3px; }
+.st-rank-k { font-family: var(--label); font-size: 12px; letter-spacing: 1.5px; color: var(--ink-soft); }
+.st-rank-v { font-family: var(--hand); font-size: 30px; line-height: 1; color: var(--ink-blue); }
+.st-xp { grid-column: 1 / -1; }
+.st-xp-bar { display: block; height: 9px; border: 1.5px solid rgba(43, 29, 18, 0.7); border-radius: 5px; background: rgba(255, 250, 230, 0.35); overflow: hidden; }
+.st-xp-fill { display: block; height: 100%; background: repeating-linear-gradient(-45deg, rgba(35, 64, 122, 0.85) 0 3px, rgba(35, 64, 122, 0.55) 3px 6px); }
+.st-xp-note { grid-column: 1 / -1; font-family: 'IM Fell English', Georgia, serif; font-style: italic; font-size: 12px; color: var(--ink-soft); }
+
+/* pay chart: hatched ink bars on the ruled page */
+.st-chart { padding: 8px 10px 6px; border: 1.5px solid rgba(43, 29, 18, 0.45); border-radius: 3px; background: rgba(255, 250, 230, 0.28); box-shadow: inset 0 0 12px rgba(120, 80, 30, 0.12); }
+.st-chart-head { display: flex; align-items: baseline; justify-content: space-between; margin-bottom: 6px; }
+.st-chart-t { font-family: var(--label); font-size: 13px; letter-spacing: 1px; color: var(--ink); }
+.st-chart-s { font-family: 'IM Fell English', Georgia, serif; font-style: italic; font-size: 11px; color: var(--ink-soft); }
+.st-chart-empty { padding: 22px 0; text-align: center; font-family: var(--hand); font-size: 20px; color: var(--ink-soft); transform: rotate(-1deg); }
+.st-plot {
+  position: relative;
+  display: flex;
+  align-items: flex-end;
+  gap: 6px;
+  height: 120px;
+  margin-top: 14px;
+  border-bottom: 1.5px solid rgba(43, 29, 18, 0.75);
+  background: repeating-linear-gradient(0deg, transparent 0 29px, rgba(60, 90, 140, 0.18) 29px 30px);
+}
+.st-col { flex: 1; min-width: 0; height: 100%; display: flex; align-items: flex-end; justify-content: center; }
+.st-bar {
+  position: relative;
+  width: min(100%, 26px);
+  border: 1.5px solid var(--ink-green);
+  border-bottom: none;
+  border-radius: 2px 2px 0 0;
+  background: repeating-linear-gradient(-45deg, rgba(47, 90, 60, 0.55) 0 2px, rgba(47, 90, 60, 0.15) 2px 5px);
+  transform-origin: bottom;
+  animation: st-grow 0.5s cubic-bezier(0.3, 1.2, 0.5, 1) both;
+}
+.st-bar { animation-delay: calc(var(--i, 0) * 30ms); }
+.st-bar.top { background: repeating-linear-gradient(-45deg, rgba(47, 90, 60, 0.8) 0 2px, rgba(47, 90, 60, 0.3) 2px 5px); }
+.st-bar.failed { border-color: var(--ink-red); background: repeating-linear-gradient(45deg, rgba(163, 38, 27, 0.5) 0 2px, transparent 2px 5px); }
+.st-bar-v { position: absolute; bottom: calc(100% + 2px); left: 50%; translate: -50% 0; font-family: var(--hand); font-size: 14px; line-height: 1; color: var(--ink-green); white-space: nowrap; }
+.st-bar.failed .st-bar-v { color: var(--ink-red); }
+/* only the best bar and the newest get a figure when they are crowded */
+.st-plot:has(.st-col:nth-child(9)) .st-bar:not(.top) .st-bar-v { display: none; }
+.st-plot:has(.st-col:nth-child(9)) .st-col:last-child .st-bar-v { display: block; }
+@keyframes st-grow { from { transform: scaleY(0); } }
+.st-avg { position: absolute; left: 0; right: 0; height: 0; border-top: 1.5px dashed rgba(163, 38, 27, 0.6); pointer-events: none; z-index: 1; }
+.st-avg span { position: absolute; right: 0; bottom: 1px; padding: 0 3px; font-family: var(--hand); font-size: 14px; line-height: 1; color: var(--ink-red); background: rgba(228, 212, 170, 0.85); }
+.st-xlabels { display: flex; gap: 6px; padding-top: 4px; }
+.st-xl { flex: 1; min-width: 0; display: flex; flex-direction: column; align-items: center; gap: 1px; }
+.st-xl .st-grade { width: 18px; height: 18px; font-size: 10px; border-width: 1.5px; }
+.st-xl-n { font-family: var(--type); font-size: 9px; color: var(--ink-soft); }
+
+/* totals: three small boxed groups, figures written in by hand */
+.st-groups { display: grid; grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); gap: 10px; }
+.st-group { padding: 6px 10px 8px; border: 1.5px solid rgba(43, 29, 18, 0.45); border-radius: 3px; background: rgba(255, 250, 230, 0.22); }
+.st-group-h { margin: 0 0 4px; padding-bottom: 3px; border-bottom: 1px solid rgba(43, 29, 18, 0.35); font-family: var(--label); font-size: 13px; font-weight: normal; letter-spacing: 1px; color: var(--ink); }
+.st-group-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 6px 10px; }
+.st-tile { display: flex; flex-direction: column; min-width: 0; }
+.st-tile-v { display: flex; align-items: center; gap: 6px; font-family: var(--hand); font-size: 24px; line-height: 1.05; color: var(--ink-blue); white-space: nowrap; }
+.st-tile-k { font-family: var(--type); font-size: 9px; letter-spacing: 1px; color: var(--ink-soft); }
 .st-tile.st-money .st-tile-v { color: var(--ink-green); }
 .st-tile.st-warn .st-tile-v { color: var(--ink-red); }
+.st-hull { flex: 1; min-width: 24px; height: 7px; border: 1px solid rgba(43, 29, 18, 0.6); border-radius: 4px; overflow: hidden; }
+.st-hull-fill { display: block; height: 100%; background: currentColor; opacity: 0.55; }
+.st-grade.big { width: 28px; height: 28px; font-size: 15px; }
 
 /* the ledger itself */
 .st-body { flex: 1; min-height: 0; display: flex; flex-direction: column; }
@@ -4318,24 +4511,59 @@ body .console.ffx-glitch { animation: ffx-glitch 0.26s steps(2); }
 }
 .ffx-radiation .ffx-vignette { box-shadow: inset 0 0 0 3px rgba(var(--ffx), 0.55), inset 0 0 110px rgba(90, 255, 120, 0.3); }
 
-/* III-3 fuel: the fuel instruments flash, the power sputters */
-.ffx-target { outline: 2px solid rgba(255, 170, 40, 0.9); outline-offset: 2px; animation: ffx-target 0.7s steps(1) infinite; }
-@keyframes ffx-target { 50% { outline-color: transparent; } }
-body .console.ffx-sputter { animation: ffx-sputter 0.7s steps(1); }
-@keyframes ffx-sputter { 0% { filter: brightness(0.55); } 15% { filter: none; } 30% { filter: brightness(0.4); } 45% { filter: brightness(0.9); } 60% { filter: brightness(0.6); } 75%, 100% { filter: none; } }
+/* III-3 fuel: the fuel instruments glow, fuel fumes leak up as smoke */
+.ffx-target { outline: 2px solid rgba(255, 170, 40, 0.9); outline-offset: 2px; animation: ffx-target 1.6s ease-in-out infinite; }
+@keyframes ffx-target { 50% { outline-color: rgba(255, 170, 40, 0.25); } }
+/* a low brownish haze pooling along the floor */
+.ffx-fumes {
+  position: absolute;
+  inset: auto 0 0 0;
+  height: 40%;
+  background: linear-gradient(0deg, rgba(70, 62, 50, 0.45), rgba(70, 62, 50, 0.15) 50%, transparent);
+  will-change: opacity;
+  animation: ffx-fumes 4s ease-in-out infinite;
+}
+@keyframes ffx-fumes { 50% { opacity: 0.65; } }
+.ffx-escalated .ffx-fumes { height: 60%; }
+/* single puffs: soft radial blobs that rise, swell and fade (no blur filter: too slow) */
+.ffx-smoke {
+  position: absolute;
+  bottom: -120px;
+  border-radius: 50%;
+  background:
+    radial-gradient(circle at 40% 45%, rgba(120, 112, 100, 0.55), transparent 55%),
+    radial-gradient(circle at 62% 58%, rgba(90, 84, 74, 0.45), transparent 60%);
+  translate: -50% 0;
+  opacity: 0;
+  pointer-events: none;
+  will-change: transform, opacity;
+  animation: ffx-smoke 6s ease-out forwards;
+}
+@keyframes ffx-smoke {
+  0% { transform: translate(0, 0) scale(0.5) rotate(0deg); opacity: 0; }
+  15% { opacity: 0.8; }
+  100% { transform: translate(var(--dx), -75vh) scale(1.8) rotate(var(--rot)); opacity: 0; }
+}
 
-/* III-4 collision: rotating red beacon */
+/* III-4 collision: red light sweeping around the beacon bulb (--bx/--by: its centre) */
 .ffx-beacon {
   position: absolute;
-  inset: -50%;
-  background: conic-gradient(from 0deg, rgba(255, 40, 20, 0.22), transparent 14%, transparent 50%, rgba(255, 40, 20, 0.22) 50%, transparent 64%);
+  left: var(--bx, 50%);
+  top: var(--by, 50%);
+  width: 300vmax;
+  height: 300vmax;
+  translate: -50% -50%;
+  background: conic-gradient(from 0deg, rgba(255, 40, 20, 0.3), transparent 9%, transparent 50%, rgba(255, 40, 20, 0.3) 50%, transparent 59%);
+  /* brightest near the bulb, fading with distance */
+  -webkit-mask: radial-gradient(circle, #000 0, rgba(0, 0, 0, 0.75) 12%, rgba(0, 0, 0, 0.35) 30%, transparent 50%);
+  mask: radial-gradient(circle, #000 0, rgba(0, 0, 0, 0.75) 12%, rgba(0, 0, 0, 0.35) 30%, transparent 50%);
   will-change: rotate;
   animation: ffx-beacon 1.6s linear infinite;
 }
 @keyframes ffx-beacon { to { rotate: 360deg; } }
 
 @media (prefers-reduced-motion: reduce) {
-  .ffx-drift .console, .ffx-oscillation .console, .ffx-haze::after, .ffx-beacon, .ffx-static, .ffx-grain { animation: none; }
+  .ffx-drift .console, .ffx-oscillation .console, .ffx-haze::after, .ffx-beacon, .ffx-collision .beacon-dome, .ffx-collision .beacon-sweep, .ffx-static, .ffx-grain, .ffx-fumes, .ffx-target { animation: none; }
 }
 
 
@@ -5177,7 +5405,7 @@ body:has(.side-drawer.right.open) .side-drawer.right:not(.open) .side-handle { t
 .cb-sec-head { font-size: 9px; letter-spacing: 2px; color: var(--tube-amber); text-shadow: 0 0 6px rgba(255, 143, 31, 0.4); }
 
 /* 1. three cards in a row */
-.cb-cards { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 10px; padding-top: 46px; }
+.cb-cards { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 10px; }
 .cb-card {
   --cc: #8fc7e8;
   position: relative;

@@ -11,8 +11,9 @@
  *   drift        the console slowly lists to one side and back
  *   overheat     heat haze: orange glow and shimmer, stronger as the core heats
  *   radiation    green grain and a Geiger counter crackle
- *   fuel         the fuel gauge and readout flash; the power sputters
- *   collision    a rotating red beacon and a proximity beeper
+ *   fuel         the fuel instruments glow; fuel fumes leak up as smoke
+ *   collision    the beacon bulb by the gauges lights up and sweeps red light
+ *                around the room from where it sits; a proximity beeper
  *
  * Motion effects are skipped for people who ask for reduced motion.
  */
@@ -62,6 +63,20 @@ export function initFaultFx() {
 
   const fuelTargets = () => [...document.querySelectorAll<HTMLElement>('.gauge, .seg-display')]
     .filter((g) => /FUEL/.test(g.querySelector('.gauge-label, .seg-label')?.textContent ?? ''));
+
+  /** One rising puff of fuel smoke; it removes itself when it fades out. */
+  const puff = () => {
+    if (reduceMotion.matches) return;
+    const p = el('div', { class: 'ffx-smoke' });
+    const size = 140 + Math.random() * 180;
+    p.style.left = `${Math.random() * 100}%`;
+    p.style.width = p.style.height = `${size}px`;
+    p.style.setProperty('--dx', `${Math.round((Math.random() - 0.5) * 160)}px`);
+    p.style.setProperty('--rot', `${Math.round((Math.random() - 0.5) * 120)}deg`);
+    p.style.animationDuration = `${5 + Math.random() * 3}s`;
+    p.addEventListener('animationend', () => p.remove());
+    scene.append(p);
+  };
 
   function start(name: Pattern) {
     stop();
@@ -118,10 +133,27 @@ export function initFaultFx() {
         break;
       case 'fuel':
         fuelTargets().forEach((t) => t.classList.add('ffx-target'));
-        every(2500, 5000, () => pulse('ffx-sputter', 700));
+        scene.append(el('div', { class: 'ffx-fumes' }));
+        // smoke puffs drift up from below the console, thicker with every mistake
+        every(500, 1300, () => {
+          const n = 1 + (Math.random() < 0.25 * level ? 1 : 0);
+          for (let i = 0; i < n; i++) puff();
+        });
         break;
       case 'collision': {
-        scene.append(el('div', { class: 'ffx-beacon' }));
+        const beam = el('div', { class: 'ffx-beacon' });
+        scene.append(beam);
+        // the sweep turns around the beacon bulb; follow it as the console moves or resizes
+        const aim = () => {
+          if (current !== 'collision') return;
+          const b = document.querySelector('.beacon-bulb .beacon-dome')?.getBoundingClientRect();
+          if (b && b.width) {
+            beam.style.setProperty('--bx', `${Math.round(b.left + b.width / 2)}px`);
+            beam.style.setProperty('--by', `${Math.round(b.top + b.height / 2)}px`);
+          }
+          window.setTimeout(aim, 250);
+        };
+        aim();
         // proximity beeper: the closer the contact, the faster it beeps
         const beep = () => {
           if (current !== 'collision') return;

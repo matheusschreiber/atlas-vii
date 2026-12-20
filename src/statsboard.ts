@@ -1,6 +1,7 @@
 /**
  * STATS drawer: the service record, a leather logbook of four ruled pages
- * that turn like the manual's: 1 overall stats, 2 a summary (form and a
+ * that turn like the manual's: 1 overall standing (rank, a pay-per-shift
+ * chart and grouped totals), 2 a summary (form and a
  * record per fault type), 3 the shifts, 4 the faults (both scroll).
  */
 import { bus, el } from './utils';
@@ -210,8 +211,63 @@ export function createStatsBoard(): HTMLElement {
     if (e.key === 'ArrowLeft' || e.key === '[' || e.key === 'PageUp') turner.goto(current - 1);
   });
 
-  const tile = (label: string, value: string, cls = '') =>
-    el('div', { class: `st-tile ${cls}` }, [el('span', { class: 'st-tile-v', textContent: value }), el('span', { class: 'st-tile-k', textContent: label })]);
+  const tile = (label: string, value: string | HTMLElement, cls = '') =>
+    el('div', { class: `st-tile ${cls}` }, [
+      typeof value === 'string' ? el('span', { class: 'st-tile-v', textContent: value }) : value,
+      el('span', { class: 'st-tile-k', textContent: label }),
+    ]);
+  const group = (title: string, tiles: HTMLElement[]) =>
+    el('section', { class: 'st-group' }, [el('h4', { class: 'st-group-h', textContent: title }), el('div', { class: 'st-group-grid' }, tiles)]);
+
+  /** Rank plate: clearance, points and how far to the next clearance. */
+  function rankCard(): HTMLElement {
+    const r = service.rank();
+    const xp = service.xp();
+    const cur = RANKS[r];
+    const nxt = RANKS[r + 1];
+    const pct = nxt ? Math.max(0, Math.min(100, ((xp - cur.xp) / (nxt.xp - cur.xp)) * 100)) : 100;
+    const fill = el('span', { class: 'st-xp-fill' });
+    fill.style.width = `${pct}%`;
+    return el('div', { class: 'st-rank' }, [
+      el('span', { class: 'st-rank-k', textContent: 'CLEARANCE' }),
+      el('span', { class: 'st-rank-v', textContent: titleCase(cur.title) }),
+      el('div', { class: 'st-xp' }, [el('span', { class: 'st-xp-bar' }, [fill])]),
+      el('span', { class: 'st-xp-note', textContent: nxt
+        ? `${xp.toLocaleString('en-US')} / ${nxt.xp.toLocaleString('en-US')} service points · next: ${titleCase(nxt.title)}`
+        : `${xp.toLocaleString('en-US')} service points · highest clearance` }),
+    ]);
+  }
+
+  /** Bar chart, inked on the page: pay for each of the last shifts, oldest on the left. */
+  function payChart(shifts: readonly ShiftLog[]): HTMLElement {
+    const N = 12;
+    const list = shifts.slice(0, N).reverse();
+    const head = el('div', { class: 'st-chart-head' }, [
+      el('span', { class: 'st-chart-t', textContent: 'Pay per shift' }),
+      el('span', { class: 'st-chart-s', textContent: list.length ? `last ${list.length}` : '' }),
+    ]);
+    if (!list.length) return el('div', { class: 'st-chart' }, [head, el('div', { class: 'st-chart-empty', textContent: 'Your first shift will be charted here.' })]);
+    const max = Math.max(1, ...list.map((x) => x.pay));
+    const avg = list.reduce((a, x) => a + x.pay, 0) / list.length;
+    const plot = el('div', { class: 'st-plot' });
+    const avgLine = el('div', { class: 'st-avg' }, [el('span', { textContent: `avg ${formatCredits(avg)}` })]);
+    avgLine.style.bottom = `${(avg / max) * 100}%`;
+    plot.append(avgLine);
+    const labels = el('div', { class: 'st-xlabels' });
+    for (const [i, x] of list.entries()) {
+      const bar = el('div', { class: `st-bar${x.failed ? ' failed' : ''}${x.pay === max ? ' top' : ''}` });
+      bar.style.height = `${Math.max(2, (x.pay / max) * 100)}%`;
+      bar.style.setProperty('--i', String(i));
+      bar.title = `Shift Nº ${String(x.shiftNo).padStart(3, '0')} · ${when(x.at)} · grade ${x.grade ?? '—'} · ${formatCredits(x.pay)}${x.failed ? ' · hull breach' : ''}`;
+      bar.append(el('span', { class: 'st-bar-v', textContent: x.failed ? 'breach' : formatCredits(x.pay) }));
+      plot.append(el('div', { class: 'st-col' }, [bar]));
+      labels.append(el('div', { class: 'st-xl' }, [
+        el('span', { className: `st-grade g-${x.grade && x.grade !== '—' ? x.grade : 'none'}`, textContent: x.grade ?? '✕' }),
+        el('span', { class: 'st-xl-n', textContent: `${x.shiftNo}` }),
+      ]));
+    }
+    return el('div', { class: 'st-chart' }, [head, plot, labels]);
+  }
 
   function render() {
     const shifts = stats.shifts();
@@ -224,19 +280,37 @@ export function createStatsBoard(): HTMLElement {
     // keep each page's scroll position across live refreshes
     const keep = bodies.map((b) => b.querySelector('.st-scroll')?.scrollTop ?? 0);
 
-    bodies[0].replaceChildren(el('div', { class: 'st-totals' }, [
-      tile('CLEARANCE', titleCase(RANKS[service.rank()].title)),
-      tile('SERVICE POINTS', service.xp().toLocaleString('en-US')),
-      tile('HULL INTEGRITY', `${h.toFixed(1)}%`, h >= 70 ? 'st-money' : h >= 35 ? '' : 'st-warn'),
-      tile('BALANCE', formatCredits(wallet.get()), 'st-money'),
-      tile('SHIFTS', String(stats.shiftsWorked())),
-      tile('SHIFTS FAILED', String(stats.shiftsFailed()), stats.shiftsFailed() ? 'st-warn' : ''),
-      tile('BEST GRADE', stats.bestGrade() ?? '—'),
-      tile('LONGEST STREAK', stats.longestStreak() ? `${stats.longestStreak()}× clean` : '—'),
-      tile('FAULTS SOLVED', String(solved.length)),
-      tile('CLEAN FIXES', solved.length ? `${Math.round((clean / solved.length) * 100)}%` : '—'),
-      tile('AVG TIME', avg == null ? '—' : secs(avg)),
-      tile('ERRORS', String(errors), errors ? 'st-warn' : ''),
+    const hullFill = el('span', { class: 'st-hull-fill' });
+    hullFill.style.width = `${Math.max(0, Math.min(100, h))}%`;
+    const hullV = el('span', { class: 'st-tile-v' }, [
+      document.createTextNode(`${h.toFixed(1)}%`),
+      el('span', { class: 'st-hull' }, [hullFill]),
+    ]);
+    const best = stats.bestGrade();
+    const bestV = best
+      ? el('span', { class: 'st-tile-v' }, [el('span', { className: `st-grade big g-${best}`, textContent: best })])
+      : '—';
+    bodies[0].replaceChildren(el('div', { class: 'st-scroll st-over' }, [
+      rankCard(),
+      payChart(shifts),
+      el('div', { class: 'st-groups' }, [
+        group('Ship & purse', [
+          tile('HULL', hullV, h >= 70 ? 'st-money' : h >= 35 ? '' : 'st-warn'),
+          tile('BALANCE', formatCredits(wallet.get()), 'st-money'),
+        ]),
+        group('Watches', [
+          tile('SHIFTS', String(stats.shiftsWorked())),
+          tile('FAILED', String(stats.shiftsFailed()), stats.shiftsFailed() ? 'st-warn' : ''),
+          tile('BEST GRADE', bestV),
+          tile('LONGEST STREAK', stats.longestStreak() ? `${stats.longestStreak()}×` : '—'),
+        ]),
+        group('Faults', [
+          tile('SOLVED', String(solved.length)),
+          tile('CLEAN', solved.length ? `${Math.round((clean / solved.length) * 100)}%` : '—'),
+          tile('AVG TIME', avg == null ? '—' : secs(avg)),
+          tile('ERRORS', String(errors), errors ? 'st-warn' : ''),
+        ]),
+      ]),
     ]));
     bodies[1].replaceChildren(...summary(shifts, faults));
     bodies[2].replaceChildren(table(['SHIFT', 'WHEN', 'GRADE', 'SOLVED', 'ERRORS', 'STREAK', 'AVG', 'HULL', 'LENGTH', 'PAY'], shiftRows(shifts), 'No shifts yet. Press Start Shift in the top bar.'));

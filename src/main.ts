@@ -185,6 +185,16 @@ function centerPanel(): HTMLElement {
   gaugeRow.append(
     gauge({ label: 'THRUST', min: 0, max: 100, redline: 85, unit: '%', driver: () => state.thrust }),
     gauge({ label: 'CORE TEMP', min: 0, max: 200, redline: 160, unit: '°', driver: () => state.temp }),
+    // collision warning beacon, centred in the row: dark until a collision course; faultfx.ts spins its light around it
+    // framed like the gauges, so it reads as a fifth (narrow) instrument
+    el('div', { class: 'beacon-panel', title: 'Collision warning beacon' }, [
+      el('div', { class: 'gauge-label', textContent: 'PROX' }),
+      el('div', { class: 'beacon-bulb' }, [
+        el('span', { class: 'beacon-dome' }, [el('span', { class: 'beacon-sweep' }), el('span', { class: 'beacon-lamp' })]),
+        el('span', { class: 'beacon-cage' }),
+      ]),
+      el('div', { class: 'gauge-readout beacon-state' }, [el('span', { class: 'ok', textContent: 'CLEAR' }), el('span', { class: 'alert', textContent: 'ALERT' })]),
+    ]),
     gauge({ label: 'POWER', min: 0, max: 100, redline: 92, unit: '%', driver: () => state.power }),
     gauge({ label: 'FUEL', min: 0, max: 100, redline: 20, unit: '%', warnBelow: true, driver: () => Math.max(0, Math.min(100, state.fuel + fuelSensor.offset)) }),
   );

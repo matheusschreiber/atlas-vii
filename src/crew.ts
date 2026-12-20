@@ -325,7 +325,8 @@ function onShiftEnded() {
 
 /* ---- asking for help --------------------------------------------------------- */
 /*
- * On shift each crew member can be asked once to patch the hull: they go off
+ * On shift you can ask for help once (one crew member, once a shift) to patch
+ * the hull: they go off
  * for a while (longer when tired) and come back with a few points of
  * integrity. Off shift you can send any officer not on watch to repair a part
  * of the ship (the hull or a station): it uses a part ($12), takes longer and
@@ -355,6 +356,9 @@ export function crewHelp(id: CrewId): { working: boolean; left: number; total: n
   return { ...base, working: true, left: Math.max(0, h.t0 + h.dur - performance.now()), got: 0 };
 }
 
+/** On shift: has someone already been asked to patch the hull this shift? */
+export const shiftHelpUsed = () => [...helps.values()].some((h) => h.onShift);
+
 /** Parts an officer can be sent to repair off shift (not at 100 %). */
 export function helpTargets(): HelpTarget[] {
   return (['hull', ...CREW.filter((c) => !store.crew[c.id].away).map((c) => c.id)] as HelpTarget[]).filter((t) => partOf(t) < 99.95);
@@ -366,7 +370,7 @@ export function askForHelp(id: CrewId, target: HelpTarget = 'hull'): boolean {
   const onShift = isShiftRunning();
   const prev = helps.get(id);
   if (st.away || st.asleep || prev?.done === null) return false;  // gone, asleep, or still on a job
-  if (onShift && prev) return false;                                // once a shift
+  if (onShift && shiftHelpUsed()) return false;                     // once a shift, whoever you ask
   if (!onShift && store.watch.who === id) { say(id, HELP_LINES[id].busy, 'info'); return false; }
   if (cold(id)) { say(id, HELP_LINES[id].no, 'bad'); return false; }
   if (st.rest < 15) { say(id, HELP_LINES[id].tired, 'warn'); return false; }

@@ -9,7 +9,7 @@
 import { bus, el } from './utils';
 import { createSideDrawer } from './sidedrawer';
 import { formatCredits, hull, isShiftRunning, wallet } from './shift';
-import { CREW, HELP_COST, askForHelp, sendToSleep, sleepBlock, wakeUp, crew, crewActivity, crewBubbles, crewHelp, helpTargetName, helpTargets, payRequest, trustLabel, type CrewId, type CrewInfo } from './crew';
+import { CREW, HELP_COST, askForHelp, shiftHelpUsed, sendToSleep, sleepBlock, wakeUp, crew, crewActivity, crewBubbles, crewHelp, helpTargetName, helpTargets, payRequest, trustLabel, type CrewId, type CrewInfo } from './crew';
 import { portraitSvg } from './crew-portraits';
 import { createShipView } from './ship3d';
 
@@ -74,8 +74,10 @@ export function createCrewBoard(): HTMLElement {
     } else if (isShiftRunning() && !s.away) {
       // on shift: no favours to do, but you can ask them for a hand with the hull
       const h = crewHelp(c.id);
-      if (!h) {
-        req.append(el('span', { class: 'cb-req-head', textContent: 'ON SHIFT' }), el('span', { class: 'cb-req-text dim', textContent: 'Ask them to patch the hull. Once a shift; it tires them.' }));
+      if (!h && shiftHelpUsed()) {
+        req.append(el('span', { class: 'cb-req-head', textContent: 'ON SHIFT' }), el('span', { class: 'cb-req-text dim', textContent: 'The crew already lent a hand this shift.' }));
+      } else if (!h) {
+        req.append(el('span', { class: 'cb-req-head', textContent: 'ON SHIFT' }), el('span', { class: 'cb-req-text dim', textContent: 'Ask them to patch the hull. One crew member, once a shift; it tires them.' }));
         const b = el('button', { class: 'cb-btn cb-help', type: 'button', textContent: 'ASK FOR HELP' });
         b.addEventListener('click', () => { askForHelp(c.id); renderCards(); });
         req.append(b);
