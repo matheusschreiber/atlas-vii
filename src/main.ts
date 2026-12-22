@@ -27,6 +27,7 @@ import { initCampaign } from './campaign';
 import { initEnding } from './ending';
 import { initContact } from './contact';
 import { emblemSvg } from './leaders';
+import { dismissBoot } from './loader';
 import { CATALOG, createHullMeter, createShiftButton, createWalletChip, hull, type FaultInfo } from './shift';
 
 const app = document.querySelector<HTMLDivElement>('#app')!;
@@ -1075,3 +1076,6 @@ bus.on((e) => {
 
 // Prime AudioContext on first user gesture (browser policy)
 window.addEventListener('pointerdown', () => sfx.beep(), { once: true });
+
+// The console is built: finish the boot screen and fade it out.
+dismissBoot();

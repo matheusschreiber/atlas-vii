@@ -1,0 +1,29 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'%3E%3Ccircle cx='50' cy='50' r='40' fill='%23d4a145'/%3E%3Ccircle cx='50' cy='50' r='20' fill='%232a1810'/%3E%3C/svg%3E" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <link rel="preconnect" href="https://fonts.googleapis.com" />
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+    <link
+      href="https://fonts.googleapis.com/css2?family=Cinzel:wght@500;700&family=IM+Fell+English:ital@0;1&family=IM+Fell+English+SC&family=Caveat:wght@500&family=Special+Elite&display=swap"
+      rel="stylesheet"
+    />
+    <link rel="stylesheet" href="/src/loader.css" />
+    <style>html, body { background: #0b0c0e; }</style>
+    <title>ATLAS-VII :: Command Console</title>
+  </head>
+  <body>
+    <div id="boot" class="boot"><!--boot-markup--></div>
+    <script>
+      // Arriving from PLAY NOW: pick the boot animations up where the landing page left them.
+      try {
+        var t = Number(sessionStorage.getItem('atlas-boot-started')), d = Date.now() - t;
+        if (t && d > 0 && d < 15000) document.getElementById('boot').style.setProperty('--boot-offset', -d + 'ms');
+      } catch (e) {}
+    </script>
+    <div id="app"></div>
+    <script type="module" src="/src/main.ts"></script>
+  </body>
+</html>

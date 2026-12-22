@@ -1,0 +1,135 @@
+/* =====================================================================
+   BOOT SCREEN — shown between the landing page and the console.
+   The landing page fades it in on PLAY NOW; game.html renders the same
+   markup from its first paint, so the hand-off between pages is seamless.
+   --boot-offset (a negative delay) lets the game page pick up the
+   animations where the landing page left them.
+   ===================================================================== */
+
+.boot {
+  --boot-offset: 0ms;
+  --brass-hi: #e8c179;
+  --brass: #b8863f;
+  --brass-lo: #4a3413;
+  position: fixed;
+  inset: 0;
+  z-index: 2147483000;
+  display: grid;
+  place-items: center;
+  background:
+    radial-gradient(ellipse at 50% 42%, rgba(184, 134, 63, 0.14), transparent 60%),
+    radial-gradient(ellipse at 50% 120%, rgba(255, 157, 46, 0.08), transparent 50%),
+    #0b0c0e;
+  color: #cbb98a;
+  font-family: 'Special Elite', 'Courier New', monospace;
+  transition: opacity 0.55s ease;
+}
+.boot::before {             /* faint plate rivets + scanlines */
+  content: '';
+  position: absolute;
+  inset: 0;
+  background: repeating-linear-gradient(0deg, rgba(255, 255, 255, 0.018) 0 1px, transparent 1px 3px);
+  pointer-events: none;
+}
+.boot.is-entering { opacity: 0; }
+.boot.is-gone { opacity: 0; pointer-events: none; }
+
+.boot-inner {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 22px;
+  text-align: center;
+}
+
+.boot-dial { width: 168px; height: 168px; filter: drop-shadow(0 0 22px rgba(232, 193, 121, 0.18)); }
+.boot-dial .bd-needle {
+  transform-origin: 100px 100px;
+  animation: boot-needle 2.6s cubic-bezier(.45, .05, .3, 1) var(--boot-offset) forwards,
+             boot-jitter 0.18s linear infinite alternate;
+}
+.boot.is-done .bd-needle { animation: none; transform: rotate(118deg); transition: transform 0.35s ease-out; }
+.boot-dial .bd-lamp { animation: boot-lamp 1.1s ease-in-out infinite alternate; }
+
+@keyframes boot-needle {
+  0%   { transform: rotate(-120deg); }
+  35%  { transform: rotate(-40deg); }
+  60%  { transform: rotate(10deg); }
+  100% { transform: rotate(78deg); }
+}
+@keyframes boot-jitter { from { translate: 0 0; } to { translate: 0.4px 0; } }
+@keyframes boot-lamp { from { opacity: 0.35; } to { opacity: 1; } }
+
+.boot-title {
+  font-family: 'Cinzel', Georgia, serif;
+  font-weight: 700;
+  font-size: 30px;
+  letter-spacing: 0.32em;
+  color: #f0e6c8;
+  text-shadow: 0 0 18px rgba(232, 193, 121, 0.25);
+  margin-right: -0.32em;     /* optically recentre the tracked word */
+}
+
+.boot-bar {
+  width: min(320px, 70vw);
+  height: 8px;
+  border-radius: 4px;
+  background: #050506;
+  box-shadow: inset 0 1px 2px rgba(0, 0, 0, 0.9), 0 0 0 1px var(--brass-lo), 0 1px 0 rgba(255, 255, 255, 0.05);
+  overflow: hidden;
+}
+.boot-bar > i {
+  display: block;
+  height: 100%;
+  width: 100%;
+  transform-origin: left;
+  background: linear-gradient(90deg, var(--brass-lo), var(--brass), var(--brass-hi));
+  box-shadow: 0 0 10px rgba(255, 157, 46, 0.5);
+  animation: boot-fill 2.6s cubic-bezier(.3, .6, .4, 1) var(--boot-offset) forwards;
+}
+.boot.is-done .boot-bar > i { animation: none; transform: scaleX(1); transition: transform 0.3s ease-out; }
+@keyframes boot-fill {
+  0%   { transform: scaleX(0.02); }
+  100% { transform: scaleX(0.86); }
+}
+
+/* boot messages: one at a time, stacked in the same line */
+.boot-status {
+  position: relative;
+  height: 1.3em;
+  width: min(420px, 86vw);
+  font-size: 13px;
+  letter-spacing: 0.18em;
+  text-transform: uppercase;
+  color: #8f7c56;
+}
+.boot-status > span {
+  position: absolute;
+  inset: 0;
+  opacity: 0;
+  animation: boot-msg 2.8s steps(1, end) var(--boot-offset) forwards;
+}
+.boot-status > span:nth-child(1) { animation-name: boot-msg-1; }
+.boot-status > span:nth-child(2) { animation-name: boot-msg-2; }
+.boot-status > span:nth-child(3) { animation-name: boot-msg-3; }
+.boot-status > span:nth-child(4) { animation-name: boot-msg-4; }
+.boot-status > span:nth-child(5) { animation-name: boot-msg-5; }
+@keyframes boot-msg-1 { 0% { opacity: 1; } 22% { opacity: 0; } 100% { opacity: 0; } }
+@keyframes boot-msg-2 { 0% { opacity: 0; } 22% { opacity: 1; } 44% { opacity: 0; } 100% { opacity: 0; } }
+@keyframes boot-msg-3 { 0% { opacity: 0; } 44% { opacity: 1; } 66% { opacity: 0; } 100% { opacity: 0; } }
+@keyframes boot-msg-4 { 0% { opacity: 0; } 66% { opacity: 1; } 100% { opacity: 1; } }
+@keyframes boot-msg-5 { 0% { opacity: 0; } 100% { opacity: 0; } }
+.boot.is-done .boot-status > span { animation: none; opacity: 0; }
+.boot.is-done .boot-status > span:nth-child(5) { opacity: 1; color: #e8c179; }
+
+.boot-hint {
+  font-family: 'IM Fell English', Georgia, serif;
+  font-style: italic;
+  font-size: 14px;
+  color: #6b6a63;
+  letter-spacing: 0.02em;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .boot, .boot * { animation-duration: 0.01ms !important; animation-iteration-count: 1 !important; transition-duration: 0.01ms !important; }
+}
