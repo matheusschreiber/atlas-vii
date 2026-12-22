@@ -2,3 +2,6 @@ node_modules
 dist
 .DS_Store
 *.log
+
+# full-size promo masters: kept locally, too big for the repo (the hero plays the 720p trailer-*.mp4 cuts)
+public/media/atlas-vii-promo-*.mp4
