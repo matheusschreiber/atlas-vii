@@ -1,4 +1,5 @@
 import './style.css';
+import './analytics';
 import { sfx } from './sfx';
 import { initLayout, isEditingLayout, setEditingLayout } from './layout';
 import { el, bus, cabinPower } from './utils';

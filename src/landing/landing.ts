@@ -2,6 +2,7 @@
  * Landing page: hero instrument art, regime emblems, screenshot fallbacks,
  * scroll reveals, and PLAY NOW → boot screen → /game.
  */
+import '../analytics';
 import './landing.css';
 import '../loader.css';
 import { bootInto, clearBoot } from '../loader';
