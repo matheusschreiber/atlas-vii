@@ -12,7 +12,7 @@
  */
 import { bus, el } from './utils';
 import { sfx } from './sfx';
-import { RANKS, insigniaSvg, titleCase, unlocksAt } from './ranks';
+import { RANKS, insigniaSvg, listTiles, titleCase, unlocksAt } from './ranks';
 import { formatCredits, info, isShiftRunning, service } from './shift';
 import { crewRadio } from './feedback';
 import { emblemSvg } from './leaders';
@@ -40,7 +40,7 @@ export function certificate(rank: number, at: number | null, shiftNo: number | n
     `Commission bounty of ${formatCredits(r.bounty)}, paid.`,
   ];
   if (u.faults.length) perks.push(`Cleared for ${u.faults.map((n) => `${info(n).code} ${info(n).label.toLowerCase()}`).join(', ')}.`);
-  if (u.tiles.length) perks.push(`The ${u.tiles.join(' & ')} panel${u.tiles.length > 1 ? 's are' : ' is'} unbolted.`);
+  if (u.tiles.length) perks.push(`The ${listTiles(u.tiles)} panel${u.tiles.length > 1 ? 's are' : ' is'} unbolted.`);
   return el('div', { class: 'cm-cert' }, [
     el('div', { class: 'cm-line', textContent: 'THE DIRECTORATE · FLEET SERVICE · ATLAS-VII' }),
     Object.assign(el('span', { class: 'cm-emblem' }), { innerHTML: emblemSvg('directorate') }),

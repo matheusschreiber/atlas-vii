@@ -475,7 +475,8 @@ export const chapters: Chapter[] = [
         title: 'Clearance',
         symptoms: [
           'Only faults your rank is cleared for can break out during a shift.',
-          'Console sections that only higher-rank faults use are bolted shut behind a *RESTRICTED* plate that names the rank it needs.',
+          'A *Cadet* is cleared for one fault, the *Sawtooth* (II-1), and only for the panels it needs: {SIGNAL TRACE}, *DISPLAYS*, *THROTTLES* and *MASTER*.',
+          'Every other console section is bolted shut behind a *RESTRICTED* plate that names the rank it needs.',
           'On promotion the bolts come out and the plates drop away. The newly cleared faults can occur from the next shift.',
           'In the Triggers tab, faults above your clearance are padlocked.',
         ],

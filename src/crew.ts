@@ -523,6 +523,8 @@ function onShiftStarted() {
   }
   workGlow?.remove(); workGlow = null;
   calm();
+  // a fault left over from before the clearances changed may be above your rank now
+  if (store.leftover && !isUnlocked(store.leftover.fault, service.xp())) store.leftover = null;
   if (store.leftover) queueOpeningFault(store.leftover.fault);
   if (store.watch.events.length) showHandover();
   // someone who had a bad watch owns up

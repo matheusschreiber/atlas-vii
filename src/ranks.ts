@@ -2,8 +2,8 @@
  * Clearance levels (progression). Service points (every shift's score)
  * raise the operator's rank; each rank clears more fault types for shifts:
  * chapter II cautions first, then the criticals and chapter III.
- * Console tiles that only locked faults need stay bolted shut
- * (RESTRICTED) until the rank that needs them.
+ * A Cadet works sawtooth alone: every console tile it does not need stays
+ * bolted shut (RESTRICTED) until the rank that needs it.
  *
  * A promotion also pays: a higher pay grade (tribute and Command's order
  * rewards pay more; shifts themselves no longer pay), a
@@ -23,9 +23,9 @@ export interface Rank {
 }
 
 export const RANKS: Rank[] = [
-  { title: 'CADET', xp: 0, unlocks: ['sawtooth', 'flatline', 'drift'], pay: 1, bounty: 0 },
-  { title: 'OPERATOR', xp: 800, unlocks: ['spikes'], pay: 1.1, bounty: 150 },
-  { title: 'SENIOR OPERATOR', xp: 2200, unlocks: ['oscillation', 'fuel'], pay: 1.25, bounty: 300 },
+  { title: 'CADET', xp: 0, unlocks: ['sawtooth'], pay: 1, bounty: 0 },
+  { title: 'OPERATOR', xp: 800, unlocks: ['flatline', 'spikes'], pay: 1.1, bounty: 150 },
+  { title: 'SENIOR OPERATOR', xp: 2200, unlocks: ['drift', 'oscillation', 'fuel'], pay: 1.25, bounty: 300 },
   { title: 'FLIGHT ENGINEER', xp: 4500, unlocks: ['overheat', 'radiation'], pay: 1.4, bounty: 500 },
   { title: 'CHIEF', xp: 8000, unlocks: ['collision'], pay: 1.6, bounty: 800 },
   { title: 'COMMANDER', xp: 14000, unlocks: [], pay: 1.8, bounty: 1200 },
@@ -61,30 +61,37 @@ export function rankIndex(xp: number): number {
 export const requiredRank = (name: Pattern) => Math.max(0, RANKS.findIndex((r) => r.unlocks.includes(name)));
 export const isUnlocked = (name: Pattern, xp: number) => requiredRank(name) <= rankIndex(xp);
 
-/** The console tiles (layout ids) each fault's procedure is worked on. */
+/** The console tiles (layout ids) each fault needs: the controls its procedure works, and the instruments it is read on. */
 export const FAULT_TILES: Record<Pattern, string[]> = {
-  sawtooth: ['THROTTLES', 'MASTER'],
-  flatline: ['BAND SELECT', 'MODES', 'KEYPAD'],
+  sawtooth: ['THROTTLES', 'MASTER', 'SIGNAL TRACE', 'DISPLAYS'],
+  flatline: ['BAND SELECT', 'MODES', 'KEYPAD', 'SIGNAL'],
   drift: ['MASTER'],
-  spikes: ['SUBSYSTEMS', 'THROTTLES', 'MODES', 'MASTER'],
+  spikes: ['SUBSYSTEMS', 'THROTTLES', 'MODES', 'MASTER', 'STATUS'],
   oscillation: ['MODES', 'THROTTLES', 'TUNING', 'SUBSYSTEMS', 'FLIGHT MODE', 'MASTER'],
-  fuel: ['AUX LINK', 'MASTER'],
-  overheat: ['THROTTLES', 'SUBSYSTEMS', 'MASTER'],
-  radiation: ['SUBSYSTEMS', 'MASTER', 'TUNING', 'MODES'],
+  fuel: ['AUX LINK', 'MASTER', 'GAUGES'],
+  overheat: ['THROTTLES', 'SUBSYSTEMS', 'MASTER', 'GAUGES', 'STATUS'],
+  radiation: ['SUBSYSTEMS', 'MASTER', 'TUNING', 'MODES', 'STATUS'],
   collision: ['RADAR', 'FLIGHT MODE', 'MODES', 'MASTER', 'THROTTLES'],
 };
 
-/** The rank index at which a tile is unbolted (instruments no procedure works on are always open). */
+/** Tiles no fault needs: opened with the first promotion. */
+const GENERAL_TILES = ['CREW WATCH', 'RADIO LOG', 'PLANETARY VIEW'];
+const GENERAL_RANK = 1;
+
+/** The rank index at which a tile is unbolted. */
 export function tileRank(tile: string): number {
   const ranks = (Object.keys(FAULT_TILES) as Pattern[]).filter((f) => FAULT_TILES[f].includes(tile)).map(requiredRank);
-  return ranks.length ? Math.min(...ranks) : 0;
+  return ranks.length ? Math.min(...ranks) : GENERAL_RANK;
 }
 
 /** Fault types and tiles a rank brings, for the promotion notice. */
 export function unlocksAt(i: number): { faults: Pattern[]; tiles: string[] } {
-  const tiles = [...new Set(Object.values(FAULT_TILES).flat())].filter((t) => tileRank(t) === i);
+  const tiles = [...new Set([...Object.values(FAULT_TILES).flat(), ...GENERAL_TILES])].filter((t) => tileRank(t) === i);
   return { faults: RANKS[i]?.unlocks ?? [], tiles };
 }
+
+/** "A", "A & B", "A, B & C". */
+export const listTiles = (tiles: string[]) => (tiles.length > 1 ? `${tiles.slice(0, -1).join(', ')} & ${tiles[tiles.length - 1]}` : tiles.join(''));
 
 /* ---- insignia -------------------------------------------------------------- */
 

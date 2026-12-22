@@ -29,7 +29,9 @@ import { initEnding } from './ending';
 import { initContact } from './contact';
 import { emblemSvg } from './leaders';
 import { dismissBoot } from './loader';
-import { CATALOG, createHullMeter, createShiftButton, createWalletChip, hull, type FaultInfo } from './shift';
+import { CATALOG, createHullMeter, createShiftButton, createWalletChip, hull, service, type FaultInfo } from './shift';
+import { isUnlocked } from './ranks';
+import type { Pattern } from './faults';
 
 const app = document.querySelector<HTMLDivElement>('#app')!;
 
@@ -847,7 +849,8 @@ function faultTrigger(name: string, label: string, code: string, severity: strin
   const btn = el('button', { class: `fault-item sev-${severity}`, type: 'button', role: 'menuitemcheckbox' } as any);
   btn.dataset.label = label;
   btn.dataset.fault = name;
-  let on = persist.get(`fault:${name}`, false);
+  // a remembered fault above the operator's rank stays off: its panels are bolted shut
+  let on = persist.get(`fault:${name}`, false) && isUnlocked(name as Pattern, service.xp());
   const paint = () => {
     btn.classList.toggle('active', on);
     btn.setAttribute('aria-checked', String(on));

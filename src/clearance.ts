@@ -72,7 +72,7 @@ function plate(rankNeeded: number): HTMLElement {
     el('span', { class: 'rp-bolt tl' }), el('span', { class: 'rp-bolt tr' }),
     el('span', { class: 'rp-bolt bl' }), el('span', { class: 'rp-bolt br' }),
     el('span', { class: 'rp-body' }, [
-      el('span', { class: 'rp-stamp', textContent: 'RESTRICTED' }),
+      el('span', { class: 'rp-stencil', textContent: 'RESTRICTED' }),
       el('span', { class: 'rp-note', textContent: `CLEARANCE · ${RANKS[rankNeeded].title}` }),
     ]),
   ]);

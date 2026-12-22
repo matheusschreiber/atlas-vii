@@ -20,7 +20,7 @@ import { bus, el } from './utils';
 import { sfx } from './sfx';
 import { controls } from './widgets';
 import { activeFaults, cancelAllFaults, startFault, type Pattern } from './faults';
-import { RANKS, isUnlocked, rankIndex, ribbonsBetween, titleCase, unlocksAt, type Ribbon } from './ranks';
+import { RANKS, isUnlocked, listTiles, rankIndex, ribbonsBetween, titleCase, unlocksAt, type Ribbon } from './ranks';
 import { orders } from './orders';
 
 /* ---- fault catalog ------------------------------------------------------ */
@@ -363,15 +363,16 @@ const gap = (t: number) => {
 /** Pick the next fault for this point in the shift (t = 0..1). */
 function pick(t: number): FaultInfo | null {
   const first = shiftNo <= 1;
+  const cleared = CATALOG.filter((f) => isUnlocked(f.name, career.xp));
   const weight = (f: FaultInfo) => {
-    if (f.name === lastName) return 0;
+    if (f.name === lastName && cleared.length > 1) return 0;   // no repeats, unless it is all a Cadet is cleared for
     if (f.severity === 'caution') return t < 0.7 ? 3 : 1;
     // criticals: none early, a few mid-shift, most late (gentler on a first shift)
     if (t < 0.35) return 0;
     if (t < 0.7) return first ? 0.5 : 1;
     return first ? 1.5 : 3;
   };
-  const pool = CATALOG.filter((f) => isUnlocked(f.name, career.xp)).map((f) => ({ f, w: weight(f) * (faultBias?.(f) ?? 1) })).filter((x) => x.w > 0);
+  const pool = cleared.map((f) => ({ f, w: weight(f) * (faultBias?.(f) ?? 1) })).filter((x) => x.w > 0);
   const total = pool.reduce((s, x) => s + x.w, 0);
   if (!total) return null;
   let r = Math.random() * total;
@@ -905,7 +906,7 @@ function serviceBox(r: Report): HTMLElement {
       el('span', { class: 'sr-promo-rank', textContent: titleCase(RANKS[after].title) }),
       el('span', { class: 'sr-promo-note', textContent: [
         faults.length ? `Cleared for ${faults.join(', ')}` : '',
-        tiles.length ? `${tiles.join(' & ')} panel${tiles.length > 1 ? 's' : ''} unbolted` : '',
+        tiles.length ? `${listTiles(tiles)} panel${tiles.length > 1 ? 's' : ''} unbolted` : '',
       ].filter(Boolean).join(' · ') || 'Full clearance.' }),
       el('span', { class: 'sr-promo-note', textContent: `Pay grade ×${RANKS[after].pay.toFixed(2)} · commission bounty +${formatCredits(r.bounty)} · the Captain will see you after this report` }),
     ]));
