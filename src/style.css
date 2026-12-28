@@ -1309,7 +1309,6 @@ button:focus-visible { outline: 2px solid var(--brass); outline-offset: 3px; }
 @keyframes ledPulse { 50% { opacity: 0.6; } }
 
 .led-col { display: flex; flex-direction: column; gap: 8px; min-width: 108px; }
-.led-strip { gap: 8px; flex-wrap: wrap; justify-content: center; }
 .time-series {
   width: 100%;
   padding: 6px;
@@ -1423,7 +1422,6 @@ button:focus-visible { outline: 2px solid var(--brass); outline-offset: 3px; }
     0 0 14px rgba(255, 90, 26, 0.5);
   text-align: center;
 }
-.seg-row { gap: 10px; align-items: center; flex-wrap: wrap; }
 
 /* =====================================================================
    KEYPAD — ivory keys in brass frame
@@ -2506,10 +2504,6 @@ body {
 }
 
 /* Fault feedback */
-.seg-display.fault-msg .seg-text {
-  color: #ff5a3c;
-  text-shadow: 0 0 7px #ff3b1f, 0 0 15px rgba(255, 59, 31, 0.6);
-}
 .alarm-overlay {
   position: absolute;
   inset: 0;
@@ -3598,7 +3592,7 @@ body {
 .trig-group-title { font-size: 11px; letter-spacing: 2px; color: #f0a08a; }
 .trig-group-cap { font-size: 8px; letter-spacing: 0.5px; color: #7d8882; text-align: right; }
 .trig-lock { display: none; }
-.shift-running .trig-group { opacity: 0.35; pointer-events: none; filter: grayscale(0.6); }
+.shift-running .trig-group, .safe-mode .trig-group { opacity: 0.35; pointer-events: none; filter: grayscale(0.6); }
 .shift-running .trig-lock {
   display: block;
   align-self: center;
@@ -3610,6 +3604,27 @@ body {
   letter-spacing: 3px;
   transform: rotate(-4deg);
 }
+/* SAFE MODE: a guarded green switch above the lists; the drawer's handle stays green as a reminder */
+.safe-mode-btn {
+  display: grid; grid-template-columns: auto 1fr auto; align-items: center; gap: 11px; padding: 10px 12px;
+  border: 1px solid #070909; border-radius: 3px; cursor: pointer; text-align: left; font-family: var(--font-mono); color: #dce1d7;
+  background: linear-gradient(180deg, #3a4547, #1c2426 60%, #11181a);
+  box-shadow: inset 0 1px #6b7675, 0 2px 4px rgba(0, 0, 0, 0.6);
+}
+.safe-mode-btn:hover { filter: brightness(1.12); }
+.safe-mode-btn:active { transform: translateY(1px); }
+.safe-mode-btn:focus-visible { outline: 2px solid var(--tube-green); outline-offset: 2px; }
+.sm-lamp { width: 13px; height: 13px; border-radius: 50%; background: radial-gradient(circle at 35% 30%, #3a4a42, #0f1512); box-shadow: inset 0 1px 2px #000, 0 0 0 2px #0b0d0e; }
+.sm-text { display: flex; flex-direction: column; gap: 3px; min-width: 0; }
+.sm-title { font-size: 13px; font-weight: 700; letter-spacing: 3px; }
+.sm-sub { font-size: 9px; letter-spacing: 0.4px; color: #9aa59f; }
+.sm-state { min-width: 34px; padding: 2px 6px; border: 1px solid #56625f; border-radius: 2px; font-size: 10px; letter-spacing: 1.5px; text-align: center; color: #9aa59f; }
+.safe-mode .safe-mode-btn { border-color: #2f7a50; background: linear-gradient(180deg, #24583c, #12301f 60%, #0b2014); }
+.safe-mode .sm-lamp { background: radial-gradient(circle at 35% 30%, #d9ffe6, var(--tube-green) 45%, #1d7a48); box-shadow: 0 0 10px rgba(85, 224, 154, 0.8), 0 0 0 2px #0b0d0e; }
+.safe-mode .sm-title { color: #c9ffdc; }
+.safe-mode .sm-sub { color: #a3d3b5; }
+.safe-mode .sm-state { color: #08140d; background: var(--tube-green); border-color: var(--tube-green); }
+.safe-mode .side-drawer.triggers .guide-handle-label { color: var(--tube-green); text-shadow: 0 0 6px rgba(85, 224, 154, 0.7); }
 /* the trigger lamp glows red while a training fault runs */
 .side-drawer.triggers.active .guide-handle-label { color: #ff7a5c; text-shadow: 0 0 6px rgba(255, 90, 58, 0.7); animation: trig-blink 1s ease-in-out infinite; }
 @keyframes trig-blink { 50% { opacity: 0.45; } }
@@ -3949,7 +3964,7 @@ body {
 .panel.spread > .panel-section { display: flex; flex-direction: column; gap: inherit; }
 /* THROTTLES and MASTER share a row when they are neighbours and fit; else they wrap */
 
-/* Collision contact on the radar (failure III-4) */
+/* Collision contact on the radar (failure III-3) */
 .radar-threat .threat-blip { fill: #ff5a3a; filter: drop-shadow(0 0 5px #ff3a1f); }
 .radar-threat .threat-ring {
   fill: none;
@@ -4407,9 +4422,8 @@ body.blackout #app { animation: bo-die 3.6s ease-in forwards; }
 .sr-grade.g-F { --stamp: #a3261b; }
 .sr-card.failed .sr-title { color: #a3261b; }
 
-/* Readable instrument titles: gauge names and the DISPLAYS row labels */
+/* Readable instrument titles */
 .gauge-label { font-size: 12px; letter-spacing: 2px; font-weight: 600; }
-.seg-row .seg-label { font-size: 12px; letter-spacing: 2.5px; color: #d3dad0; }
 
 /* =====================================================================
    FAULT EFFECTS (faultfx.ts) — make a running fault impossible to miss
@@ -4527,41 +4541,7 @@ body.blackout #app { animation: bo-die 3.6s ease-in forwards; }
 }
 .ffx-radiation .ffx-vignette { box-shadow: inset 0 0 0 3px rgba(var(--ffx), 0.55), inset 0 0 110px rgba(90, 255, 120, 0.3); }
 
-/* III-3 fuel: the fuel instruments glow, fuel fumes leak up as smoke */
-.ffx-target { outline: 2px solid rgba(255, 170, 40, 0.9); outline-offset: 2px; animation: ffx-target 1.6s ease-in-out infinite; }
-@keyframes ffx-target { 50% { outline-color: rgba(255, 170, 40, 0.25); } }
-/* a low brownish haze pooling along the floor */
-.ffx-fumes {
-  position: absolute;
-  inset: auto 0 0 0;
-  height: 40%;
-  background: linear-gradient(0deg, rgba(70, 62, 50, 0.45), rgba(70, 62, 50, 0.15) 50%, transparent);
-  will-change: opacity;
-  animation: ffx-fumes 4s ease-in-out infinite;
-}
-@keyframes ffx-fumes { 50% { opacity: 0.65; } }
-.ffx-escalated .ffx-fumes { height: 60%; }
-/* single puffs: soft radial blobs that rise, swell and fade (no blur filter: too slow) */
-.ffx-smoke {
-  position: absolute;
-  bottom: -120px;
-  border-radius: 50%;
-  background:
-    radial-gradient(circle at 40% 45%, rgba(120, 112, 100, 0.55), transparent 55%),
-    radial-gradient(circle at 62% 58%, rgba(90, 84, 74, 0.45), transparent 60%);
-  translate: -50% 0;
-  opacity: 0;
-  pointer-events: none;
-  will-change: transform, opacity;
-  animation: ffx-smoke 6s ease-out forwards;
-}
-@keyframes ffx-smoke {
-  0% { transform: translate(0, 0) scale(0.5) rotate(0deg); opacity: 0; }
-  15% { opacity: 0.8; }
-  100% { transform: translate(var(--dx), -75vh) scale(1.8) rotate(var(--rot)); opacity: 0; }
-}
-
-/* III-4 collision: red light sweeping around the beacon bulb (--bx/--by: its centre) */
+/* III-3 collision: red light sweeping around the beacon bulb (--bx/--by: its centre) */
 .ffx-beacon {
   position: absolute;
   left: var(--bx, 50%);
@@ -4581,7 +4561,7 @@ body.blackout #app { animation: bo-die 3.6s ease-in forwards; }
 @keyframes ffx-beacon { to { rotate: 360deg; } }
 
 @media (prefers-reduced-motion: reduce) {
-  .ffx-drift .console, .ffx-oscillation .console, .ffx-haze::after, .ffx-beacon, .ffx-collision .beacon-bulb::after, .ffx-collision .beacon-sweep, .ffx-static, .ffx-grain, .ffx-fumes, .ffx-target { animation: none; }
+  .ffx-drift .console, .ffx-oscillation .console, .ffx-haze::after, .ffx-beacon, .ffx-collision .beacon-bulb::after, .ffx-collision .beacon-sweep, .ffx-static, .ffx-grain { animation: none; }
 }
 
 
@@ -5090,15 +5070,15 @@ body.blackout #app { animation: bo-die 3.6s ease-in forwards; }
 .flight-mode-row.nav-single .globe-title { display: none; }
 .flight-mode-row.nav-single .globe-header { justify-content: space-between; }
 
-/* ---- edit mode performance ---------------------------------------------
-   While a tile is dragged or resized, no module renders its live contents
+/* ---- edit mode: blueprint ---------------------------------------------
+   For as long as edit mode is on, no module renders its live contents
    (content-visibility skips their layout, paint and animations): each tile
    shows as a light blueprint card with its name. Everything comes back, and
-   is fitted once, on drop. */
-.dash-gesture .tile > .panel-section { content-visibility: hidden; }
-.dash-gesture .tile > .restricted-plate,
-.dash-gesture .tile > .tile-power { display: none; }
-.dash-gesture .tile {
+   is fitted once, when edit mode ends. */
+.edit-layout .tile > .panel-section { content-visibility: hidden; }
+.edit-layout .tile > .restricted-plate,
+.edit-layout .tile > .tile-power { display: none; }
+.edit-layout .tile {
   background:
     linear-gradient(rgba(143, 199, 232, 0.08) 1px, transparent 1px) 0 0 / 14px 14px,
     linear-gradient(90deg, rgba(143, 199, 232, 0.08) 1px, transparent 1px) 0 0 / 14px 14px,
@@ -5106,7 +5086,7 @@ body.blackout #app { animation: bo-die 3.6s ease-in forwards; }
   box-shadow: none;
   filter: none;
 }
-.dash-gesture .tile > .tile-tag {
+.edit-layout .tile > .tile-tag {
   top: 50%;
   left: 50%;
   translate: -50% -50%;
@@ -5118,7 +5098,9 @@ body.blackout #app { animation: bo-die 3.6s ease-in forwards; }
   border: 1px solid rgba(143, 199, 232, 0.45);
   white-space: nowrap;
 }
-.dash-gesture .tile.dragging > .tile-tag, .dash-gesture .tile.resizing > .tile-tag { color: #ffd166; border-color: rgba(255, 209, 102, 0.6); }
+.edit-layout .tile.dragging > .tile-tag, .edit-layout .tile.resizing > .tile-tag { color: #ffd166; border-color: rgba(255, 209, 102, 0.6); }
+/* room below the last tile: scroll past the banner, and drop or stretch tiles further down */
+.edit-layout .dash { margin-bottom: 50vh; }
 /* while editing, decorative animations hold still */
 .edit-layout .tile *, .edit-layout .tile *::before, .edit-layout .tile *::after { animation-play-state: paused !important; }
 /* the needle layer turns about the pivot: its rotated corners must not count as overflow
@@ -5699,6 +5681,10 @@ body:not(.cabin-dark) .crew-ghost.working { display: none; }
 .ws-who { font-size: 17px; letter-spacing: 3px; line-height: 1.1; margin-top: 2px; }
 .ws-where { font-size: 8px; letter-spacing: 1.5px; opacity: 0.7; }
 .ws-bar { font-size: 9px; letter-spacing: 0; opacity: 0.9; min-height: 1.1em; }
+/* the ship's status messages: the biggest line, every procedure is read off it */
+.ws-status { display: flex; align-items: baseline; gap: 7px; margin-top: 3px; font-size: 18px; font-weight: 700; letter-spacing: 2px; line-height: 1.15; }
+.ws-status-label { font-size: 8px; font-weight: 400; letter-spacing: 1.5px; opacity: 0.7; }
+.ws-status.fault-msg .ws-status-text { color: #ff6a4a; text-shadow: 0 0 7px #ff3b1f, 0 0 15px rgba(255, 59, 31, 0.6); }
 .ws-now { margin-top: 3px; font-size: 10px; letter-spacing: 1px; overflow: hidden; text-overflow: ellipsis; }
 /* it stays lit in the dark: no power cover over it */
 .tile[data-tile-id='CREW WATCH'].powered-off:not(.restricted) .tile-power { opacity: 0; }
@@ -5719,8 +5705,9 @@ body:not(.cabin-dark) .crew-ghost.working { display: none; }
   display: grid;
   grid-template-columns: minmax(0, auto) minmax(0, 1fr) minmax(0, auto);
   grid-template-areas:
-    'who   now    head'
-    'where nowbar bar'
+    'who   status head'
+    'where now    bar'
+    'nowbar nowbar nowbar'
     'voyage voyage voyage';
   align-items: center;
   align-content: center;
@@ -5729,8 +5716,9 @@ body:not(.cabin-dark) .crew-ghost.working { display: none; }
 }
 .watch-screen[data-layout='wide'] .ws-who { grid-area: who; margin: 0; }
 .watch-screen[data-layout='wide'] .ws-where { grid-area: where; }
+.watch-screen[data-layout='wide'] .ws-status { grid-area: status; margin: 0; }
 .watch-screen[data-layout='wide'] .ws-now { grid-area: now; margin: 0; }
-.watch-screen[data-layout='wide'] .ws-nowbar { grid-area: nowbar; align-self: start; }
+.watch-screen[data-layout='wide'] .ws-nowbar { grid-area: nowbar; min-height: 0; text-align: center; }
 .watch-screen[data-layout='wide'] .ws-head { grid-area: head; text-align: right; }
 .watch-screen[data-layout='wide'] .ws-bar:not(.ws-nowbar) { grid-area: bar; align-self: start; text-align: right; }
 
@@ -6521,7 +6509,7 @@ body:not(.cabin-dark) .crew-ghost.working { display: none; }
 .rl-text { font-size: 11px; }
 .rl-meta { font-size: 8.5px; }
 
-/* manual I-6: a stained panel, as a photograph in the book */
+/* manual I-7: a stained panel, as a photograph in the book */
 .g-grime-card { padding: 8px; }
 .g-grime-panel {
   position: relative; height: 112px; border-radius: 3px; overflow: hidden;
@@ -6710,3 +6698,57 @@ body {
 .ct-result.tone-good { color: #a8e8b8; } .ct-result.tone-warn { color: #ffd166; } .ct-result.tone-bad { color: #ff8c72; }
 .nv-rg-rel { font-family: var(--font-mono); font-size: 8.5px; letter-spacing: 0.5px; color: var(--ink-soft, #7d8882); }
 .nv-rg-rel.up { color: #2f6a44; } .nv-rg-rel.down { color: #9a2a1c; }
+
+/* ---- HORIZON: artificial horizon (horizon.ts) ------------------------------------------------ */
+/* a fixed natural size: the tile zooms it to fit (layout.ts) */
+.horizon-display { flex: none; align-self: center; width: 240px; height: 240px; }
+.horizon-display svg { display: block; width: 100%; height: 100%; border-radius: 50%; box-shadow: 0 4px 9px rgba(0, 0, 0, 0.75); }
+.hz-lit { transition: opacity 0.3s; }
+.hz-line { stroke: #fbf6e2; stroke-width: 2; }
+.hz-post { stroke: #fbf6e2; stroke-width: 1; opacity: 0.75; }
+.hz-rung { stroke: #f4efdc; stroke-width: 1.1; opacity: 0.8; }
+.hz-rung.major { stroke-width: 1.8; opacity: 1; }
+.hz-num { fill: #f4efdc; font: 600 9.5px var(--font-mono); text-anchor: middle; }
+.hz-bank { stroke: #d8d2bd; stroke-width: 1.2; }
+.hz-bank.major { stroke-width: 2.6; stroke: #f4efdc; }
+.hz-bank.faint { opacity: 0.35; }
+.hz-index { fill: #ffb33d; }
+.hz-pointer { fill: #f4efdc; stroke: rgba(0, 0, 0, 0.5); stroke-width: 0.8; }
+.hz-pedestal { fill: #12181a; stroke: #4b5759; stroke-width: 1; }
+.hz-ship path { fill: none; stroke: #ffab38; stroke-width: 5; stroke-linejoin: round; stroke-linecap: round; }
+.hz-ship path.hz-ship-edge { stroke: rgba(8, 6, 3, 0.8); stroke-width: 8; }
+.hz-ship circle { fill: #ffab38; stroke: rgba(8, 6, 3, 0.8); stroke-width: 1.6; }
+/* the OFF flag shows only while the module has no power */
+.hz-flag { opacity: 0; transition: opacity 0.15s; }
+.hz-flag rect { fill: #b8301f; stroke: #3a0d07; }
+.hz-flag text { fill: #ffe9d6; font: 700 10.5px var(--font-mono); letter-spacing: 1.5px; text-anchor: middle; }
+.tile.powered-off .hz-flag { opacity: 1; }
+.tile.powered-off .hz-lit { opacity: 0.22; }
+
+/* ---- STATUS: annunciator lamps, a jewel in a steel bezel over tinted glass ------------------- */
+.status-lamps { display: grid; grid-template-columns: repeat(var(--cols, 4), minmax(0, 1fr)); gap: 6px; }
+.status-lamps .led-cell {
+  --lc: 85, 224, 154;
+  position: relative; overflow: hidden;
+  display: grid; grid-template-columns: auto 1fr; grid-template-rows: auto auto; align-items: center; column-gap: 9px; row-gap: 2px;
+  min-width: 92px; padding: 8px 8px 8px 10px; border: 1px solid #060909; border-radius: 4px;
+  background:
+    linear-gradient(180deg, rgba(255, 255, 255, 0.09), rgba(255, 255, 255, 0.02) 46%, transparent 47%),
+    radial-gradient(circle at 19px 50%, rgba(var(--lc), 0.3), rgba(var(--lc), 0.05) 62%, transparent 85%),
+    linear-gradient(180deg, #1d2527, #0b1011);
+  box-shadow: inset 0 0 0 1px rgba(var(--lc), 0.2), inset 0 2px 6px rgba(0, 0, 0, 0.7), 0 0 0 1px #4a5557, 0 1px 0 1px rgba(255, 255, 255, 0.07);
+}
+.status-lamps .c-amber { --lc: 255, 179, 61; }
+.status-lamps .c-red { --lc: 255, 84, 64; }
+.status-lamps .led {
+  grid-row: 1 / 3; width: 17px; height: 17px;
+  background: radial-gradient(circle at 34% 28%, #fff 0 7%, rgb(var(--lc)) 40%, rgba(var(--lc), 0.45) 100%), #0a0e0f;
+  box-shadow: 0 0 9px rgba(var(--lc), 0.75), inset 0 -2px 4px rgba(0, 0, 0, 0.45), 0 0 0 2px #1a2122, 0 0 0 3px #7d8985, 0 0 0 4px #0a0e0f;
+}
+.status-lamps .led-label { align-self: end; font-family: var(--font-mono); font-size: 10.5px; font-weight: 600; line-height: 1; letter-spacing: 1.2px; color: #e2e6da; }
+/* the state in words, so it never rests on colour alone */
+.status-lamps .led-cell::after { align-self: start; font-size: 7.5px; line-height: 1; letter-spacing: 1.6px; color: rgb(var(--lc)); text-shadow: 0 0 5px rgba(var(--lc), 0.6); content: 'NORMAL'; }
+.status-lamps .c-amber::after { content: 'CHECK'; }
+.status-lamps .c-red::after { content: 'ALERT'; }
+.tile.powered-off .status-lamps .led-cell { --lc: 90, 100, 97; }
+.tile.powered-off .status-lamps .led-cell::after { visibility: hidden; }

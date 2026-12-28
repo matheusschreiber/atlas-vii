@@ -245,7 +245,7 @@ export type RegionId = Kind | 'deep';
 export interface Region {
   label: string;           // "THE SHOALS" style heading uses the planet; this is the kind of place
   hazards: string;         // in words, for the NAV and the radio
-  faults: Partial<Record<'sawtooth' | 'flatline' | 'spikes' | 'oscillation' | 'drift' | 'overheat' | 'radiation' | 'fuel' | 'collision', number>>;
+  faults: Partial<Record<'sawtooth' | 'flatline' | 'spikes' | 'oscillation' | 'drift' | 'overheat' | 'radiation' | 'collision', number>>;
   pace: number;
   warn: string;            // the radio line on entering it ({name}: the place)
 }
@@ -258,9 +258,9 @@ export const REGIONS: Record<RegionId, Region> = {
     warn: 'Into {name}. The gas plays tricks on the instruments: drift and resonance, mostly.' },
   relay: { label: 'Comms relay', hazards: 'Signal dropouts', faults: { flatline: 4, sawtooth: 1.5 }, pace: 1.1,
     warn: 'Near {name}. The mast floods every band: expect the sensors to drop out.' },
-  outpost: { label: 'Frontier moon', hazards: 'Frozen fuel lines, pressure swings', faults: { fuel: 3.5, sawtooth: 2.5 }, pace: 1.1,
-    warn: 'Cold out here by {name}. Fuel lines freeze and the pressure cycles: watch the mix.' },
-  station: { label: 'Busy station', hazards: 'Heavy traffic, fuel mix-ups', faults: { collision: 2.5, fuel: 2 }, pace: 1.05,
+  outpost: { label: 'Frontier moon', hazards: 'Pressure swings', faults: { sawtooth: 4 }, pace: 1.1,
+    warn: 'Cold out here by {name}. The lines freeze and the pressure cycles: watch the mix.' },
+  station: { label: 'Busy station', hazards: 'Heavy traffic', faults: { collision: 3 }, pace: 1.05,
     warn: 'Traffic around {name}. Tugs everywhere: watch the radar.' },
   yard: { label: 'Shipyard', hazards: 'Yard traffic', faults: { collision: 1.8, sawtooth: 1.5 }, pace: 1.25,
     warn: 'Inside the {name} traffic zone. Quiet enough, if the tugs keep clear.' },

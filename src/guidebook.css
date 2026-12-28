@@ -829,7 +829,7 @@
   text-decoration-color: #23407a;
 }
 
-/* hostile contact in radar figures (III-4) */
+/* hostile contact in radar figures (III-3) */
 .g-radar-hostile circle { fill: #ff5a3a; filter: drop-shadow(0 0 3px #ff3a1f); }
 .g-radar-hostile line { stroke: rgba(255, 106, 74, 0.85); stroke-width: 1; stroke-dasharray: 2 2; }
 .g-radar-hostile path { fill: none; stroke: #ffd27a; stroke-width: 1.2; }
@@ -897,6 +897,11 @@
 .g-orders-row { display: flex; align-items: baseline; gap: 6px; }
 .g-orders-row em { font-style: normal; font-weight: 700; letter-spacing: 1.5px; color: #2b1d12; text-decoration: none; }
 
+/* the artificial horizon (I-2): four attitudes side by side */
+.g-horizon-card { display: inline-grid; width: min(100%, 380px); grid-template-columns: repeat(4, 1fr); gap: 8px; padding: 8px; }
+.g-horizon { min-width: 0; text-align: center; }
+.g-horizon svg { display: block; width: 100%; height: auto; }
+.g-horizon b { display: block; margin-top: 4px; font: 600 9px var(--font-mono); letter-spacing: 1px; }
 /* Fig. 15: the crew portraits, pinned like photographs */
 .g-crew-card { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; padding: 8px; }
 .g-crew { display: flex; flex-direction: column; align-items: center; gap: 2px; }

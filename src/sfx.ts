@@ -307,6 +307,12 @@ export const sfx = {
   ping(freq = 1100) {
     tone({ freq, type: 'sine', duration: 0.05, gain: 0.045, release: 0.04 });
   },
+  /** Attitude alarm: a low, reedy two-note "bee-boo", nothing like the radar's high blip. Harsher when `urgent`. */
+  attitude(urgent = false) {
+    const opts = { type: (urgent ? 'sawtooth' : 'triangle') as OscillatorType, duration: 0.1, gain: urgent ? 0.05 : 0.08, release: 0.03 };
+    tone({ freq: 523, ...opts });
+    setTimeout(() => tone({ freq: 392, ...opts }), 150);
+  },
   /** Telephone touch-tone (DTMF): every keypad key has its own pair of tones. */
   dtmf(key: string) {
     const ROWS = [697, 770, 852, 941];

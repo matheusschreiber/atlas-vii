@@ -15,6 +15,7 @@ import { bus, cabinPower, el } from './utils';
 import { isMuted, setMuted, sfx } from './sfx';
 import { isShiftRunning } from './shift';
 import { isFaultActive } from './faults';
+import { isHorizonDrill } from './horizon';
 import { persist } from './persist';
 import { controlValues, controls } from './widgets';
 
@@ -151,10 +152,11 @@ export function initCabin() {
     if (e.type === 'shift' && e.value === 'started') powerUp();
     if (e.type === 'shift' && e.value === 'ended') powerDown();
     // training: a fault started by hand powers the console up
-    if (e.type === 'fault-started' && !isShiftRunning()) powerUp(true);
-    if (e.type === 'fault-ended' && !isShiftRunning()) {
+    const drill = e.type === 'horizon-drill';
+    if ((e.type === 'fault-started' || (drill && e.value)) && !isShiftRunning()) powerUp(true);
+    if ((e.type === 'fault-ended' || (drill && !e.value)) && !isShiftRunning()) {
       window.clearTimeout(idleTimer);
-      idleTimer = window.setTimeout(() => { if (!isShiftRunning() && !isFaultActive()) powerDown(); }, TRAINING_IDLE_MS);
+      idleTimer = window.setTimeout(() => { if (!isShiftRunning() && !isFaultActive() && !isHorizonDrill()) powerDown(); }, TRAINING_IDLE_MS);
     }
   });
 

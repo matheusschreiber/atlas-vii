@@ -4,7 +4,7 @@ import { sfx } from './sfx';
 import { initLayout, isEditingLayout, setEditingLayout } from './layout';
 import { el, bus, cabinPower } from './utils';
 import { persist } from './persist';
-import { core, fuelSensor, isFaultActive, radarThreat, traceFault } from './faults';
+import { cancelAllFaults, core, isFaultActive, radarThreat, traceFault } from './faults';
 import {
   pushButton, toggle, knob, lever, radioGroup, gauge, led, segmentDisplay, ignitionKey,
   controls, controlValues,
@@ -19,6 +19,7 @@ import { createCrewBoard } from './crewboard';
 import { initCrew } from './crew';
 import { crewWatchScreen } from './crewscreen';
 import { radioLogScreen } from './radiolog';
+import { horizonCleared, horizonDisplay, isHorizonDrill, setHorizonDrill } from './horizon';
 import { initFaultFx } from './faultfx';
 import { initFeedback } from './feedback';
 import { initCabin, restoreControls } from './cabin';
@@ -29,8 +30,8 @@ import { initEnding } from './ending';
 import { initContact } from './contact';
 import { emblemSvg } from './leaders';
 import { dismissBoot } from './loader';
-import { CATALOG, createHullMeter, createShiftButton, createWalletChip, hull, service, type FaultInfo } from './shift';
-import { isUnlocked } from './ranks';
+import { CATALOG, createHullMeter, createShiftButton, createWalletChip, hull, isSafeMode, service, setSafeMode, type FaultInfo } from './shift';
+import { RANKS, isUnlocked, tileRank } from './ranks';
 import type { Pattern } from './faults';
 
 const app = document.querySelector<HTMLDivElement>('#app')!;
@@ -41,7 +42,7 @@ const state = {
   power: 0,          // 0-100 — main system power
   thrust: 0,         // set by throttle lever
   targetThrust: 0,
-  altitude: 12500,
+  hullPressure: 100, // kPa, the middle of the signal trace
   fuel: 88,
   temp: 42,
   online: false,
@@ -53,9 +54,8 @@ let statsDrawer!: HTMLElement;
 let repairsDrawer!: HTMLElement;
 let navDrawer!: HTMLElement;
 let crewDrawer!: HTMLElement;
-let altSeg!: HTMLElement & { setText?: (s: string) => void };
-let fuelSeg!: HTMLElement & { setText?: (s: string) => void };
-let statusSeg!: HTMLElement & { setText?: (s: string) => void };
+/** The ship's own state on the CREW WATCH screen's STATUS line (fault messages show over it). */
+const shipStatus = (text: string) => bus.emit({ type: 'ship-status', source: 'ship', value: text });
 
 function makeConsole() {
   const console_ = el('div', { class: 'console' });
@@ -89,6 +89,7 @@ function makeConsole() {
   triggersDrawer = createTriggersDrawer([
     { title: 'TRACES', caption: 'Manual ch. II · Signal trace patterns', items: traces },
     { title: 'FAILURES', caption: 'Manual ch. III · Failure procedures', items: failures },
+    { title: 'ATTITUDE', caption: 'Manual I-2 · Artificial horizon', items: [horizonTrigger()] },
   ]);
   statsDrawer = createStatsBoard();
   repairsDrawer = createRepairsDrawer();
@@ -210,18 +211,9 @@ function centerPanel(): HTMLElement {
       el('div', { class: 'gauge-readout beacon-state' }, [el('span', { class: 'ok', textContent: 'CLEAR' }), el('span', { class: 'alert', textContent: 'ALERT' })]),
     ]),
     gauge({ label: 'POWER', min: 0, max: 100, redline: 92, unit: '%', driver: () => state.power }),
-    gauge({ label: 'FUEL', min: 0, max: 100, redline: 20, unit: '%', warnBelow: true, driver: () => Math.max(0, Math.min(100, state.fuel + fuelSensor.offset)) }),
+    gauge({ label: 'FUEL', min: 0, max: 100, redline: 20, unit: '%', warnBelow: true, driver: () => state.fuel }),
   );
   panel.append(gaugeRow);
-
-  // Segmented telemetry
-  panel.append(divider('DISPLAYS'));
-  const segRow = el('div', { class: 'row seg-row' });
-  altSeg = segmentDisplay('12500', 'ALTITUDE m') as any;
-  fuelSeg = segmentDisplay('88', 'FUEL %') as any;
-  statusSeg = segmentDisplay('STANDBY', 'STATUS') as any;
-  segRow.append(altSeg, fuelSeg, statusSeg);
-  panel.append(segRow);
 
   // Throttles and master controls: separate sections that sit side by side
   // when they share a row (see .panel.spread in style.css).
@@ -251,7 +243,7 @@ function centerPanel(): HTMLElement {
       state.online = true;
       state.power = 100;
       persist.set('ship:online', true);
-      statusSeg.setText?.('ONLINE');
+      shipStatus('ONLINE');
       sfx.beep();
     }),
     ignitionKey(() => {
@@ -304,6 +296,9 @@ function centerPanel(): HTMLElement {
   })]));
   panel.append(divider('RADAR'));
   panel.append(el('div', { class: 'flight-mode-row nav-single' }, [radarDisplay()]));
+  // artificial horizon: flown with the throttle levers
+  panel.append(divider('HORIZON'));
+  panel.append(horizonDisplay());
 
   return spreadSections(panel);
 }
@@ -404,14 +399,12 @@ function rightPanel(): HTMLElement {
 
   // Status LEDs
   panel.append(divider('STATUS'));
-  const ledStrip = el('div', { class: 'row led-strip' });
+  const ledStrip = el('div', { class: 'status-lamps', dataset: { balance: '', aspect: '2.4' } });
   ledStrip.append(
-    led({ label: 'O2', color: 'green', blink: 'pulse' }),
-    led({ label: 'H2O', color: 'green' }),
-    led({ label: 'PRESS', color: 'green' }),
     hullLed(),
-    alertLed('THRM', 'green', 'core-alert'),
+    alertLed('TEMP', 'green', 'core-alert'),
     alertLed('RAD', 'green', 'rad-alert'),
+    horizonLed(),
   );
   panel.append(ledStrip);
 
@@ -468,7 +461,7 @@ function radarDisplay(): HTMLElement {
   const threatVector = svg.querySelector('.threat-vector') as SVGLineElement;
   let threatShown = false;
   let threatLabel = '';
-  /** Collision contact (III-4): drawn every frame from the fault controller. */
+  /** Collision contact (III-3): drawn every frame from the fault controller. */
   const drawThreat = () => {
     const show = radarOn && radarThreat.active;
     if (show !== threatShown) {
@@ -510,7 +503,7 @@ function radarDisplay(): HTMLElement {
     bus.emit({ type: 'radar', source: 'radar', value: radarOn });
   });
   applyPower();
-  // Only the collision contact (III-4) needs drawing per frame; it returns
+  // Only the collision contact (III-3) needs drawing per frame; it returns
   // straight away while there is none.
   const scan = () => {
     drawThreat();
@@ -636,9 +629,9 @@ function globeDisplay(): HTMLElement {
 function timeSeriesChart(): HTMLElement {
   const root = el('div', { class: 'time-series' });
   const header = el('div', { class: 'time-series-header' }, [
-    el('span', { textContent: 'ALTITUDE HISTORY' }),
+    el('span', { textContent: 'HULL PRESSURE' }),
   ]);
-  const readout = el('span', { class: 'time-series-readout', textContent: '12,500 m' });
+  const readout = el('span', { class: 'time-series-readout', textContent: '100.0 kPa' });
   const controls = el('div', { class: 'time-series-controls' });
   // One fixed sweep speed: the fault patterns in the manual are drawn at it.
   const speed = 1;
@@ -663,9 +656,9 @@ function timeSeriesChart(): HTMLElement {
   screen.append(svg);
   root.append(header, screen);
 
-  const altitudeSignal = () => Math.max(0.08, Math.min(0.92, (state.altitude - 10000) / 5000));
-  const values = Array.from({ length: 60 }, () => altitudeSignal());
-  let signal = altitudeSignal();
+  const pressureSignal = () => Math.max(0.08, Math.min(0.92, (state.hullPressure - 75) / 50));
+  const values = Array.from({ length: 60 }, () => pressureSignal());
+  let signal = pressureSignal();
   let target = signal;
   let sampleAccumulator = 0;
 
@@ -685,7 +678,7 @@ function timeSeriesChart(): HTMLElement {
   });
   const faultSample = (normal: number) => {
     // failures are read on gauges and lamps, not the trace
-    if (traceFault.pattern === 'overheat' || traceFault.pattern === 'radiation' || traceFault.pattern === 'fuel' || traceFault.pattern === 'collision') return normal;
+    if (traceFault.pattern === 'overheat' || traceFault.pattern === 'radiation' || traceFault.pattern === 'collision') return normal;
     faultMix += (traceFault.strength - faultMix) * (traceFault.strength > faultMix ? 0.04 : 0.025);
     if (faultMix < 0.002) return normal;
     let patterned: number;
@@ -698,7 +691,7 @@ function timeSeriesChart(): HTMLElement {
       oscPhase += (Math.PI * 2) / traceFault.period;
       patterned = 0.5 + traceFault.amp * Math.sin(oscPhase) + (Math.random() - 0.5) * traceFault.noise;
     } else if (traceFault.pattern === 'drift') {
-      // altitude bleed: the line keeps its texture but sinks steadily
+      // pressure bleed: the line keeps its texture but sinks steadily
       patterned = traceFault.level + 0.025 * Math.sin(sampleIndex * 0.06) + (Math.random() - 0.5) * 0.025;
     } else if (traceFault.pattern === 'spikes') {
       // calm, low line with tall narrow bursts on each impact
@@ -717,6 +710,8 @@ function timeSeriesChart(): HTMLElement {
   // samples) nor rebuilds the polylines 144 times a second.
   const SAMPLES_PER_MS = 60 / 1000;
   let lastFrame = 0;
+  let readAt = 0;
+  let shownLevel = signal;   // the line's newest height, less its grain
   const render = (now: number) => {
     requestAnimationFrame(render);
     const dt = lastFrame ? Math.min(100, now - lastFrame) : 1000 / 60;
@@ -727,7 +722,7 @@ function timeSeriesChart(): HTMLElement {
     if (sampleAccumulator < 1) return;
     while (sampleAccumulator >= 1) {
       signal += (target - signal) * 0.12;
-      target += (altitudeSignal() - target) * 0.018;
+      target += (pressureSignal() - target) * 0.018;
       // Nominal trace: slow drift + medium wobble + fine grain, so a dead
       // flatline (II-2) is unmistakable next to it.
       sampleIndex++;
@@ -736,15 +731,17 @@ function timeSeriesChart(): HTMLElement {
         0.04 * Math.sin(sampleIndex * 0.067 + 1.3) +
         0.022 * Math.sin(sampleIndex * 0.19 + 0.4) +
         (Math.random() - 0.5) * 0.04;
-      values.push(faultSample(signal + wander));
+      const sample = Math.max(0.04, Math.min(0.96, faultSample(signal + wander)));
+      values.push(sample);
       values.shift();
+      shownLevel += (sample - shownLevel) * 0.35;
       sampleAccumulator -= 1;
     }
     const points = values.map((value, index) => `${((index / (values.length - 1)) * 360).toFixed(1)},${(102 - Math.max(0.04, Math.min(0.96, value)) * 92).toFixed(1)}`).join(' ');
     trace.setAttribute('points', points);
     glow.setAttribute('points', points);
-    const reading = `${Math.round(10000 + signal * 5000).toLocaleString()} m`;
-    if (reading !== readout.textContent) readout.textContent = reading;
+    // the number follows the line, faults included; a few updates a second keep it readable
+    if (now - readAt > 200) { readAt = now; readout.textContent = `${(75 + shownLevel * 50).toFixed(1)} kPa`; }
   };
   bus.on((event) => {
     if (event.type === 'button') target += event.value ? 0.16 : -0.06;
@@ -821,19 +818,31 @@ function alertLed(label: string, color: 'green' | 'amber', event: string): HTMLE
   return cell;
 }
 
+/** Show a status lamp's level: green steady, amber slow blink, red fast blink. */
+function paintLamp(cell: HTMLElement, level: 'green' | 'amber' | 'red') {
+  const dot = cell.querySelector('.led') as HTMLElement;
+  for (const c of ['green', 'amber', 'red']) cell.classList.toggle(`c-${c}`, c === level);
+  dot.classList.toggle('b-fast', level === 'red');
+  dot.classList.toggle('b-slow', level === 'amber');
+  dot.classList.toggle('b-off', level === 'green');
+}
+
+/** HORIZON status lamp: amber when the ship is off level, red when she is far off or worse (horizon.ts). */
+function horizonLed(): HTMLElement {
+  const cell = led({ label: 'HORIZON', color: 'green' });
+  bus.on((e) => { if (e.type === 'horizon-level') paintLamp(cell, (['green', 'amber', 'red'] as const)[Math.min(2, Number(e.value))]); });
+  return cell;
+}
+
 /** HULL status lamp, driven by hull integrity: green ≥ 70 %, amber (slow blink)
     below, red (fast blink) under 35 % or while debris is striking the hull. */
 function hullLed(): HTMLElement {
   const cell = led({ label: 'HULL', color: 'green' });
-  const dot = cell.querySelector('.led') as HTMLElement;
   let striking = false;
   const paint = () => {
     const h = hull.get();
     const level = striking || h < 35 ? 'red' : h < 70 ? 'amber' : 'green';
-    for (const c of ['green', 'amber', 'red']) cell.classList.toggle(`c-${c}`, c === level);
-    dot.classList.toggle('b-fast', level === 'red');
-    dot.classList.toggle('b-slow', level === 'amber');
-    dot.classList.toggle('b-off', level === 'green');
+    paintLamp(cell, level);
     cell.title = `Hull integrity ${h.toFixed(1)}%`;
   };
   bus.on((e) => {
@@ -850,7 +859,7 @@ function faultTrigger(name: string, label: string, code: string, severity: strin
   btn.dataset.label = label;
   btn.dataset.fault = name;
   // a remembered fault above the operator's rank stays off: its panels are bolted shut
-  let on = persist.get(`fault:${name}`, false) && isUnlocked(name as Pattern, service.xp());
+  let on = !isSafeMode() && persist.get<boolean>(`fault:${name}`, false) && isUnlocked(name as Pattern, service.xp());
   const paint = () => {
     btn.classList.toggle('active', on);
     btn.setAttribute('aria-checked', String(on));
@@ -864,6 +873,7 @@ function faultTrigger(name: string, label: string, code: string, severity: strin
     if (e.type === 'fault' && e.value && e.source !== name && on) { on = false; paint(); }
   });
   btn.addEventListener('click', () => {
+    if (isSafeMode()) return;
     on = !on;
     persist.set(`fault:${name}`, on);
     sfx.warn();
@@ -874,6 +884,33 @@ function faultTrigger(name: string, label: string, code: string, severity: strin
     }
     paint();
     bus.emit({ type: 'fault', source: name, value: on });
+  });
+  return btn;
+}
+
+/** Training button that throws the artificial horizon far off level; it goes out once she is trimmed. */
+function horizonTrigger(): HTMLElement {
+  const btn = el('button', { class: 'fault-item sev-caution', type: 'button', role: 'menuitemcheckbox' } as any);
+  const paint = () => {
+    const on = isHorizonDrill();
+    const locked = !horizonCleared();
+    const need = RANKS[tileRank('HORIZON')].title;
+    btn.classList.toggle('active', on);
+    btn.classList.toggle('locked', locked);
+    btn.disabled = locked;
+    btn.dataset.clearance = locked ? need : '';
+    btn.title = locked ? `Needs ${need} clearance` : '';
+    btn.setAttribute('aria-checked', String(on));
+    btn.innerHTML = `<span class="fi-code">I-2</span><span class="fi-name">MISALIGN HORIZON</span><span class="fi-state">${on ? 'ACTIVE' : 'CAUTION'}</span>`;
+  };
+  paint();
+  bus.on((e) => { if (e.type === 'horizon-drill' || e.type === 'rank-filed') paint(); });
+  btn.addEventListener('click', () => {
+    if (isSafeMode()) return;
+    const on = !isHorizonDrill();
+    sfx.warn();
+    if (on) { screenFlash(); cancelAllFaults(); }
+    setHorizonDrill(on);
   });
   return btn;
 }
@@ -913,6 +950,7 @@ function createTriggersDrawer(groups: { title: string; caption: string; items: H
     el('span', { class: 'side-title', textContent: 'TRAINING TRIGGERS' }),
     el('span', { class: 'side-sub', textContent: 'Start one fault by hand to practise its procedure' }),
   ]));
+  d.tray.append(safeModeSwitch());
   for (const g of groups) {
     d.tray.append(el('section', { class: 'trig-group' }, [
       el('div', { class: 'trig-group-head' }, [
@@ -931,6 +969,33 @@ function createTriggersDrawer(groups: { title: string; caption: string; items: H
   // starting a fault closes the tray so the console is in view
   items.forEach((i) => i.addEventListener('click', () => { if (i.classList.contains('active')) d.setOpen(false); }));
   return d.root;
+}
+
+/** SAFE MODE: while lit, no fault starts anywhere (shift, training or crew watch). Works on shift too. */
+function safeModeSwitch(): HTMLElement {
+  const btn = el('button', { class: 'safe-mode-btn', type: 'button' });
+  const state = el('span', { class: 'sm-state' });
+  btn.append(
+    el('span', { class: 'sm-lamp' }),
+    el('span', { class: 'sm-text' }, [
+      el('span', { class: 'sm-title', textContent: 'SAFE MODE' }),
+      el('span', { class: 'sm-sub', textContent: 'No faults, no horizon drift while this is on' }),
+    ]),
+    state,
+  );
+  const paint = () => {
+    const on = isSafeMode();
+    btn.setAttribute('aria-pressed', String(on));
+    state.textContent = on ? 'ON' : 'OFF';
+    document.body.classList.toggle('safe-mode', on);
+  };
+  btn.addEventListener('click', () => {
+    setSafeMode(!isSafeMode());
+    if (isSafeMode()) sfx.toggleOn(); else sfx.toggleOff();
+  });
+  bus.on((e) => { if (e.type === 'safe-mode') paint(); });
+  paint();
+  return btn;
 }
 
 /** One short red flash over the whole screen. */
@@ -959,13 +1024,8 @@ function divider(label: string): HTMLElement {
 
 /* ------------------------------ BOOT ------------------------------------- */
 app.appendChild(makeConsole());
-// Fault controller feedback: STATUS display messages and the console alarm.
+// Fault controller feedback: the console alarm and impacts.
 bus.on((e) => {
-  if (e.type === 'status') {
-    const text = e.value as string | null;
-    statusSeg.setText?.(text ?? (state.online ? 'ONLINE' : 'STANDBY'));
-    statusSeg.classList.toggle('fault-msg', !!text && text !== 'NOMINAL');
-  }
   if (e.type === 'alarm') document.querySelector('.console')?.classList.toggle('alarm', Boolean(e.value));
   if (e.type === 'impact') {
     const c = document.querySelector('.console') as HTMLElement | null;
@@ -987,7 +1047,7 @@ bus.on((e) => {
 if (persist.get('ship:online', false)) {
   state.online = true;
   state.power = 100;
-  statusSeg.setText?.('ONLINE');
+  shipStatus('ONLINE');
 }
 export const guidebook = createGuidebook();
 
@@ -1062,9 +1122,6 @@ setInterval(() => {
   if (state.online) state.fuel = Math.max(0, state.fuel - state.thrust * 0.0004);
   // power fluctuates once online
   if (state.online) state.power = 92 + Math.sin(Date.now() / 500) * 4 + (Math.random() - 0.5) * 2;
-  if (!cabinPower.on) return;   // displays are dead while the cabin is unpowered
-  altSeg.setText?.(String(Math.round(state.altitude + Math.sin(Date.now() / 900) * 40)));
-  fuelSeg.setText?.(state.fuel.toFixed(1));
 }, 80);
 
 // BOOST during an overheat throws a burst of heat at the core
@@ -1074,7 +1131,7 @@ bus.on((e) => { if (e.type === 'core-kick') state.temp = Math.min(200, state.tem
 bus.on((e) => {
   if (e.type === 'ignition' && e.source === 'IGNITION' && e.value === 'START' && !isFaultActive()) {
     const seq = ['BOOT', 'CHECK', 'ARM', 'READY', 'ONLINE'];
-    seq.forEach((s, i) => setTimeout(() => statusSeg.setText?.(s), i * 350));
+    seq.forEach((s, i) => setTimeout(() => shipStatus(s), i * 350));
   }
 });
 

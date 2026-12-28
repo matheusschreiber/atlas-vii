@@ -60,7 +60,7 @@ type Who = CrewId | 'any';
 /** Who answers for which fault: the officer whose station it touches. */
 const OWNER: Record<Pattern, CrewId> = {
   sawtooth: 'holt', flatline: 'rios', spikes: 'rios', oscillation: 'holt', drift: 'okafor',
-  overheat: 'holt', radiation: 'rios', fuel: 'holt', collision: 'okafor',
+  overheat: 'holt', radiation: 'rios', collision: 'okafor',
 };
 
 const LINES = {
@@ -91,6 +91,12 @@ const LINES = {
     'It is going critical! Get it under control!',
     'Alarms everywhere up here. Do something!',
     'This is getting dangerous. Follow the manual, now!',
+  ],
+  attitude: [
+    'We are way off level! Trim her before she tears herself apart!',
+    'Look at the horizon! The frame is groaning back here!',
+    'She is rolling over on us! Levers, operator, now!',
+    'Hull is creaking! Get the wings back on the line!',
   ],
   streakLost: [
     'And there goes the streak.',
@@ -182,7 +188,18 @@ function playCall({ name, pitch, text, tone, opts }: RadioCall) {
 
 /* ---- wiring -------------------------------------------------------------------- */
 
+/** While she strains way off level, somebody says so again this often. */
+const ATTITUDE_MS = 18000;
+
 export function initFeedback() {
+  let strained = false;
+  let lastAttitudeAt = -ATTITUDE_MS;
+  const warnAttitude = () => {
+    if (!strained || performance.now() - lastAttitudeAt < ATTITUDE_MS - 500) return;
+    lastAttitudeAt = performance.now();
+    radio('okafor', pickLine(LINES.attitude), 'bad');
+  };
+  window.setInterval(warnAttitude, 1000);
   bus.on((e) => {
     if (e.type === 'fault-cleared') {
       const c = e.value as ClearedFault;
@@ -203,6 +220,7 @@ export function initFeedback() {
         radio(OWNER[e.source as Pattern] ?? 'any', pickLine(LINES.critical), 'bad');
       }
     }
+    if (e.type === 'horizon-strain') { strained = Boolean(e.value); warnAttitude(); }
     if (e.type === 'streak-broken' && Number(e.value) >= 2) {
       radio('any', pickLine(LINES.streakLost), 'warn');
     }

@@ -1,13 +1,14 @@
 /**
  * CREW WATCH screen: a green phosphor display that shows who has the
  * console right now, how long their watch has left, what they are working on,
- * and how far the ship is from her destination. On your shift it shows you and
+ * the ship's STATUS messages (every fault procedure is read off them), and
+ * how far the ship is from her destination. On your shift it shows you and
  * the shift clock. (Who is next on watch is on the CREW tab.)
  *
  * It runs off the emergency bus, so it stays lit while the cabin is dark
  * (which is exactly when the crew has the watch).
  */
-import { cabinPower, el } from './utils';
+import { bus, cabinPower, el } from './utils';
 import { SHIFT_LENGTH_MS, info, isShiftRunning, shiftTimeLeft } from './shift';
 import { activeFaults } from './faults';
 import { WATCH_MS, crew, crewActivity, crewInfo } from './crew';
@@ -33,6 +34,8 @@ export function crewWatchScreen(): HTMLElement {
   const who = el('div', { class: 'ws-who' });
   const where = el('div', { class: 'ws-where' });
   const timeBar = el('div', { class: 'ws-row ws-bar' });
+  const statusText = el('span', { class: 'ws-status-text', textContent: 'STANDBY' });
+  const status = el('div', { class: 'ws-status', ariaLive: 'polite' } as any, [el('span', { class: 'ws-status-label', textContent: 'STATUS' }), statusText]);
   const now = el('div', { class: 'ws-now' });
   const nowBar = el('div', { class: 'ws-row ws-bar ws-nowbar' });
   // the voyage: a little route drawing (origin ── ship ── destination) and a readout under it
@@ -43,7 +46,7 @@ export function crewWatchScreen(): HTMLElement {
   const vTrack = el('span', { class: 'wsv-track' }, [vDone, vShip]);
   const vInfo = el('div', { class: 'wsv-info' });
   const voyage = el('div', { class: 'ws-voyage' }, [el('div', { class: 'wsv-route' }, [vFrom, vTrack, vTo]), vInfo]);
-  const screen = el('div', { class: 'watch-screen fill-tile', role: 'status', ariaLive: 'off' } as any, [head, who, where, timeBar, now, nowBar, voyage]);
+  const screen = el('div', { class: 'watch-screen fill-tile', role: 'status', ariaLive: 'off' } as any, [head, who, where, timeBar, status, now, nowBar, voyage]);
 
   // a short, wide tile lays the screen out in columns instead of one tall stack
   const watchShape = () => {
@@ -60,7 +63,22 @@ export function crewWatchScreen(): HTMLElement {
 
   const set = (node: HTMLElement, text: string) => { if (node.textContent !== text) node.textContent = text; };
 
+  // what the ship says of herself (ONLINE, or a boot step), under any message from a running fault
+  let ship = 'STANDBY';
+  let message: string | null = null;
+  const paintStatus = () => {
+    set(statusText, cabinPower.on ? message ?? ship : 'STANDBY');
+    status.classList.toggle('fault-msg', cabinPower.on && !!message && message !== 'NOMINAL');
+  };
+  bus.on((e) => {
+    if (e.type === 'ship-status') ship = String(e.value);
+    else if (e.type === 'status') message = e.value as string | null;
+    else return;
+    paintStatus();
+  });
+
   function paint() {
+    paintStatus();
     const onShift = isShiftRunning();
     const act = crewActivity();
     let state = 'ok';

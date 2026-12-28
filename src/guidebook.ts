@@ -8,6 +8,7 @@ import type { Pattern } from './faults';
 import { bus, el } from './utils';
 import { isEditingLayout } from './layout';
 import { portraitSvg } from './crew-portraits';
+import { horizonSvg } from './horizon';
 import { chapters, locations, type Chapter, type Entry, type Figure, type TracePattern } from './guidebook-content';
 
 /* -------------------------------------------------------------------------- */
@@ -234,11 +235,10 @@ const FAULT_ENTRY: Record<Pattern, { code: string; title: string; id: string }> 
   flatline: { code: 'II-2', title: 'Flatline', id: 'trace-flatline' },
   spikes: { code: 'II-3', title: 'Hull Strike', id: 'trace-spikes' },
   oscillation: { code: 'II-4', title: 'Resonance', id: 'trace-oscillation' },
-  drift: { code: 'II-5', title: 'Altitude Bleed', id: 'trace-drift' },
+  drift: { code: 'II-5', title: 'Pressure Bleed', id: 'trace-drift' },
   overheat: { code: 'III-1', title: 'Core Overheat', id: 'core-overheat' },
   radiation: { code: 'III-2', title: 'Radiation', id: 'radiation' },
-  fuel: { code: 'III-3', title: 'Fuel Mismatch', id: 'fuel-mismatch' },
-  collision: { code: 'III-4', title: 'Collision', id: 'collision' },
+  collision: { code: 'III-3', title: 'Collision', id: 'collision' },
 };
 
 /** The other way round: manual entry id → fault type. */
@@ -263,6 +263,7 @@ function renderFigure(f: Figure): string {
   if (f.kind === 'trace') art = traceFigure(f.pattern);
   else if (f.kind === 'gauge') art = gaugeFigure(f.label, f.value, f.redline, f.max);
   else if (f.kind === 'radar') art = radarFigure(f.contacts);
+  else if (f.kind === 'horizon') art = `<div class="g-photo g-horizon-card">${f.views.map((v) => `<span class="g-horizon">${horizonSvg(v.pitch, v.bank)}<b>${esc(v.label)}</b></span>`).join('')}</div>`;
   else if (f.kind === 'ranks') art = ranksFigure();
   else if (f.kind === 'crew') art = `<div class="g-photo g-crew-card">${[['okafor', 'Lt. Okafor', 'Pilot'], ['holt', 'Chief Holt', 'Engineer'], ['rios', 'Dr. Ríos', 'Science']]
     .map(([id, n, r]) => `<span class="g-crew">${portraitSvg(id as any, 'g-crew-face')}<b>${n}</b><em>${r}</em></span>`).join('')}</div>`;
@@ -314,7 +315,7 @@ function entryBlocks(e: Entry): Block[] {
       cls: 'g-entry-head', keep: true, entry: e.id,
       html: `<span class="g-code">${e.code}</span><h3>${esc(e.title)}</h3>${stamp}`,
     },
-    { entry: e.id, keep: true, html: `<h4>${e.steps ? 'Symptoms' : 'Reading'}</h4>` },
+    { entry: e.id, keep: true, html: `<h4>${e.heading ?? (e.steps ? 'Symptoms' : 'Reading')}</h4>` },
     // One block per item, so a long entry can continue on the next page between items.
     ...e.symptoms.map((s) => ({ entry: e.id, html: `<ul class="g-symptoms"><li>${rich(s, true)}</li></ul>` })),
   ];

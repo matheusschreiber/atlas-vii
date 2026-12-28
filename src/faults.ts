@@ -31,7 +31,7 @@ import { sfx } from './sfx';
 import { controlValues, controls } from './widgets';
 import { orders } from './orders';
 
-export type Pattern = 'sawtooth' | 'flatline' | 'spikes' | 'oscillation' | 'drift' | 'overheat' | 'radiation' | 'fuel' | 'collision';
+export type Pattern = 'sawtooth' | 'flatline' | 'spikes' | 'oscillation' | 'drift' | 'overheat' | 'radiation' | 'collision';
 
 /** Read by the signal trace every sample. */
 export const traceFault = {
@@ -48,9 +48,6 @@ export const core = {
   heat: 0,       // extra degrees added to the core's target temperature
   slow: false,   // while true the core heats/cools slowly enough to watch
 };
-
-/** Fuel sensor error: the FUEL gauge reads state.fuel + offset (the FUEL % display stays true). */
-export const fuelSensor = { offset: 0 };
 
 /** Collision contact drawn by the radar (bearing in degrees clockwise from the top, range 0..1). */
 export const radarThreat = { active: false, bearing: 0, range: 1, locked: false, label: '' };
@@ -100,7 +97,6 @@ const inputs = {
   radar: persist.get('radar:on', true),
   scan: persist.get('btn:SCAN', false),
   autopilot: persist.get('btn:AUTOPILOT', false),
-  route: ['LOCAL', 'REMOTE', 'AUTO'][persist.get('radio:ROUTE', 2)] ?? 'AUTO',
   flight: ['LAUNCH', 'ORBIT', 'CRUISE', 'REENTRY', 'DOCK'][persist.get('radio:FLIGHT MODE', 2)] ?? 'CRUISE',
 };
 
@@ -131,7 +127,7 @@ function stageLabel(): string | null {
   return runs.length ? runs[runs.length - 1].fault.label() : null;
 }
 
-/** Message on the STATUS display; null restores the normal reading. */
+/** Message on the STATUS line of the CREW WATCH screen; null restores the normal reading. */
 function status(text: string | null, revertMs?: number) {
   window.clearTimeout(statusTimer);
   bus.emit({ type: 'status', source: 'fault', value: text });
@@ -722,7 +718,7 @@ const drift: Fault = (() => {
   const tick = () => {
     const now = performance.now();
     if (stage < 2 && !recalStart) {
-      // the line keeps bleeding height until the aux bus is recalibrated
+      // the line keeps bleeding pressure until the aux bus is recalibrated
       traceFault.level -= 0.0012 * (1 + ctx.lvl() * 0.4);
       if (traceFault.level <= FLOOR) {
         traceFault.level = 0.3;
@@ -995,87 +991,7 @@ const radiation: Fault = (() => {
   };
 })();
 
-/* ---- III-3 fuel reading mismatch (caution emergency) -------------------- */
-
-const fuel: Fault = (() => {
-  const ctx = ctxFor('fuel');
-  // stage 0: ROUTE → LOCAL · stage 1: crank AUX IGNITION, SYNC 3…1 ·
-  // stage 2: ROUTE → AUTO resolves.
-  const SYNC_MS = 3000;
-  const IDLE_MS = 20000;
-  const LABELS = ['FUEL ERR', 'LOCAL', 'SYNCED'];
-
-  let stage = 0;
-  let target = -26;       // where the faulty sensor pulls the gauge
-  let syncStart = 0;
-  let syncShown = -1;
-  let lastProgress = 0;
-  let tickTimer: number | undefined;
-
-  const goTo = (next: number) => {
-    stage = next;
-    if (stage === 0 && inputs.route === 'LOCAL') stage = 1;
-    syncStart = 0;
-    lastProgress = performance.now();
-    status(ctx.label());
-  };
-  const fallBack = (to: number, reason: string) => { goTo(to); ctx.escalate(reason); };
-
-  const tick = () => {
-    const now = performance.now();
-    // the gauge creeps toward the bad reading until resynced
-    const goal = stage === 2 || syncStart ? 0 : target - ctx.lvl() * 4;
-    fuelSensor.offset += (goal - fuelSensor.offset) * (syncStart ? 0.12 : 0.05);
-    if (syncStart) {
-      const left = Math.ceil((syncStart + SYNC_MS - now) / 1000);
-      if (left <= 0) { sfx.beep(); goTo(2); }
-      else if (left !== syncShown) { syncShown = left; sfx.tick(); status(ctx.label()); }
-    }
-    if (stage < 2 && !syncStart && now - lastProgress > IDLE_MS) {
-      lastProgress = now;
-      ctx.escalate('SENSOR');
-    }
-  };
-
-  return {
-    name: 'fuel',
-    start() {
-      target = -(24 + Math.round(Math.random() * 8));
-      window.clearInterval(tickTimer);
-      tickTimer = window.setInterval(tick, 100);
-      goTo(0);
-    },
-    stop() {
-      window.clearInterval(tickTimer);
-      // let the gauge glide back on its own
-      const settle = window.setInterval(() => {
-        fuelSensor.offset *= 0.85;
-        if (Math.abs(fuelSensor.offset) < 0.2) { fuelSensor.offset = 0; window.clearInterval(settle); }
-      }, 100);
-    },
-    label() {
-      if (syncStart) return `SYNC ${Math.max(1, syncShown)}`;
-      return LABELS[stage] ?? 'SYNCED';
-    },
-    onEscalate: () => {},
-    onEvent(e) {
-      if (e.type === 'radio' && e.source === 'ROUTE') {
-        const v = String(e.value);
-        if (v === 'REMOTE') { fuelSensor.offset -= 8; if (stage > 0) goTo(0); ctx.escalate('REMOTE'); return; }
-        if (stage === 0 && v === 'LOCAL') { sfx.beep(); goTo(1); }
-        else if (stage === 1 && v !== 'LOCAL') fallBack(0, 'ROUTE');
-        else if (stage === 2 && v === 'AUTO') ctx.end('resolved');
-        return;
-      }
-      if (e.type === 'ignition' && e.source === 'AUX IGNITION' && e.value === 'START') {
-        if (stage === 1 && !syncStart) { syncStart = performance.now(); syncShown = -1; status(ctx.label()); }
-        else if (stage === 0) ctx.escalate('ORDER');
-      }
-    },
-  };
-})();
-
-/* ---- III-4 collision course (critical failure) --------------------------- */
+/* ---- III-3 collision course (critical failure) --------------------------- */
 
 const collision: Fault = (() => {
   const ctx = ctxFor('collision');
@@ -1208,7 +1124,7 @@ const collision: Fault = (() => {
   };
 })();
 
-const faults: Record<Pattern, Fault> = { sawtooth, flatline, spikes, oscillation, drift, overheat, radiation, fuel, collision };
+const faults: Record<Pattern, Fault> = { sawtooth, flatline, spikes, oscillation, drift, overheat, radiation, collision };
 
 /* ---- wiring ------------------------------------------------------------ */
 
@@ -1228,7 +1144,6 @@ bus.on((e) => {
   if (e.type === 'toggle' && e.source === 'GRAV GEN') inputs.grav = Boolean(e.value);
   if (e.type === 'radio' && e.source === 'FLIGHT MODE') inputs.flight = String(e.value);
   if (e.type === 'toggle' && e.source === 'LIFE SUPP') inputs.lifeSupp = Boolean(e.value);
-  if (e.type === 'radio' && e.source === 'ROUTE') inputs.route = String(e.value);
   if (e.type === 'radar') inputs.radar = Boolean(e.value);
   if (e.type === 'button' && e.source === 'SCAN') inputs.scan = Boolean(e.value);
   if (e.type === 'button' && e.source === 'AUTOPILOT') inputs.autopilot = Boolean(e.value);

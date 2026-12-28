@@ -21,13 +21,12 @@ interface Item { id: string; x: number; y: number; w: number; h: number }
 
 /** Default arrangement: the classic three columns. */
 const DEFAULTS: Item[] = [
-  { id: 'BAND SELECT', x: 0, y: 0, w: 3, h: 6 },
-  { id: 'CREW WATCH', x: 3, y: 0, w: 3, h: 6 },
+  { id: 'BAND SELECT', x: 0, y: 0, w: 6, h: 6 },
   { id: 'TUNING', x: 0, y: 6, w: 6, h: 7 },
   { id: 'SIGNAL', x: 0, y: 13, w: 6, h: 6 },
   { id: 'MODES', x: 0, y: 19, w: 6, h: 8 },
   { id: 'GAUGES', x: 6, y: 0, w: 11, h: 7 },
-  { id: 'DISPLAYS', x: 6, y: 7, w: 11, h: 4 },
+  { id: 'CREW WATCH', x: 6, y: 7, w: 11, h: 4 },
   { id: 'THROTTLES', x: 6, y: 11, w: 5, h: 8 },
   { id: 'MASTER', x: 11, y: 11, w: 6, h: 8 },
   { id: 'PLANETARY VIEW', x: 6, y: 19, w: 4, h: 8 },
@@ -39,6 +38,7 @@ const DEFAULTS: Item[] = [
   { id: 'STATUS', x: 17, y: 16, w: 7, h: 3 },
   { id: 'SIGNAL TRACE', x: 17, y: 19, w: 7, h: 8 },
   { id: 'RADIO LOG', x: 0, y: 27, w: 10, h: 11 },
+  { id: 'HORIZON', x: 10, y: 27, w: 5, h: 11 },
 ];
 
 let dash: HTMLElement;
@@ -152,10 +152,8 @@ function fit(tile: HTMLElement) {
 }
 
 let fitQueued = 0;
-/** A tile is being dragged or resized: contents are hidden (see .dash-gesture), so fitting waits for the drop. */
-let gesturing = false;
 function fitAll() {
-  if (gesturing) return;
+  if (editing) return;   // tiles are blueprint cards (see .edit-layout): nothing to measure until edit mode ends
   cancelAnimationFrame(fitQueued);
   fitQueued = requestAnimationFrame(() => tiles.forEach(fit));
 }
@@ -271,6 +269,7 @@ export function setEditingLayout(on: boolean) {
   editing = on;
   editBanner().classList.toggle('show', on);
   document.body.classList.toggle('edit-layout', on);
+  if (!on) fitAll();
   bus.emit({ type: 'layout-edit', source: 'layout', value: on });
 }
 
@@ -289,7 +288,6 @@ function startGesture(e: PointerEvent, tile: HTMLElement, mode: 'move' | 'resize
   tile.setPointerCapture(e.pointerId);
   tile.classList.add(mode === 'move' ? 'dragging' : 'resizing');
   document.body.classList.add('dash-gesture');
-  gesturing = true;
   // Hold the dash at its current height while tiles shuffle: if it grew and shrank
   // with every step, the whole console (and the page behind it) would repaint each time.
   dash.style.height = `${dash.offsetHeight}px`;
@@ -324,7 +322,7 @@ function startGesture(e: PointerEvent, tile: HTMLElement, mode: 'move' | 'resize
     if (mode === 'move') {
       render(id); // the dragged tile follows the pointer instead
     } else {
-      render(); // contents are skipped while resizing: the tile is fitted once on drop
+      render(); // contents are hidden in edit mode: they are fitted once when it ends
     }
     sfx.tick();
   };
@@ -335,7 +333,6 @@ function startGesture(e: PointerEvent, tile: HTMLElement, mode: 'move' | 'resize
     tile.removeEventListener('pointercancel', onUp);
     tile.classList.remove('dragging', 'resizing');
     document.body.classList.remove('dash-gesture');
-    gesturing = false;
     dash.style.height = '';
     tile.style.transform = '';
     ghost.remove();

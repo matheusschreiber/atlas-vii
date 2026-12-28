@@ -27,6 +27,7 @@ export type Figure =
   | { kind: 'gauge'; label: string; value: number; redline: number; caption: string; max?: number }
   | { kind: 'radar'; contacts: { angle: number; range: number; lit?: boolean; hostile?: boolean }[]; caption: string }
   | { kind: 'leds'; leds: { label: string; color: 'red' | 'amber' | 'green' | 'blue'; blink?: 'slow' | 'fast' }[]; caption: string }
+  | { kind: 'horizon'; views: { label: string; pitch: number; bank: number }[]; caption: string }
   | { kind: 'ranks'; caption: string }
   | { kind: 'crew'; caption: string }
   | { kind: 'grime'; caption: string };
@@ -36,6 +37,7 @@ export interface Entry {
   code: string;          // e.g. "III-2"
   title: string;
   severity?: Severity;
+  heading?: string;      // over the symptoms, when "Symptoms" does not suit
   symptoms: string[];
   figure?: Figure;
   steps?: string[];
@@ -83,8 +85,41 @@ export const chapters: Chapter[] = [
         figure: { kind: 'gauge', label: 'THRUST', value: 48, redline: 85, caption: 'Fig. 1: Nominal cruise posture.' },
       },
       {
-        id: 'gauge-temp',
+        id: 'gauge-horizon',
         code: 'I-2',
+        title: 'Artificial Horizon',
+        heading: 'Reading',
+        symptoms: [
+          'The amber wings on {HORIZON} are *your ship*. Blue above, brown below. The ladder counts degrees of nose up or down; the white pointer shows the bank on the ring.',
+          'A slow sway of a few degrees is normal. A red *OFF* flag means the module has no power.',
+          'She never holds her trim. Nose and wings *drift* slowly off level, then change direction. No lever setting stays right for long.',
+          'The *HORIZON* lamp in the STATUS module watches it for you: green is level, *amber* is off level, *red* is far off. On red a low two-note *alarm* sounds until you trim her.',
+          'Past about *15°* of nose or *24°* of bank she *strains*: the alarm doubles, the crew shout, and after *4 s* on shift the hull wears about *7 %* a minute. While a fault runs, the strain costs nothing.',
+          '*Safe mode* (Triggers tab) stops the drift. *MISALIGN HORIZON*, in the same tab, throws her off level for practice.',
+        ],
+        figure: {
+          kind: 'horizon',
+          views: [
+            { label: 'MAIN 60', pitch: 12, bank: 0 },
+            { label: 'RCS 60', pitch: -12, bank: 0 },
+            { label: 'MIX 85', pitch: 0, bank: -21 },
+            { label: 'AUX 70', pitch: 0, bank: 21 },
+          ],
+          caption: 'Fig. 1b: Nose up, nose down, banked left, banked right.',
+        },
+        steps: [
+          'Push [MAIN] up to *raise the nose*. Push [RCS] up to *lower it*. They pull equally hard: with no drift, the nose is level when both read the *same*.',
+          'Raise [MIX] above *50* to bank *left*. Below *50* she leans right.',
+          'Raise [AUX] to bank *right*.',
+          'With no drift, the wings are level at [MIX] *50* and [AUX] *0*. Every *2* points of [AUX] cancel *1* point of [MIX] above 50.',
+          'Look back at {HORIZON} often. When the wings leave the horizon line and stay off it, trim them back with small corrections.',
+        ],
+        never: 'Do not chase the horizon during a fault. The procedure decides where the levers go.',
+        note: 'She answers slowly. Move a lever, wait two seconds, then correct.',
+      },
+      {
+        id: 'gauge-temp',
+        code: 'I-3',
         title: 'Core Temperature',
         symptoms: [
           'Rises with thrust, falls slowly when thrust is reduced.',
@@ -94,7 +129,7 @@ export const chapters: Chapter[] = [
       },
       {
         id: 'gauge-power',
-        code: 'I-3',
+        code: 'I-4',
         title: 'Power Bus',
         symptoms: [
           'Holds near *92 %* with a gentle wobble once online.',
@@ -103,16 +138,15 @@ export const chapters: Chapter[] = [
       },
       {
         id: 'gauge-fuel',
-        code: 'I-4',
+        code: 'I-5',
         title: 'Fuel Reserve',
         symptoms: [
-          'Drains in proportion to thrust. Cross-check with the {FUEL %} display.',
-          'If the gauge and the display disagree, trust neither: see *III-3*.',
+          'The {FUEL} gauge drains in proportion to thrust. The red zone starts at *20 %*.',
         ],
       },
       {
         id: 'gauge-radar',
-        code: 'I-5',
+        code: 'I-6',
         title: 'Active Radar',
         symptoms: [
           'A sweep arm turns clockwise, about one turn every fifteen seconds. Each contact lights up as the arm passes it, and {RADAR STATUS} flashes *CONTACT*.',
@@ -133,7 +167,7 @@ export const chapters: Chapter[] = [
       },
       {
         id: 'console-cleaning',
-        code: 'I-6',
+        code: 'I-7',
         title: 'Keeping the Console Clean',
         symptoms: [
           'When a crew member botches a fault on their watch, the console shows it: a *scorch mark* where something arced, a *coffee ring* where somebody set a mug down in the panic, a *taped note* with their excuse.',
@@ -166,7 +200,7 @@ export const chapters: Chapter[] = [
         code: 'II-0',
         title: 'Nominal Trace',
         severity: 'advisory',
-        symptoms: ['A gently wandering line with fine grain. No repeating shape.'],
+        symptoms: ['{SIGNAL TRACE} plots the *hull pressure*, in kPa. A gently wandering line with fine grain. No repeating shape.'],
         figure: { kind: 'trace', pattern: 'nominal', caption: 'Fig. 3: All is well. Carry on.' },
       },
       {
@@ -250,13 +284,13 @@ export const chapters: Chapter[] = [
       {
         id: 'trace-drift',
         code: 'II-5',
-        title: 'Slow Drift: Altitude Bleed',
+        title: 'Slow Drift: Pressure Bleed',
         severity: 'caution',
         symptoms: [
           'The line keeps its texture but sinks steadily and never recovers.',
           '{STATUS} reads *DRIFT*. The secondary bus has lost calibration.',
         ],
-        figure: { kind: 'trace', pattern: 'slow-drift', caption: 'Fig. 8: Steady loss of height.' },
+        figure: { kind: 'trace', pattern: 'slow-drift', caption: 'Fig. 8: Steady loss of pressure.' },
         steps: [
           'Turn the [IGNITION] key back to *ACC* to put the main bus on standby.',
           'Crank [AUX IGNITION] all the way to *START*. Hands off both keys while {STATUS} counts *RECAL 3* down.',
@@ -284,7 +318,7 @@ export const chapters: Chapter[] = [
         severity: 'critical',
         symptoms: [
           '{CORE TEMP} needle climbs into the red arc.',
-          '{THRM} lamp flashes red and {STATUS} reads *OVERHEAT*.',
+          '{TEMP} lamp flashes red and {STATUS} reads *OVERHEAT*.',
         ],
         figure: { kind: 'gauge', label: 'CORE TEMP', value: 176, redline: 160, max: 200, caption: 'Fig. 9: Needle in the red. Act now.' },
         steps: [
@@ -310,8 +344,8 @@ export const chapters: Chapter[] = [
         figure: {
           kind: 'leds',
           leds: [
-            { label: 'O2', color: 'green' },
             { label: 'HULL', color: 'green' },
+            { label: 'TEMP', color: 'green' },
             { label: 'RAD', color: 'red', blink: 'fast' },
           ],
           caption: 'Fig. 10: RAD lamp in fast flash.',
@@ -328,26 +362,8 @@ export const chapters: Chapter[] = [
         note: 'Open bulkheads soak up a dose every ten seconds, so seal them fast! Opening them mid-storm starts you over.',
       },
       {
-        id: 'fuel-mismatch',
-        code: 'III-3',
-        title: 'Fuel Reading Mismatch',
-        severity: 'caution',
-        symptoms: [
-          'The {FUEL} gauge and the {FUEL %} display disagree by more than *10*. The gauge drifts away while the display stays put.',
-          '{STATUS} reads *FUEL ERR*.',
-        ],
-        figure: { kind: 'gauge', label: 'FUEL', value: 60, redline: 100, max: 100, caption: 'Fig. 11: Gauge at 60 while FUEL % reads 88.0.' },
-        steps: [
-          'Set [ROUTE] to *LOCAL* to read the tank sensors directly.',
-          'Crank the [AUX IGNITION] key to *START* once. Leave [ROUTE] alone while {STATUS} counts *SYNC 3* down and the needle returns to the display reading.',
-          'Set [ROUTE] back to *AUTO*.',
-        ],
-        never: 'Never switch [ROUTE] to *REMOTE*. The remote link is the faulty source and the gauge drifts further.',
-        note: 'Trust the display, not the needle! Twenty seconds of doing nothing counts as a mistake.',
-      },
-      {
         id: 'collision',
-        code: 'III-4',
+        code: 'III-3',
         title: 'Collision Course',
         severity: 'critical',
         symptoms: [
@@ -361,7 +377,7 @@ export const chapters: Chapter[] = [
             { angle: 210, range: 0.85 },
             { angle: 330, range: 0.55, hostile: true },
           ],
-          caption: 'Fig. 12: Contact in the upper half: dive under it.',
+          caption: 'Fig. 11: Contact in the upper half: dive under it.',
         },
         steps: [
           'If the radar is dark, switch [RADAR PWR] on. Already running? Go straight to the next step.',
@@ -400,7 +416,7 @@ export const chapters: Chapter[] = [
             { label: '< 70%', color: 'amber', blink: 'slow' },
             { label: '< 35%', color: 'red', blink: 'fast' },
           ],
-          caption: 'Fig. 13: The HULL lamp at each band.',
+          caption: 'Fig. 12: The HULL lamp at each band.',
         },
         note: 'The meter jolts on every real hit. Watch it during a fault: it tells you how much your hesitation costs.',
       },
@@ -412,6 +428,7 @@ export const chapters: Chapter[] = [
           '*Slow response.* Every fault has a grace time: *15 s* for a caution, *10 s* for a critical. After that the hull wears steadily until it is cleared: about *3 %* a minute for a caution, *7 %* for a critical. A fault gone CRITICAL wears *twice* as fast.',
           '*Mistakes.* Every wrong control costs *1 %* on a caution, *2.5 %* on a critical. The mistake that tips a fault into CRITICAL, and every one after it, costs *3 %* more.',
           '*Faults left burning.* Anything still open when the shift ends costs *3 %* (caution) or *6 %* (critical).',
+          '*Flying way off level.* See *I-2*: about *7 %* a minute until the wings are back near the line.',
           'Your first two shifts are a grace period: all hull damage is *halved*.',
           'Training runs from the Triggers tab never touch the hull.',
         ],
@@ -475,7 +492,7 @@ export const chapters: Chapter[] = [
         title: 'Clearance',
         symptoms: [
           'Only faults your rank is cleared for can break out during a shift.',
-          'A *Cadet* is cleared for one fault, the *Sawtooth* (II-1), and only for the panels it needs: {SIGNAL TRACE}, *DISPLAYS*, *THROTTLES* and *MASTER*.',
+          'A *Cadet* is cleared for one fault, the *Sawtooth* (II-1), and only for the panels it needs: {SIGNAL TRACE}, *CREW WATCH*, *THROTTLES* and *MASTER*.',
           'Every other console section is bolted shut behind a *RESTRICTED* plate that names the rank it needs.',
           'On promotion the bolts come out and the plates drop away. The newly cleared faults can occur from the next shift.',
           'In the Triggers tab, faults above your clearance are padlocked.',
@@ -489,7 +506,7 @@ export const chapters: Chapter[] = [
         symptoms: [
           'From Cadet to Commander. Each rank lists the points it needs and the faults it clears.',
         ],
-        figure: { kind: 'ranks', caption: 'Fig. 14: Sleeve insignia and clearances. Click a fault to read its entry.' },
+        figure: { kind: 'ranks', caption: 'Fig. 13: Sleeve insignia and clearances. Click a fault to read its entry.' },
       },
       {
         id: 'rank-pay',
@@ -523,7 +540,7 @@ export const chapters: Chapter[] = [
           '*Chief Bram Holt*, chief engineer, *ENGINE ROOM*. Gruff and practical. Slow and steady on watch: patches the hull between faults and spends parts doing it. Tired, he can *doze off* mid-job.',
           '*Dr. Sefa Ríos*, science officer, *SENSOR BAY*. Curious and nervous. Careful with cautions and logs survey data that pays, but often *freezes* on a critical and leaves it for you.',
         ],
-        figure: { kind: 'crew', caption: 'Fig. 15: The officers of the ATLAS-VII.' },
+        figure: { kind: 'crew', caption: 'Fig. 14: The officers of the ATLAS-VII.' },
       },
       {
         id: 'crew-watch',
@@ -531,7 +548,7 @@ export const chapters: Chapter[] = [
         title: 'Crew Watches',
         symptoms: [
           'Off shift, with the cabin dark, one officer has the console for *5 minutes*, then hands over to the next: Okafor, Holt, Ríos, and round again.',
-          'The *CREW WATCH* screen on the console shows who has it, the time left, what they are working on and who is next. It runs off the emergency bus and stays lit in the dark.',
+          'The *CREW WATCH* screen on the console shows who has it, the time left, what they are working on and who is next. It runs off the emergency bus and stays lit in the dark. Its {STATUS} line carries the ship’s messages: every procedure is read off it.',
           'Faults still break out on their watch. A glow over the module shows where they are working. Slips leave *scorch marks*, *coffee rings* and *taped notes* on the console. Click a note to peel it off.',
           'Their work can wear or patch the hull, earn or spend credits, and leave a *half-done fault* that opens your next shift.',
           'When your shift starts a *WATCH HANDOVER* slip sums up what happened while you were away.',
@@ -635,7 +652,7 @@ export const chapters: Chapter[] = [
         symptoms: [
           'Most watches are calm. When trouble comes, it is often the *place* that brings it.',
           '*Asteroid belts*: hull strikes and collisions. *Gas giants*: radiation, and heat in the core. *Nebulae*: drift and resonance.',
-          '*Relays* and *fortified moons* flood the bands: dropouts. *Frontier moons* freeze the fuel lines. *Foundry worlds* overheat the core.',
+          '*Relays* and *fortified moons* flood the bands: dropouts. *Frontier moons* bring pressure swings. *Foundry worlds* overheat the core.',
           'Busy *stations* and *yards* bring traffic. *Settled worlds* are calm, and the middle of a long lane (1½ watches or more), *deep space*, is the quietest place there is.',
           'The crew calls out the place as you enter it, and again when its trouble breaks out. The shift report lists the waters you crossed.',
         ],
@@ -723,9 +740,10 @@ export const chapters: Chapter[] = [
     tint: '#33506e',
     intro: 'A short description of each major control on the console. If you are unsure what something does, *do not press it to find out*.',
     glossary: [
-      { name: 'MAIN', kind: 'lever', text: 'Primary throttle. Drives thrust, heat and fuel burn.' },
-      { name: 'AUX', kind: 'lever', text: 'Auxiliary lift. Counteracts altitude bleed.' },
-      { name: 'MIX', kind: 'lever', text: 'Fuel/oxidiser ratio. High mix means more pressure.' },
+      { name: 'MAIN', kind: 'lever', text: 'Primary throttle. Drives thrust, heat and fuel burn, and raises the nose.' },
+      { name: 'AUX', kind: 'lever', text: 'Auxiliary lift. Counteracts pressure bleed. Banks the ship right.' },
+      { name: 'RCS', kind: 'lever', text: 'Reaction control thrusters. Steady the ship after a hull strike, and lower the nose.' },
+      { name: 'MIX', kind: 'lever', text: 'Fuel/oxidiser ratio. High mix means more pressure. Above 50 banks the ship left, below 50 right.' },
       { name: 'BOOST', kind: 'button', text: 'Momentary surge. Hold to fire. Generates heavy heat.' },
       { name: 'ABORT', kind: 'button', text: 'Latching. Seals the bulkheads and halts non-essential systems.' },
       { name: 'AUTOPILOT', kind: 'button', text: 'Latching. Holds current attitude and dampens trace noise.' },
@@ -752,16 +770,17 @@ export const locations: Record<string, string> = {
   ...at('SIGNAL', ['FREQUENCY', 'SIGNAL %']),
   ...at('MODES', ['SCAN', 'HAIL', 'JAM', 'RELAY', 'TRACK', 'DECODE', 'PRIORITY', 'NARROW']),
   ...at('GAUGES', ['THRUST', 'CORE TEMP', 'POWER', 'FUEL']),
-  ...at('DISPLAYS', ['ALTITUDE', 'FUEL %', 'STATUS']),
+  ...at('CREW WATCH', ['STATUS']),
   ...at('THROTTLES', ['MAIN', 'AUX', 'RCS', 'MIX']),
   ...at('MASTER', ['IGNITION', 'AUX IGNITION', 'BOOST', 'ABORT', 'AUTOPILOT', 'LAND']),
   ...at('FLIGHT MODE', ['FLIGHT MODE']),
+  ...at('HORIZON', ['HORIZON']),
   ...at('RADAR', ['RADAR']),
   ...at('RADAR › header', ['RADAR PWR', 'RADAR STATUS']),
   ...at('PLANETARY VIEW › header', ['GLOBE PWR']),
   ...at('SUBSYSTEMS', ['LIFE SUPP', 'SHIELDS', 'CLOAK', 'GRAV GEN', 'NAV LIGHT']),
   ...at('KEYPAD', ['KEYPAD', 'SEND']),
   ...at('AUX LINK', ['ROUTE']),
-  ...at('STATUS lamps', ['O2', 'H2O', 'PRESS', 'HULL', 'THRM', 'RAD']),
+  ...at('STATUS lamps', ['HULL', 'TEMP', 'RAD']),
   ...at('SIGNAL TRACE', ['SIGNAL TRACE']),
 };

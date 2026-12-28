@@ -11,7 +11,6 @@
  *   drift        the console slowly lists to one side and back
  *   overheat     heat haze: orange glow and shimmer, stronger as the core heats
  *   radiation    green grain and a Geiger counter crackle
- *   fuel         the fuel instruments glow; fuel fumes leak up as smoke
  *   collision    the beacon bulb by the gauges lights up and sweeps red light
  *                around the room from where it sits; a proximity beeper
  *
@@ -101,23 +100,6 @@ export function initFaultFx() {
     timer = window.setTimeout(go, lo * 0.5);
   };
 
-  const fuelTargets = () => [...document.querySelectorAll<HTMLElement>('.gauge, .seg-display')]
-    .filter((g) => /FUEL/.test(g.querySelector('.gauge-label, .seg-label')?.textContent ?? ''));
-
-  /** One rising puff of fuel smoke; it removes itself when it fades out. */
-  const puff = () => {
-    if (reduceMotion.matches) return;
-    const p = el('div', { class: 'ffx-smoke' });
-    const size = 140 + Math.random() * 180;
-    p.style.left = `${Math.random() * 100}%`;
-    p.style.width = p.style.height = `${size}px`;
-    p.style.setProperty('--dx', `${Math.round((Math.random() - 0.5) * 160)}px`);
-    p.style.setProperty('--rot', `${Math.round((Math.random() - 0.5) * 120)}deg`);
-    p.style.animationDuration = `${5 + Math.random() * 3}s`;
-    p.addEventListener('animationend', () => p.remove());
-    scene.append(p);
-  };
-
   function start(name: Pattern) {
     stop();
     current = name;
@@ -171,15 +153,6 @@ export function initFaultFx() {
         // Geiger counter: clicks in bursts, faster with every mistake
         every(60, 420, () => { if (Math.random() < 0.7 + level * 0.1) sfx.geiger(); });
         break;
-      case 'fuel':
-        fuelTargets().forEach((t) => t.classList.add('ffx-target'));
-        scene.append(el('div', { class: 'ffx-fumes' }));
-        // smoke puffs drift up from below the console, thicker with every mistake
-        every(500, 1300, () => {
-          const n = 1 + (Math.random() < 0.25 * level ? 1 : 0);
-          for (let i = 0; i < n; i++) puff();
-        });
-        break;
       case 'collision': {
         const beam = el('div', { class: 'ffx-beacon' });
         scene.append(beam);
@@ -212,7 +185,6 @@ export function initFaultFx() {
     document.body.classList.remove('ffx-on', 'ffx-caution', 'ffx-critical', 'ffx-escalated', `ffx-${current}`);
     window.clearTimeout(timer);
     clearMotion();
-    document.querySelectorAll('.ffx-target').forEach((t) => t.classList.remove('ffx-target'));
     scene.replaceChildren();
     current = null;
   }

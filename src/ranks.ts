@@ -25,7 +25,7 @@ export interface Rank {
 export const RANKS: Rank[] = [
   { title: 'CADET', xp: 0, unlocks: ['sawtooth'], pay: 1, bounty: 0 },
   { title: 'OPERATOR', xp: 800, unlocks: ['flatline', 'spikes'], pay: 1.1, bounty: 150 },
-  { title: 'SENIOR OPERATOR', xp: 2200, unlocks: ['drift', 'oscillation', 'fuel'], pay: 1.25, bounty: 300 },
+  { title: 'SENIOR OPERATOR', xp: 2200, unlocks: ['drift', 'oscillation'], pay: 1.25, bounty: 300 },
   { title: 'FLIGHT ENGINEER', xp: 4500, unlocks: ['overheat', 'radiation'], pay: 1.4, bounty: 500 },
   { title: 'CHIEF', xp: 8000, unlocks: ['collision'], pay: 1.6, bounty: 800 },
   { title: 'COMMANDER', xp: 14000, unlocks: [], pay: 1.8, bounty: 1200 },
@@ -63,30 +63,30 @@ export const isUnlocked = (name: Pattern, xp: number) => requiredRank(name) <= r
 
 /** The console tiles (layout ids) each fault needs: the controls its procedure works, and the instruments it is read on. */
 export const FAULT_TILES: Record<Pattern, string[]> = {
-  sawtooth: ['THROTTLES', 'MASTER', 'SIGNAL TRACE', 'DISPLAYS'],
+  sawtooth: ['THROTTLES', 'MASTER', 'SIGNAL TRACE', 'CREW WATCH'],
   flatline: ['BAND SELECT', 'MODES', 'KEYPAD', 'SIGNAL'],
   drift: ['MASTER'],
   spikes: ['SUBSYSTEMS', 'THROTTLES', 'MODES', 'MASTER', 'STATUS'],
   oscillation: ['MODES', 'THROTTLES', 'TUNING', 'SUBSYSTEMS', 'FLIGHT MODE', 'MASTER'],
-  fuel: ['AUX LINK', 'MASTER', 'GAUGES'],
   overheat: ['THROTTLES', 'SUBSYSTEMS', 'MASTER', 'GAUGES', 'STATUS'],
   radiation: ['SUBSYSTEMS', 'MASTER', 'TUNING', 'MODES', 'STATUS'],
   collision: ['RADAR', 'FLIGHT MODE', 'MODES', 'MASTER', 'THROTTLES'],
 };
 
-/** Tiles no fault needs: opened with the first promotion. */
-const GENERAL_TILES = ['CREW WATCH', 'RADIO LOG', 'PLANETARY VIEW'];
+/** Tiles opened at a rank of their own, whether or not a later fault needs them. */
+const GENERAL_TILES: Record<string, number> = { 'RADIO LOG': 1, 'PLANETARY VIEW': 1, HORIZON: 1, GAUGES: 2, 'AUX LINK': 2 };
 const GENERAL_RANK = 1;
 
 /** The rank index at which a tile is unbolted. */
 export function tileRank(tile: string): number {
   const ranks = (Object.keys(FAULT_TILES) as Pattern[]).filter((f) => FAULT_TILES[f].includes(tile)).map(requiredRank);
+  if (tile in GENERAL_TILES) ranks.push(GENERAL_TILES[tile]);
   return ranks.length ? Math.min(...ranks) : GENERAL_RANK;
 }
 
 /** Fault types and tiles a rank brings, for the promotion notice. */
 export function unlocksAt(i: number): { faults: Pattern[]; tiles: string[] } {
-  const tiles = [...new Set([...Object.values(FAULT_TILES).flat(), ...GENERAL_TILES])].filter((t) => tileRank(t) === i);
+  const tiles = [...new Set([...Object.values(FAULT_TILES).flat(), ...Object.keys(GENERAL_TILES)])].filter((t) => tileRank(t) === i);
   return { faults: RANKS[i]?.unlocks ?? [], tiles };
 }
 

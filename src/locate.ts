@@ -11,6 +11,8 @@ const ALIASES: Record<string, string> = {
   'GLOBE PWR': '.globe-power',
   'RADAR STATUS': '.radar-status',
   RADAR: '.radar-display',
+  HORIZON: '.horizon-display',
+  STATUS: '.ws-status',
 };
 
 const norm = (s: string | null | undefined) => (s ?? '').trim().toUpperCase();
@@ -30,7 +32,7 @@ export function findControl(name: string, location = ''): { target: HTMLElement;
   }
   const labels = [...console.querySelectorAll<HTMLElement>(LABELS)];
   const want = norm(name);
-  // exact name first; then a printed label with a unit after it ("ALTITUDE m")
+  // exact name first; then a printed label with a unit after it ("FREQUENCY MHz")
   const label =
     labels.find((l) => norm(l.textContent) === want) ??
     labels.find((l) => norm(l.textContent).startsWith(`${want} `));

@@ -28,7 +28,7 @@ import { portraitSvg } from './crew-portraits';
 import { crewRadio } from './feedback';
 import { chapters } from './guidebook-content';
 import { isUnlocked } from './ranks';
-import { CATALOG, hull, info, isShiftRunning, queueOpeningFault, service, setDamageFilter, stats, wallet, type ClearedFault, type FaultInfo } from './shift';
+import { CATALOG, hull, info, isSafeMode, isShiftRunning, queueOpeningFault, service, setDamageFilter, stats, wallet, type ClearedFault, type FaultInfo } from './shift';
 import { controls } from './widgets';
 import type { Pattern } from './faults';
 
@@ -106,6 +106,8 @@ const store: Store = (() => {
         delete c.hull; delete c.fuel;
       }
       if (s.watch && s.watch.elapsed == null) s.watch.elapsed = 0;
+      // a leftover fault since removed from the game (FUEL MISMATCH)
+      if (s.leftover && !info(s.leftover.fault)) s.leftover = null;
       return { ...fresh(), ...s };
     }
   } catch { /* fall through */ }
@@ -610,7 +612,7 @@ bus.on((e) => {
 export const WATCH_MS = 5 * 60 * 1000;
 const FAULT_TILE: Record<Pattern, string> = {
   sawtooth: 'THROTTLES', flatline: 'BAND SELECT', spikes: 'SUBSYSTEMS', oscillation: 'TUNING', drift: 'MASTER',
-  overheat: 'GAUGES', radiation: 'SUBSYSTEMS', fuel: 'AUX LINK', collision: 'RADAR',
+  overheat: 'GAUGES', radiation: 'SUBSYSTEMS', collision: 'RADAR',
 };
 const NOTES: Record<CrewId, string[]> = {
   okafor: ['sorry about the scorch. it was like that. — I.O.', 'RCS felt sticky so I fixed it. you are welcome — I.O.', 'cleared 3 in 2 min. beat that — I.O.'],
@@ -751,7 +753,16 @@ function calm() {
   activity = { kind: 'calm', left: t, total: t };
 }
 
+// safe mode: whatever they were working on is called off
+bus.on((e) => {
+  if (e.type !== 'safe-mode' || !e.value || activity.kind !== 'situation') return;
+  workGlow?.remove(); workGlow = null;
+  calm();
+  bus.emit({ type: 'crew', source: 'activity' });
+});
+
 function startSituation() {
+  if (isSafeMode()) { calm(); return; }
   const pool = CATALOG.filter((f) => isUnlocked(f.name, service.xp()));
   if (!pool.length) { calm(); return; }
   const f = pick(pool);

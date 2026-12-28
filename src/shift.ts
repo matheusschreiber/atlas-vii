@@ -19,6 +19,7 @@
 import { bus, el } from './utils';
 import { sfx } from './sfx';
 import { controls } from './widgets';
+import { persist } from './persist';
 import { activeFaults, cancelAllFaults, startFault, type Pattern } from './faults';
 import { RANKS, isUnlocked, listTiles, rankIndex, ribbonsBetween, titleCase, unlocksAt, type Ribbon } from './ranks';
 import { orders } from './orders';
@@ -74,11 +75,7 @@ export const CATALOG: FaultInfo[] = [
     controls.get('btn:ABORT')?.(false);
     controls.get('knob:RF GAIN')?.(80);
   } },
-  { name: 'fuel', label: 'FUEL MISMATCH', code: 'III-3', severity: 'caution', scramble: () => {
-    controls.get('radio:ROUTE')?.(2);        // AUTO
-    controls.get('ign:AUX IGNITION')?.(2);   // ON
-  } },
-  { name: 'collision', label: 'COLLISION', code: 'III-4', severity: 'critical', scramble: () => {
+  { name: 'collision', label: 'COLLISION', code: 'III-3', severity: 'critical', scramble: () => {
     // the radar is left as it is: a dark radar has to be switched on, a running one just carries on
     controls.get('btn:SCAN')?.(false);
     controls.get('btn:AUTOPILOT')?.(true);
@@ -148,6 +145,8 @@ const career: Career = (() => {
   try {
     const saved = JSON.parse(localStorage.getItem(CAREER_KEY) || '{}');
     const c: Career = { ...fresh(), ...saved };
+    // faults since removed from the game (FUEL MISMATCH) leave the log
+    c.faultLog = c.faultLog.filter((f) => CATALOG.some((k) => k.name === f.name));
     // records from before ranks existed: credit past shifts (fault pay ≈ half the score)
     if (saved.xp == null) c.xp = Math.round(c.shiftLog.reduce((s, x) => s + (x.basePay ?? 0), 0) * 2);
     // ranks earned before commissions were kept: on record, undated, already filed
@@ -306,6 +305,7 @@ const WEAR = {
   graceMs: { caution: 15000, critical: 10000 } as Record<Severity, number>,
   perSec: { caution: 0.05, critical: 0.12 } as Record<Severity, number>,
   mistake: { caution: 1, critical: 2.5 } as Record<Severity, number>,
+  strain: { graceMs: 4000, perSec: 0.12 },               // flown way off level (horizon.ts)
   criticalHit: 3,                                        // fault escalates to CRITICAL
   unresolved: { caution: 3, critical: 6 } as Record<Severity, number>,
   rookieScale: 0.5,                                      // first two shifts: half damage
@@ -405,6 +405,27 @@ function trigger(f: FaultInfo) {
   records.push({ name: f.name, severity: f.severity, startedAt: performance.now(), endedAt: null, mistakes: 0, level: 0, mult: 1, peeked: manualOpen, outcome: null });
 }
 
+/* ---- safe mode: nothing breaks while it is on (switch in the TRIGGERS drawer) ---- */
+let safeMode = persist.get<boolean>('safe-mode', false);
+export const isSafeMode = () => safeMode;
+/** On: stand down whatever is burning, off the record, and start no more faults. Off: the next one is a normal gap away. */
+export function setSafeMode(on: boolean) {
+  if (on === safeMode) return;
+  safeMode = on;
+  persist.set('safe-mode', on);
+  if (on) {
+    if (running) records = records.filter((r) => r.outcome !== null);   // called off, not failed
+    cancelAllFaults();
+  } else if (running) {
+    nextAt = performance.now() + gap((performance.now() - startedAt) / SHIFT_MS);
+  }
+  bus.emit({ type: 'safe-mode', source: 'shift', value: on });
+}
+
+/** When she started straining, way off level (horizon.ts); null while she is not. */
+let strainSince: number | null = null;
+bus.on((e) => { if (e.type === 'horizon-strain') strainSince = e.value ? performance.now() : null; });
+
 /** Take hull damage during a shift; at 0% the shift fails. */
 function damage(amount: number, reason: string, fault?: FaultInfo) {
   if (!running || failing || amount <= 0) return;
@@ -425,6 +446,10 @@ function tick() {
     damage(WEAR.perSec[r.severity] * (r.level >= 3 ? 2 : 1) * dt, 'wear');
     if (failing) return;
   }
+  if (strainSince !== null && now - strainSince >= WEAR.strain.graceMs) {
+    damage(WEAR.strain.perSec * dt, 'attitude');
+    if (failing) return;
+  }
   const elapsed = now - startedAt;
   const t = elapsed / SHIFT_MS;
   paintClock(Math.max(0, SHIFT_MS - elapsed));
@@ -436,7 +461,7 @@ function tick() {
     }
     return;
   }
-  if (SHIFT_MS - elapsed < QUIET_END_MS) return;
+  if (SHIFT_MS - elapsed < QUIET_END_MS || safeMode) return;
 
   const live = activeFaults();
   if (live.length === 0 && now >= nextAt) {

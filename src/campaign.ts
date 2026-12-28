@@ -1099,7 +1099,7 @@ const LOCAL_CALL: Partial<Record<RegionId, string[]>> = {
   giant: ['Radiation spike off {name}. Of course it is.', '{name} is cooking us again.'],
   nebula: ['The nebula again: the instruments are wandering.', 'That is {name} playing with the sensors.'],
   relay: ['The mast at {name} is drowning our sensors.', 'Signal noise from the relay. Expected.'],
-  outpost: ['The cold got into the lines. {name} does that.', 'Frozen fuel line. I hate this moon.'],
+  outpost: ['The cold got into the lines. {name} does that.', 'Frozen pressure line. I hate this moon.'],
   station: ['Somebody cut across our bow! Station traffic.', 'Tug on a collision course. Typical {name}.'],
   yard: ['Yard tug drifting into our lane.'],
   fortress: ['They are jamming us from {name}.', 'Gun platform traffic. Keep your head down.'],
