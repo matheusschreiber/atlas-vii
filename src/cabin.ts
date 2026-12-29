@@ -4,8 +4,11 @@
  * shift throws the breaker: an old bulb buzzes and flickers on, then the
  * modules power up one by one. Ending the shift shuts them down again.
  *
- * Training faults (TRIGGERS drawer) power the console up too, and it goes
+ * Training faults (DEV CONTROLS drawer) power the console up too, and it goes
  * dark again a little after the last one is over.
+ *
+ * The CREW WATCH screen, the RADIO LOG, the HORIZON and the FUEL gauge are on the emergency bus and
+ * keep working.
  *
  * In the dark every on/off control is off too: ignition keys at OFF,
  * latching keys released, subsystem switches down, screens unpowered. Their

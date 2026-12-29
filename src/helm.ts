@@ -10,7 +10,7 @@ import { sfx } from './sfx';
 import { readConsole, restoreControls, setConsole, shutDownConsole, type ConsoleState } from './cabin';
 import { persist } from './persist';
 import { isFaultActive } from './faults';
-import { FLIGHT_ICONS } from './icons';
+import { FLIGHT_ICONS, KEY_ICONS } from './icons';
 import { canDelegate, canFly, completeManeuver, delegateManeuver, helmState, helmsman } from './campaign';
 import { MANEUVER_STEPS, abortManeuver, currentManeuver, startManeuver, type Maneuver } from './maneuver';
 import { planet } from './sector';
@@ -105,11 +105,14 @@ export function initHelm() {
   tab.addEventListener('click', () => { sfx.tick(); setOpen(!open); paint(); });
   window.addEventListener('keydown', (e) => { if (e.key === 'Escape' && open) setOpen(false); });
 
-  const button = (cls: string, title: string, sub: string, go: () => void, disabled = false) => {
-    const b = el('button', { class: `ct-btn ${cls}`, type: 'button', disabled }, [
-      el('span', { class: 'ct-btn-t', textContent: title }),
-      el('span', { class: 'ct-btn-s', textContent: sub }),
-    ]);
+  /** A console key: a small lit window with its icon, then what it does. `go` is the green one, the rest are plain. */
+  const button = (cls: 'go' | 'crew' | 'stop', icon: string, title: string, sub: string, go: () => void, disabled = false) => {
+    const lit = el('span', { class: 'hm-key-icon' });
+    lit.innerHTML = icon;
+    const b = el('button', { class: `hm-key ${cls}`, type: 'button', disabled }, [lit, el('span', { class: 'hm-key-text' }, [
+      el('span', { class: 'hm-key-t', textContent: title }),
+      el('span', { class: 'hm-key-s', textContent: sub }),
+    ])]);
     b.addEventListener('click', go);
     return b;
   };
@@ -178,7 +181,7 @@ export function initHelm() {
         lamps,
         ...(flying.training ? [el('p', { class: 'hm-text', textContent: `Nothing moves on the chart. ${flying.mistakes} ${flying.mistakes === 1 ? 'mistake' : 'mistakes'} so far.` })] : []),
         ...(flying.left.length ? [el('p', { class: 'hm-text' }, [el('span', { textContent: 'Still on: ' }), el('b', { textContent: flying.left.join(' · ') })])] : []),
-        button('plain', 'CALL OFF', 'start again when ready', () => { sfx.tick(); abortManeuver(); }),
+        button('stop', KEY_ICONS.stop, 'CALL OFF', 'start again when ready', () => { sfx.tick(); abortManeuver(); }),
       );
     } else if (due?.crew) {
       panel.replaceChildren(
@@ -188,13 +191,13 @@ export function initHelm() {
       );
     } else if (due) {
       const blocked = due.adrift ? 'engines dead: wait for them' : isFaultActive() ? 'clear the fault first' : '';
-      const go = button('wave', `START ${NAME[kind]}`, blocked || (kind === 'takeoff' ? 'the journey begins once you are up' : 'the journey ends once you are down'),
+      const go = button('go', FLIGHT_ICONS[kind === 'takeoff' ? 'LAUNCH' : 'LANDING'], `START ${NAME[kind]}`, blocked || (kind === 'takeoff' ? 'the journey begins once you are up' : 'the journey ends once you are down'),
         () => { closeDrawers(); setOpen(false); flyManeuver(kind); }, Boolean(blocked));
       panel.replaceChildren(
         head(kind),
         screen(kind, 0, kind === 'takeoff' ? 'IN PORT' : 'HOLDING OFF THE PORT', kind === 'takeoff' ? 'READY TO LEAVE' : 'READY TO LAND', due),
         go,
-        ...(canDelegate() ? [button('plain', 'DELEGATE', blocked || (helmsman() ? `${helmsman()} flies it, in under 5 s` : 'nobody is awake to fly it'),
+        ...(canDelegate() ? [button('crew', KEY_ICONS.crew, 'DELEGATE', blocked || (helmsman() ? `${helmsman()} flies it, in under 5 s` : 'no Chief or above is awake to fly it'),
           () => { sfx.tick(); delegateManeuver(); }, Boolean(blocked) || !helmsman())] : []),
       );
     } else if (result) {

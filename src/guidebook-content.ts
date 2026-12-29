@@ -24,7 +24,7 @@ export type TracePattern =
 
 export type Figure =
   | { kind: 'trace'; pattern: TracePattern; caption: string }
-  | { kind: 'gauge'; label: string; value: number; redline: number; caption: string; max?: number }
+  | { kind: 'gauge'; label: string; value: number; redline: number; caption: string; max?: number; below?: boolean /* red under the redline */ }
   | { kind: 'radar'; contacts: { angle: number; range: number; lit?: boolean; hostile?: boolean }[]; caption: string }
   | { kind: 'leds'; leds: { label: string; color: 'red' | 'amber' | 'green' | 'blue'; blink?: 'slow' | 'fast' }[]; caption: string }
   | { kind: 'horizon'; views: { label: string; pitch: number; bank: number }[]; caption: string }
@@ -99,7 +99,9 @@ export const chapters: Chapter[] = [
           'She never holds her trim. Nose and wings *drift* slowly off level, then change direction. No lever setting stays right for long. In port she sits level.',
           'The *HORIZON* lamp in the STATUS module watches it for you: green is level, *amber* is off level, *red* is far off. On red a low two-note *alarm* sounds and a red light pulses round the {HORIZON} until you trim her; the *CREW WATCH* screen warns you too.',
           'Past about *15°* of nose or *24°* of bank she *strains*: the alarm doubles, the crew shout, and after *4 s* on shift the hull wears about *7 %* a minute. While a fault runs, the strain costs nothing.',
-          '*Safe mode* (Triggers tab) stops the drift. *MISALIGN HORIZON*, in the same tab, throws her off level for practice.',
+          'It works *off shift* too: the crew keeps her level. She goes back to your levers when your shift starts.',
+          '[AUTOPILOT] holds her level for you, but burns more *fuel* (I-5). When you release it she goes back to where the levers point. Without fuel she tumbles, and no lever will stop it.',
+          '*Safe mode* (Dev Controls tab) stops the drift. *MISALIGN HORIZON*, in the same tab, throws her off level for practice.',
         ],
         figure: {
           kind: 'horizon',
@@ -144,9 +146,23 @@ export const chapters: Chapter[] = [
         id: 'gauge-fuel',
         code: 'I-5',
         title: 'Fuel Reserve',
+        heading: 'Reading',
         symptoms: [
-          'The {FUEL} gauge drains in proportion to thrust. The red zone starts at *20 %*.',
+          'The {FUEL} gauge shows what is left in the tank. Only *sailing* burns it: every watch of lane takes *30 %*, on your shift or the crew’s. In port it holds still. The gauge reads on when you are off shift. The red zone starts at *20 %*.',
+          'The *START PLOTTED JOURNEY* button on the NAV chart shows what the trip needs and what you have. It turns *red* when the tank will not get you there.',
+          '[AUTOPILOT] keeps the {HORIZON} level by itself, whatever the levers say, but burns *half as much again*: *45 %* a watch. It only counts while it is engaged.',
+          'If the fuel will not last to port, the crew warn you and the *CREW WATCH* screen reads *FUEL SHORT*. Releasing [AUTOPILOT] may be enough.',
+          'The *FUEL* lamp in the STATUS module: *green* is fine, *amber* (LOW) is in the red zone or not enough to reach port, *red* (EMPTY) is a dry tank.',
         ],
+        figure: { kind: 'gauge', label: 'FUEL', value: 14, redline: 20, below: true, caption: 'Fig. 2a: In the red. One more watch is out of reach.' },
+        steps: [
+          'In port, open NAV and find the *FUEL DEPOT* on the port card. That is the only place to buy it.',
+          'Plot your course first: *ENOUGH FOR* buys what the trip takes by hand and *5 %* to spare. *FILL UP* buys a full tank.',
+          'Compare prices. Fuel is cheap where it is *made here* on the market board, dear where it is *wanted*.',
+          'Engage [AUTOPILOT] only with fuel to spare. It is worth it when a fault needs both hands.',
+          'No money and nothing to sell? The *FUEL STILL* in the *REPAIRS* drawer makes fuel for free, but very slowly (III-3).',
+        ],
+        never: 'Never leave port on less than the button asks for.',
       },
       {
         id: 'gauge-radar',
@@ -288,7 +304,7 @@ export const chapters: Chapter[] = [
         title: 'Takeoff & Landing',
         heading: 'When',
         symptoms: [
-          'Not a fault: these two begin and end every journey. You fly them from *Chief*; below that a crew member does it in under *5 s*. From *Officer* you can also *DELEGATE* one to them.',
+          'Not a fault: these two begin and end every journey. You fly them from *Chief*; below that *Captain Holt* or *Chief Ríos* does it in under *5 s*, or a harbour pilot if both are asleep. From *Officer* you can also *DELEGATE* one to them.',
           'Press *START PLOTTED JOURNEY* on the NAV chart and a *TAKEOFF* tab lights up on the right edge. The journey begins once she is up.',
           'At *100 %* she holds off the planet and the tab reads *LANDING*. The journey ends once she is down.',
         ],
@@ -504,7 +520,7 @@ export const chapters: Chapter[] = [
           '*Faults left burning.* Anything still open when the shift ends costs *3 %* (caution) or *6 %* (critical).',
           '*Flying way off level.* See *I-2*: about *7 %* a minute until the wings are back near the line.',
           'Your first two shifts are a grace period: all hull damage is *halved*.',
-          'Training runs from the Triggers tab never touch the hull.',
+          'Training runs from the Dev Controls tab never touch the hull.',
         ],
         never: 'Do not stand down early to dodge a fault. It still burns, still costs hull, and early shifts get no repairs.',
       },
@@ -519,6 +535,7 @@ export const chapters: Chapter[] = [
           'Between shifts, patch the hull yourself: open the *REPAIRS* drawer on the right edge (key *R*). Jobs take turns, a *weld* then a *bolt-down*. Each uses parts, *$12*, paid when the work starts. A perfect job restores *4 %*, a rough one less.',
           '*Weld.* Hold the torch on the glowing ring and trace the crack to the cross. Move *steadily*: too slow and the plate burns through, too fast leaves a thin *cold joint*.',
           '*Bolt-down.* Tighten the patch bolts in their stamped order, *1 to 8*. Hold a bolt to ratchet it and let go inside the green band on the torque gauge. Past the band the thread strips. A bolt out of order warps the patch.',
+          '*Fuel still.* It opens in port, only when the tank will not reach the nearest planet and you cannot pay for the rest. Move left and right to set the *mix*, hold to feed the *flame*, and stay in the wandering green spot: fuel drips only there. Too hot and it *boils over*. A batch takes *75 seconds* and makes *5 %* of the tank at best.',
           'The hull never goes above *100 %*. The shift report shows the damage taken and the hull before and after repairs.',
         ],
         never: 'Repair crews stand down while a shift runs. The REPAIRS drawer is locked on shift.',
@@ -565,7 +582,7 @@ export const chapters: Chapter[] = [
           'A clean streak multiplies the score, up to *2×*. One mistake breaks the streak.',
           'Clear a fault *from memory*, without opening this manual while it runs, and it scores a quarter more.',
           'A failed shift (hull breach) banks only *half* its points. Unsolved faults score nothing.',
-          'Training runs from the Triggers tab score no points. *END TRIGGER*, in place of *START SHIFT*, stops one.',
+          'Training runs from the Dev Controls tab score no points. *END TRIGGER*, in place of *START SHIFT*, stops one.',
         ],
         note: 'Your points and the bar to your next rank are shown on the shift report and on the first page of the Stats book.',
       },
@@ -578,8 +595,8 @@ export const chapters: Chapter[] = [
           'A *Cadet* is cleared for one fault, the *Sawtooth* (II-1), and only for the panels it needs: {SIGNAL TRACE}, *CREW WATCH*, *THROTTLES* and *MASTER*.',
           'Every other console section is bolted shut behind a *RESTRICTED* plate that names the rank it needs.',
           'On promotion the bolts come out and the plates drop away. The newly cleared faults can occur from the next shift.',
-          'From *Chief* the takeoffs and landings (II-5) are yours to fly, and from *Officer* you may delegate them.',
-          'In the Triggers tab, faults above your clearance are padlocked.',
+          'From *Chief* the takeoffs and landings (II-5) are yours to fly, and from *Officer* you may delegate them. The crew need the rank too: *Captain Holt* or *Chief Ríos* flies, never Operator Okafor.',
+          'In the Dev Controls tab, faults above your clearance are padlocked.',
         ],
         never: 'Do not study only the faults you have already met. Read the entries for your next rank *before* the promotion.',
       },
@@ -715,6 +732,7 @@ export const chapters: Chapter[] = [
         symptoms: [
           'In port, click a neighbouring planet on the chart (or pick a lane under *LANES OUT*) to plot the next lane. The number on a lane is how many watches it takes.',
           'Then press *START PLOTTED JOURNEY* on the chart. The journey begins with the *takeoff* and ends with the *landing* (II-5): you fly them from *Chief*, the crew does below that. On your shift she sails at full speed: a full watch moves the ship *1* watch along, a clean one *1¼*, standing down early the share served, a failed one nothing.',
+          'Every watch of lane burns *30 %* of the tank. The button shows what the trip needs; buy fuel at the *FUEL DEPOT* before you leave (I-5).',
           'Off shift the crew keeps her sailing at a *third* of your pace (one watch of lane every 15 minutes at the console). At *100 %* she holds off the planet until she is landed. They never leave on their own: leaving port is always your order.',
           'Under way, between shifts, *COME ABOUT* turns the ship back.',
         ],
@@ -815,13 +833,13 @@ export const chapters: Chapter[] = [
     tint: '#33506e',
     intro: 'A short description of each major control on the console. If you are unsure what something does, *do not press it to find out*.',
     glossary: [
-      { name: 'MAIN', kind: 'lever', text: 'Primary throttle. Drives thrust, heat and fuel burn, and raises the nose.' },
+      { name: 'MAIN', kind: 'lever', text: 'Primary throttle. Drives thrust and heat, and raises the nose.' },
       { name: 'AUX', kind: 'lever', text: 'Auxiliary lift. Counteracts pressure bleed. Banks the ship right.' },
       { name: 'RCS', kind: 'lever', text: 'Reaction control thrusters. Steady the ship after a hull strike, and lower the nose.' },
       { name: 'MIX', kind: 'lever', text: 'Fuel/oxidiser ratio. High mix means more pressure. Above 50 banks the ship left, below 50 right.' },
       { name: 'BOOST', kind: 'button', text: 'Momentary surge. Hold to fire. Generates heavy heat.' },
       { name: 'ABORT', kind: 'button', text: 'Latching. Seals the bulkheads and halts non-essential systems.' },
-      { name: 'AUTOPILOT', kind: 'button', text: 'Latching. Holds current attitude and dampens trace noise.' },
+      { name: 'AUTOPILOT', kind: 'button', text: 'Latching. Keeps the horizon level by itself and dampens trace noise. Burns fuel half as fast again (I-5).' },
       { name: 'SHIELDS', kind: 'switch', text: 'Deflector field. Some shifts it shares the core coolant loop (see the Watch Orders).' },
       { name: 'GRAV GEN', kind: 'switch', text: 'Gravity generator. Cycling it resets resonant loads.' },
       { name: 'FINE TUNE', kind: 'knob', text: 'Phase trim. Used to cancel oscillations.' },

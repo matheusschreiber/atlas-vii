@@ -3491,7 +3491,7 @@ body {
 .spot-tag.below { bottom: auto; top: calc(100% + 8px); }
 
 /* =====================================================================
-   SIDE DRAWERS — left-edge pull-out trays (TRIGGERS above the manual's tab,
+   SIDE DRAWERS — left-edge pull-out trays (DEV CONTROLS above the manual's tab,
    STATS below it). They share the manual's handle styling.
    ===================================================================== */
 .side-drawer {
@@ -3555,13 +3555,19 @@ body {
 .side-drawer.stats .side-handle { top: calc(56% + 90px); }                                   /* just below it */
 .side-drawer.open .side-handle .guide-handle-label { color: #9fb0a8; text-shadow: none; }
 
-/* TRIGGERS: the training fault list */
+/* DEV CONTROLS: the training fault list */
 .trig-group { display: flex; flex-direction: column; gap: 3px; padding: 6px; border: 1px solid #070909; border-radius: 3px; background: linear-gradient(180deg, #2d3638, #151b1d 60%, #0d1213); box-shadow: inset 0 1px #6b7675; }
 .trig-group-head { display: flex; align-items: baseline; justify-content: space-between; gap: 8px; padding: 2px 6px 6px; margin-bottom: 2px; border-bottom: 1px solid rgba(255, 255, 255, 0.08); font-family: var(--font-mono); }
 .trig-group-title { font-size: 11px; letter-spacing: 2px; color: #f0a08a; }
 .trig-group-cap { font-size: 8px; letter-spacing: 0.5px; color: #7d8882; text-align: right; }
 .trig-lock { display: none; }
-.shift-running .trig-group, .safe-mode .trig-group { opacity: 0.35; pointer-events: none; filter: grayscale(0.6); }
+.trig-money { display: flex; align-items: center; gap: 6px; padding: 6px 8px; font-family: var(--font-mono); }
+.tm-balance { flex: 1; min-width: 0; font-size: 13px; color: var(--tube-amber); text-shadow: 0 0 6px rgba(255, 143, 31, 0.45); }
+.tm-key { padding: 5px 7px; border: 1px solid #050707; border-radius: 3px; background: linear-gradient(180deg, #4d5759, #262e31); box-shadow: inset 0 1px #a2aca7; color: #e8dcc0; font-family: inherit; font-size: 10px; cursor: pointer; }
+.tm-key:hover:not(:disabled) { filter: brightness(1.15); }
+.tm-key:active:not(:disabled) { transform: translateY(1px); }
+.tm-key:disabled { opacity: 0.4; cursor: default; }
+.shift-running .trig-group:not(.live), .safe-mode .trig-group:not(.live) { opacity: 0.35; pointer-events: none; filter: grayscale(0.6); }
 .shift-running .trig-lock {
   display: block;
   align-self: center;
@@ -4729,7 +4735,7 @@ body.blackout #app { animation: bo-die 3.6s ease-in forwards; }
   background: none;
   visibility: visible;
 }
-.tile.powered-off .gauge-readout { color: #6b6457 !important; }   /* a dead module does not respond */
+.tile.powered-off .gauge:not(.always) .gauge-readout { color: #6b6457 !important; }   /* a dead module does not respond */
 .tile.powering-on .tile-power { animation: module-on 0.7s steps(1, end) forwards; }
 @keyframes module-on {
   0% { opacity: 1; }
@@ -5858,6 +5864,7 @@ body:not(.cabin-dark) .crew-ghost.working { display: none; }
 /* REPAIRS: whose hull the work goes into */
 .rp-targets { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; }
 .rp-target { padding: 3px 9px; border: 1px solid #050707; border-radius: 2px; background: linear-gradient(180deg, #3a4446, #1d2427); box-shadow: inset 0 1px #6b7675; color: #9fb0a8; font-family: var(--font-mono); font-size: 9px; letter-spacing: 1.5px; cursor: pointer; }
+.rp-target.still:not(.on) { color: #7fe0a8; box-shadow: inset 0 1px #6b7675, 0 0 0 1px rgba(127, 224, 168, 0.5); }
 .rp-target.on { color: #120604; background: #ffd27a; box-shadow: 0 0 8px rgba(255, 210, 122, 0.5); }
 .rp-target:disabled:not(.on) { opacity: 0.4; cursor: default; }
 
@@ -6847,19 +6854,19 @@ body:not(.cabin-dark) .crew-ghost.working { display: none; }
 .ws-voyage[data-mode='port'] .wsv-ship { display: none; }
 @keyframes wsv-pulse { 50% { opacity: 0.45; } }
 .wsv-info { margin-top: 3px; font-size: 8px; letter-spacing: 1.5px; color: rgba(var(--vg), 0.75); text-align: center; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-/* far off level (horizon.ts): the warning covers the whole box, at the box's own height, pulsing with the alarm */
-.watch-screen[data-horizon] .ws-voyage { --vg: 255, 106, 74; position: relative; opacity: 1; border-color: rgb(var(--vg)); }
-.watch-screen[data-horizon] .wsv-route { visibility: hidden; margin-bottom: calc(3px + 8px * 1.2); }
-.watch-screen[data-horizon] .wsv-info::before { content: ''; position: absolute; inset: 0; z-index: -1; background: rgb(var(--vg)); }
-.watch-screen[data-horizon] .wsv-info {
+/* far off level (horizon.ts) or out of fuel: the warning covers the whole box, at the box's own height, pulsing with the alarm */
+.watch-screen[data-warning] .ws-voyage { --vg: 255, 106, 74; position: relative; opacity: 1; border-color: rgb(var(--vg)); }
+.watch-screen[data-warning] .wsv-route { visibility: hidden; margin-bottom: calc(3px + 8px * 1.2); }
+.watch-screen[data-warning] .wsv-info::before { content: ''; position: absolute; inset: 0; z-index: -1; background: rgb(var(--vg)); }
+.watch-screen[data-warning] .wsv-info {
   position: absolute; inset: 0; z-index: 0; margin: 0; display: grid; place-items: center;
   color: #1a0502; border-radius: 2px; font-size: 13px; font-weight: 700; letter-spacing: 0.5px; text-shadow: none;
 }
-.watch-screen[data-layout='wide'][data-horizon] .wsv-info { font-size: 18px; letter-spacing: 3px; }
-.watch-screen[data-horizon] .wsv-info::before { animation: ws-horizon 1.6s ease-in-out infinite; }
-.watch-screen[data-horizon='strain'] .wsv-info::before { animation-duration: 0.8s; }
+.watch-screen[data-layout='wide'][data-warning] .wsv-info { font-size: 18px; letter-spacing: 3px; }
+.watch-screen[data-warning] .wsv-info::before { animation: ws-horizon 1.6s ease-in-out infinite; }
+.watch-screen[data-warning='strain'] .wsv-info::before { animation-duration: 0.8s; }
 @keyframes ws-horizon { 50% { opacity: 0.65; } }
-@media (prefers-reduced-motion: reduce) { .watch-screen[data-horizon] .wsv-info::before { animation: none; } }
+@media (prefers-reduced-motion: reduce) { .watch-screen[data-warning] .wsv-info::before { animation: none; } }
 .watch-screen[data-layout='wide'] .ws-voyage { grid-area: voyage; margin: 3px 0 0; padding: 3px 7px 2px; }
 
 /* CREW tab: who takes the watch next */
@@ -7199,16 +7206,58 @@ body {
 .hm-steps .now { background: #ffd166; box-shadow: 0 0 7px rgba(255, 209, 102, 0.6); }
 .hm-text { margin: 0; padding: 0 2px; font-size: 11px; line-height: 1.5; color: #aeb8b1; }
 .hm-text b { color: #ffd166; font-weight: 600; }
-.helm-panel .ct-btn-s { font-size: 9.5px; }
-.helm-panel .ct-btn.wave { color: #08170d; background: linear-gradient(180deg, #7fdc9b, #37995a); }
-.helm-panel .ct-btn.plain { padding: 7px 6px 6px; }
-.helm-panel .ct-btn.plain .ct-btn-t { font-size: 11px; }
-.ct-btn.plain { color: #d8dccf; background: linear-gradient(180deg, #4a5352, #2a3132); }
+/* its keys: dark metal like the rest of the console, with the light in the icon's window and the lettering */
+.hm-key {
+  --k: 201, 210, 200;
+  display: flex; align-items: center; gap: 12px; width: 100%; padding: 7px 12px 7px 8px; text-align: left; cursor: pointer;
+  border: 1px solid #050707; border-radius: 5px; font-family: var(--font-mono); color: rgb(var(--k));
+  background: linear-gradient(180deg, #39444a, #262f32 55%, #1d2527);
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.2), 0 2px 0 #0a0d0e, 0 4px 8px rgba(0, 0, 0, 0.45);
+  transition: transform 0.06s, box-shadow 0.06s, filter 0.15s;
+}
+.hm-key.go { --k: 126, 232, 176; padding-block: 9px; background: linear-gradient(180deg, #2c4a3d, #1b3229 55%, #14261f); box-shadow: inset 0 1px 0 rgba(170, 255, 210, 0.28), inset 0 0 0 1px rgba(var(--k), 0.28), 0 2px 0 #0a0d0e, 0 4px 8px rgba(0, 0, 0, 0.45); }
+.hm-key-icon {
+  flex: none; display: grid; place-items: center; width: 28px; height: 28px; border: 1px solid #050707; border-radius: 4px;
+  background: #0b1112; box-shadow: inset 0 2px 4px #000, 0 1px 0 rgba(255, 255, 255, 0.12);
+}
+.hm-key-icon svg { width: 16px; height: 16px; stroke-width: 2; }
+.hm-key.go .hm-key-icon { width: 34px; height: 34px; background: radial-gradient(circle at 50% 40%, #1f4a36, #07100e 90%); }
+.hm-key.go .hm-key-icon svg { width: 20px; height: 20px; filter: drop-shadow(0 0 4px rgba(var(--k), 0.8)); }
+.hm-key.stop .hm-key-icon { color: #ff8c72; }
+.hm-key-text { display: flex; flex-direction: column; gap: 3px; min-width: 0; }
+.hm-key-t { font-size: 12px; font-weight: 700; letter-spacing: 1.5px; }
+.hm-key.go .hm-key-t { font-size: 14px; color: #d9ffe9; text-shadow: 0 0 8px rgba(var(--k), 0.55); }
+.hm-key-s { font-size: 10px; line-height: 1.35; color: #a3afa8; }
+.hm-key.go .hm-key-s { color: #a5cdb8; }
+.hm-key:hover:not(:disabled) { filter: brightness(1.18); }
+.hm-key:active:not(:disabled) { transform: translateY(2px); box-shadow: inset 0 2px 4px rgba(0, 0, 0, 0.5), 0 0 0 #0a0d0e; }
+.hm-key:focus-visible { outline: 2px solid rgb(var(--k)); outline-offset: 2px; }
+.hm-key:disabled { filter: grayscale(0.8) brightness(0.7); cursor: not-allowed; }
 .nv-depart.waiting { background: linear-gradient(180deg, #ffe0a0, #d9a441); }
 /* in port, still on watch: a notice in the button's place, and one across the port card */
 .nv-depart.closed { cursor: default; filter: none; transform: none; color: #ffe0a0; background: linear-gradient(180deg, #3a3524, #1f1c12); border-color: #d9a441; box-shadow: 0 6px 14px rgba(0, 0, 0, 0.6); }
 .nv-port-wait { display: flex; flex-direction: column; gap: 4px; padding: 11px 14px; border: 1px solid rgba(217, 164, 65, 0.6); border-radius: 3px; background: rgba(217, 164, 65, 0.12); font-size: 11px; line-height: 1.45; color: #d8ccb0; }
 .nv-port-wait b { font-size: 13px; color: #ffd98a; }
+
+/* ---- FUEL ------------------------------------------------------------------------------- */
+.nv-depart:disabled { cursor: not-allowed; }
+.nv-depart-fuel { font-weight: 700; opacity: 1; }
+.nv-fuel { display: flex; align-items: center; gap: 8px; }
+.nv-fuel .nv-ico { flex: none; width: 15px; height: 15px; color: #ff9a3c; }
+.nv-fuel-bar { position: relative; flex: 1; min-width: 60px; height: 9px; border: 1px solid #000; border-radius: 2px; background: #0a0d0c; box-shadow: inset 0 2px 3px #000; }
+.nv-fuel-fill { display: block; height: 100%; border-radius: 1px; background: linear-gradient(180deg, #ffbd73, #d9741c); transition: width 0.4s; }
+.nv-fuel-bar.low .nv-fuel-fill { background: linear-gradient(180deg, #ff8c72, #b8382a); }
+.nv-fuel-need { position: absolute; top: -3px; bottom: -3px; width: 2px; margin-left: -1px; background: #fff; box-shadow: 0 0 0 1px #000; }
+.nv-fuel-v { font-family: var(--font-mono); font-size: 10px; color: #e8dcc0; white-space: nowrap; }
+.nv-fuel-box .nv-row { display: flex; flex-wrap: wrap; gap: 6px; }
+.nv-drift { fill: none; stroke: #ff7a5c; stroke-width: 1.6; stroke-dasharray: 2 4; stroke-linecap: round; }
+.nv-drift-x { stroke: #ff7a5c; stroke-width: 2; }
+.nv-drift-t { fill: #ff7a5c; font-family: var(--font-mono); font-size: 8px; letter-spacing: 1px; }
+.nv-ship.lost .nv-here { fill: #ff7a5c; }
+/* no fuel: the levers are dead */
+.adrift .lever { filter: grayscale(1) brightness(0.6); }
+.adrift .lever .grip { cursor: not-allowed; }
+.adrift .lever .lever-screen-text { visibility: hidden; }
 .ws-voyage.helm .wsv-info { color: #eafff1; font-weight: 700; }
 .nv-rg-rel { font-family: var(--font-mono); font-size: 8.5px; letter-spacing: 0.5px; color: var(--ink-soft, #7d8882); }
 .nv-rg-rel.up { color: #2f6a44; } .nv-rg-rel.down { color: #9a2a1c; }
@@ -7249,12 +7298,12 @@ body {
 .hz-ship path { fill: none; stroke: #ffab38; stroke-width: 5; stroke-linejoin: round; stroke-linecap: round; }
 .hz-ship path.hz-ship-edge { stroke: rgba(8, 6, 3, 0.8); stroke-width: 8; }
 .hz-ship circle { fill: #ffab38; stroke: rgba(8, 6, 3, 0.8); stroke-width: 1.6; }
-/* the OFF flag shows only while the module has no power */
-.hz-flag { opacity: 0; transition: opacity 0.15s; }
-.hz-flag rect { fill: #b8301f; stroke: #3a0d07; }
-.hz-flag text { fill: #ffe9d6; font: 700 10.5px var(--font-mono); letter-spacing: 1.5px; text-anchor: middle; }
-.tile.powered-off .hz-flag { opacity: 1; }
-.tile.powered-off .hz-lit { opacity: 0.22; }
+/* the HORIZON and the FUEL gauge run off the emergency bus: they read on in the dark (the other gauges do not) */
+.tile[data-tile-id='HORIZON'].powered-off:not(.restricted) .tile-power,
+.tile[data-tile-id='GAUGES'].powered-off:not(.restricted) .tile-power { opacity: 0; }
+.tile[data-tile-id='HORIZON'].powered-off:not(.restricted) .horizon-display,
+.tile.powered-off .gauge.always { filter: brightness(1.3); }
+.tile.powered-off .gauge:not(.always) { filter: brightness(0.75); }
 
 /* ---- STATUS: annunciator lamps, a jewel in a steel bezel over tinted glass ------------------- */
 .status-lamps { display: grid; grid-template-columns: repeat(var(--cols, 4), minmax(0, 1fr)); gap: 6px; }
@@ -7281,6 +7330,8 @@ body {
 .status-lamps .led-cell::after { align-self: start; font-size: 7.5px; line-height: 1; letter-spacing: 1.6px; color: rgb(var(--lc)); text-shadow: 0 0 5px rgba(var(--lc), 0.6); content: 'NORMAL'; }
 .status-lamps .c-amber::after { content: 'CHECK'; }
 .status-lamps .c-red::after { content: 'ALERT'; }
+.status-lamps .fuel-lamp.c-amber::after { content: 'LOW'; }
+.status-lamps .fuel-lamp.c-red::after { content: 'EMPTY'; }
 .tile.powered-off .status-lamps .led-cell { --lc: 90, 100, 97; }
 .tile.powered-off .status-lamps .led-cell::after { visibility: hidden; }
 

@@ -85,7 +85,7 @@ const GRADE_ORDER = ['S', 'A', 'B', 'C', 'D', 'F'];
 /* ---- page 5: the ledger ---------------------------------------------------------- */
 const LEDGER_KIND: Record<LedgerEntry['kind'], string> = {
   buy: 'BOUGHT', sell: 'SOLD', black: 'BLACK MKT', seized: 'SEIZED', fine: 'FINE', tribute: 'TRIBUTE',
-  colonize: 'FLAG', order: 'ORDERS', upgrade: 'UPGRADE', grant: 'GRANT',
+  colonize: 'FLAG', order: 'ORDERS', upgrade: 'UPGRADE', fuel: 'FUEL', grant: 'GRANT',
 };
 function ledgerPage(): HTMLElement[] {
   const list = campaign.ledger();
@@ -171,7 +171,7 @@ function summary(shifts: readonly ShiftLog[], faults: readonly FaultLog[]): HTML
     if (tough.errs > 0) remarks.push(`Toughest so far: ${tough.f.label.toLowerCase()}, ${tough.errs.toFixed(1)} errors on average.`);
     const fast = seen.filter((r) => r.best).sort((a, b) => a.best!.ms - b.best!.ms)[0];
     if (fast) remarks.push(`Quickest fix: ${fast.f.label.toLowerCase()} in ${secs(fast.best!.ms)}.`);
-  } else remarks.push('Nothing logged yet. Start a shift, or practise from the Triggers tab.');
+  } else remarks.push('Nothing logged yet. Start a shift, or practise from the Dev Controls tab.');
   const next = RANKS[service.rank() + 1];
   if (next) remarks.push(`${(next.xp - service.xp()).toLocaleString('en-US')} more service points to ${titleCase(next.title)}.`);
   out.push(el('div', { class: 'st-remarks' }, remarks.map((r) => el('p', { textContent: r }))));

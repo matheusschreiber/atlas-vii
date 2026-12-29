@@ -4,7 +4,8 @@
  * and where they are heading, and the ATLAS-VII. Used by the NAV drawer and,
  * small and still, by the campaign's ending screen.
  */
-import { campaign, dockedAt, laneRival, shipPosition } from './campaign';
+import { adriftState, campaign, dockedAt, laneRival, shipPosition } from './campaign';
+import { driftTrack } from './adrift';
 import {
   CH, CW, FLEET, LANES, PLANETS, REGIMES, along, laneBetween, laneCurve, lenText, neighbours, qPath, regime, seeded, split,
   type Planet, type PlanetId,
@@ -89,6 +90,7 @@ export function chartSvg(o: ChartOpts = {}): string {
   }
 
   const pos = shipPosition();
+  const lost = adriftState();   // out of fuel: off her lane
   const docked = dockedAt();
   const course = campaign.ship().course;
   const choices = docked ? new Set(neighbours(docked)) : new Set<PlanetId>();
@@ -108,12 +110,14 @@ export function chartSvg(o: ChartOpts = {}): string {
       // measured from where she sailed from (a lane's curve runs one fixed way, whichever way she flies it)
       const t = Math.max(0, Math.min(1, pos.progress / pos.len));
       const [a, b] = split(laneCurve(pos.from!, pos.to!), t);
-      lanes += `<path d="${qPath(a)}" class="nv-route done"/><path d="${qPath(b)}" class="nv-route ahead next"/>`;
+      lanes += `<path d="${qPath(a)}" class="nv-route done"/>${lost ? '' : `<path d="${qPath(b)}" class="nv-route ahead next"/>`}`;
     }
     // watches on every lane; bright on the ones you could take from here
     const mid = along(c, 0.5);
     lanes += `<text x="${mid.x.toFixed(1)}" y="${(mid.y - 5).toFixed(1)}" text-anchor="middle" class="nv-lane-len${option || mine ? '' : ' dim'}">${lenText(l.len)}w</text>`;
   }
+
+  if (lost) lanes += `<path d="${driftTrack(lost.drift)}" class="nv-drift"/><path d="M${lost.drift.x - 5} ${lost.drift.y - 5}l10 10m0 -10l-10 10" class="nv-drift-x"/><text x="${lost.drift.x.toFixed(1)}" y="${(lost.drift.y - 10).toFixed(1)}" text-anchor="middle" class="nv-drift-t">FUEL OUT</text>`;
 
   // fleets: their lanes, where they are heading, and who they are pressing
   let fleets = '';
@@ -150,15 +154,17 @@ export function chartSvg(o: ChartOpts = {}): string {
     if (pos.at) {
       const P = PLANETS.find((p) => p.id === pos.at)!;
       x = P.x + 30; y = P.y + 22; ang = -30;
+    } else if (lost) {
+      ({ x, y, ang } = lost);
     } else {
       const at = along(laneCurve(pos.from!, pos.to!), Math.min(1, pos.progress / pos.len));
       x = at.x; y = at.y; ang = at.ang;
     }
-    ship = `<g class="nv-ship" data-ship="atlas" data-x="${x.toFixed(1)}" data-y="${y.toFixed(1)}" transform="translate(${x.toFixed(1)} ${y.toFixed(1)})">
+    ship = `<g class="nv-ship${lost ? ' lost' : ''}" data-ship="atlas" data-x="${x.toFixed(1)}" data-y="${y.toFixed(1)}" transform="translate(${x.toFixed(1)} ${y.toFixed(1)})">
       <g ${grow(0, 0)}><circle r="14" class="nv-hit"/>
       <circle r="10" class="nv-pulse"><animate attributeName="r" values="7;22" dur="2s" repeatCount="indefinite"/><animate attributeName="opacity" values="0.9;0" dur="2s" repeatCount="indefinite"/></circle>
       <path d="M9 0L-6 -6L-3 0L-6 6Z" transform="rotate(${ang.toFixed(1)})" class="nv-shipmark"/>
-      <text y="-13" text-anchor="middle" class="nv-here">ATLAS-VII</text></g>
+      <text y="-13" text-anchor="middle" class="nv-here">ATLAS-VII${lost ? ' · ADRIFT' : ''}</text></g>
     </g>`;
   }
 

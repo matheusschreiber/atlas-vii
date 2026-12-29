@@ -8,6 +8,10 @@
  * drifts off (drift.ts) and has to be trimmed again. A small sway rides on top.
  * Left alone she goes from off level (amber lamp) to far off (red lamp and an
  * attitude alarm) to straining: the crew shout and the hull wears (shift.ts).
+ * AUTOPILOT flies her level whatever the levers say, for more fuel (campaign.ts). Out of fuel
+ * she tumbles and nothing can be done about it, so nothing sounds and nothing wears.
+ * Off shift she reads on, on the emergency bus: the crew keeps her level, so nothing drifts,
+ * nothing sounds and nothing wears. What you left her at is waiting when your shift starts.
  * Safe mode holds the drift. Nothing drifts or sounds until the module is unbolted.
  *
  * The moving parts are nested the way the real instrument works:
@@ -24,6 +28,7 @@ import { sfx } from './sfx';
 import { isFaultActive } from './faults';
 import { isSafeMode, service } from './shift';
 import { tileRank } from './ranks';
+import { controls, controlValues, throttles } from './widgets';
 import { LIMIT, createDrift, type Trim } from './drift';
 
 const C = 150;          // centre of the 300 × 300 drawing
@@ -151,7 +156,6 @@ export function horizonSvg(pitch = 0, bank = 0): string {
     </g>
   </g>
 
-  <g class="hz-flag"><rect x="186" y="186" width="38" height="17" rx="1.5"/><text x="205" y="198.6">OFF</text></g>
   <circle cx="${C}" cy="${C}" r="${BALL}" fill="none" stroke="#040606" stroke-width="3"/>
   <path d="M60 118A95 95 0 0 1 226 92Q150 92 60 118z" fill="url(#${uid}Glass)"/>
 </svg>`;
@@ -185,12 +189,13 @@ const ALARM_S = { far: 1.6, strain: 0.8 };
 /** The module is unbolted: the operator can see the horizon, so it may ask for attention. */
 export const horizonCleared = () => service.filedRank() >= tileRank('HORIZON');
 
-/* ---- the training trigger (TRIGGERS drawer): throws her far off level until she is trimmed ---- */
+/* ---- the training trigger (DEV CONTROLS drawer): throws her far off level until she is trimmed ---- */
 let drilling = false;
 export const isHorizonDrill = () => drilling;
 /** Start the drill, or call it off. 'horizon-drill' on the bus says when it starts and ends. */
 export function setHorizonDrill(on: boolean) {
-  if (on === drilling || (on && (isSafeMode() || !horizonCleared()))) return;
+  if (on === drilling || (on && (isSafeMode() || !horizonCleared() || throttles.dead))) return;
+  if (on) controls.get('btn:AUTOPILOT')?.(false);   // or it would trim her for you
   drilling = on;
   bus.emit({ type: 'horizon-drill', source: 'horizon', value: on });
 }
@@ -252,50 +257,68 @@ function fly(root: HTMLElement) {
       } else if (before) { shove = before; before = null; }
     }
     // a fault, a shift or safe mode calls the drill off
-    if (e.type === 'fault-started' || (e.type === 'maneuver' && e.value === 'started') || (e.type === 'shift' && e.value === 'started') || (e.type === 'safe-mode' && e.value)) setHorizonDrill(false);
+    if (e.type === 'fault-started' || (e.type === 'maneuver' && e.value === 'started') || (e.type === 'shift' && e.value === 'started') || (e.type === 'safe-mode' && e.value) || (e.type === 'campaign' && e.source === 'adrift')) setHorizonDrill(false);
   });
 
   let { pitch, bank } = attitude(levers.MAIN, levers.RCS, levers.MIX, levers.AUX);
+  let auto = false;   // the autopilot had her on the last frame
+  let tumble = 0;     // 0 … 1: how far gone she is without fuel
   let still = 1;  // 0 on the ground: no sway
-  let t = 0;      // seconds of powered time: the ball freezes with the power and picks up where it stopped
+  let mine = cabinPower.on ? 1 : 0;   // 1: she answers to your levers and drift; 0: the crew holds her level
+  let t = 0;      // seconds
   let last = 0;
   const frame = (now: number) => {
     requestAnimationFrame(frame);
     const ms = now - last;
     if (ms < 32) return; // ~30 updates a second, like the globe
     last = now;
-    if (!cabinPower.on) { strain(false); alert(''); return; }
     const dt = Math.min(ms, 100) / 1000;
     t += dt;
+    const dark = !cabinPower.on;
     const cleared = horizonCleared();
-    const quiet = isBeingFlown();   // nose up or down is how a takeoff or landing is flown: no alarm
+    const quiet = isBeingFlown() || throttles.dead || dark;   // nose up or down is how a takeoff or landing is flown: no alarm
     // standing in port she is level, whatever the levers say (unless the drill is on)
+    const adrift = throttles.dead;
+    const onAuto = !adrift && Boolean(controlValues.get('btn:AUTOPILOT')?.());
     const down = !drilling && !shove && (onGround() ?? campaign.ship().at !== null);
-    if (down) { if (off.pitch || off.bank) { off = { pitch: 0, bank: 0 }; drift = createDrift(off); } } else if (shove) {
+    mine += ((dark ? 0 : 1) - mine) * (1 - Math.exp(-dt / 0.7));
+    if (dark) { /* the drift waits for you */ } else if (down) { if (off.pitch || off.bank) { off = { pitch: 0, bank: 0 }; drift = createDrift(off); } } else if (shove) {
       const k = 1 - Math.exp(-dt / 0.6);
       off = { pitch: off.pitch + (shove.pitch - off.pitch) * k, bank: off.bank + (shove.bank - off.bank) * k };
       if (Math.abs(shove.pitch - off.pitch) + Math.abs(shove.bank - off.bank) < 0.1) { off = shove; shove = null; drift = createDrift(off); }
-    } else if (cleared && !isSafeMode()) off = drift(dt);
-    if ((sinceSave += dt) > 5 && !drilling && !shove) { sinceSave = 0; persist.set('horizon:drift', off); }
-    const want = down ? { pitch: 0, bank: 0 } : attitude(levers.MAIN, levers.RCS, levers.MIX, levers.AUX);
+    } else if (onAuto) {
+      const k = Math.exp(-dt / 0.7);
+      off = { pitch: off.pitch * k, bank: off.bank * k };
+    } else if (cleared && !isSafeMode() && !adrift) {
+      if (auto) drift = createDrift(off);   // handed back: she starts to wander from here
+      off = drift(dt);
+    }
+    if (!dark) auto = onAuto;
+    if (!dark && (sinceSave += dt) > 5 && !drilling && !shove) { sinceSave = 0; persist.set('horizon:drift', off); }
+    const want = down || onAuto ? { pitch: 0, bank: 0 } : attitude(levers.MAIN, levers.RCS, levers.MIX, levers.AUX);
     still += ((down ? 0 : 1) - still) * (1 - Math.exp(-dt / 0.7));
     const ease = 1 - Math.exp(-dt / 0.7);
     pitch += (want.pitch - pitch) * ease;
     bank += (want.bank - bank) * ease;
-    const next = offLevel(pitch + off.pitch, bank + off.bank, level);
-    if (next !== level) { level = next; bus.emit({ type: 'horizon-level', source: 'horizon', value: level }); }
+    tumble += ((adrift ? 1 : 0) - tumble) * (1 - Math.exp(-dt / 2.5));
+    const next = adrift ? 3 : offLevel(pitch + off.pitch, bank + off.bank, level);
+    if (!dark && next !== level) { level = next; bus.emit({ type: 'horizon-level', source: 'horizon', value: level }); }
     // trimmed back to level: the drill is done, and the drift she was trimmed against stays
-    if (drilling && !shove && level === 0) { before = null; setHorizonDrill(false); sfx.resolved(false); }
+    if (!dark && drilling && !shove && level === 0) { before = null; setHorizonDrill(false); sfx.resolved(false); }
     alert(!cleared || quiet || level < 2 ? '' : level === 3 ? 'strain' : 'far');
     // far off: the attitude alarm, twice as often once she strains
     if (level < 2 || !cleared || quiet) alarmIn = 0;
     else if ((alarmIn -= dt) <= 0) { alarmIn = level === 3 ? ALARM_S.strain : ALARM_S.far; sfx.attitude(level === 3); }
     // during a fault the procedure decides where the levers go, so she is not punished for them
     strain(level === 3 && cleared && !quiet && !isSafeMode() && !isFaultActive());
-    const sway = still * wander * (2.4 * Math.sin(t * 0.43) + 1.3 * Math.sin(t * 0.97) + 0.3 * Math.sin(t * 2.9));
-    const nod = still * wander * (1.5 * Math.sin(t * 0.31) + 0.8 * Math.sin(t * 0.79) + 0.18 * Math.sin(t * 3.7));
-    roll.setAttribute('transform', rollTo(bank + off.bank + sway));
-    slides.forEach((g) => g.setAttribute('transform', pitchTo(pitch + off.pitch + nod)));
+    // out of fuel: long, lurching rolls that never settle
+    const calm = wander ? 1 : 0.3;
+    const lurch = tumble * calm * (62 * Math.sin(t * 0.41) + 34 * Math.sin(t * 1.13 + 1) + 9 * Math.sin(t * 2.7));
+    const pitching = tumble * calm * (17 * Math.sin(t * 0.57 + 2) + 11 * Math.sin(t * 1.31) + 3 * Math.sin(t * 3.3));
+    const sway = lurch + still * wander * (2.4 * Math.sin(t * 0.43) + 1.3 * Math.sin(t * 0.97) + 0.3 * Math.sin(t * 2.9));
+    const nod = pitching + still * wander * (1.5 * Math.sin(t * 0.31) + 0.8 * Math.sin(t * 0.79) + 0.18 * Math.sin(t * 3.7));
+    roll.setAttribute('transform', rollTo((bank + off.bank) * mine + sway));
+    slides.forEach((g) => g.setAttribute('transform', pitchTo((pitch + off.pitch) * mine + nod)));
   };
   requestAnimationFrame(frame);
 }

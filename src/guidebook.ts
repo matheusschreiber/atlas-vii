@@ -135,7 +135,7 @@ function traceFigure(pattern: TracePattern): string {
 }
 
 /** Engraved-plate style gauge: ink on parchment, red arc hatched. */
-function gaugeFigure(label: string, value: number, redline: number, max = 100): string {
+function gaugeFigure(label: string, value: number, redline: number, max = 100, below = false): string {
   const cx = 100, cy = 92, r = 70;
   const polar = (v: number, rr: number) => {
     const a = Math.PI + (v / max) * Math.PI;
@@ -148,10 +148,10 @@ function gaugeFigure(label: string, value: number, redline: number, max = 100): 
     const [x2, y2] = polar(v, i % 5 === 0 ? r - 12 : r - 7);
     ticks.push(`<line x1="${x1}" y1="${y1}" x2="${x2}" y2="${y2}" class="${i % 5 === 0 ? 'maj' : ''}"/>`);
   }
-  const [rx1, ry1] = polar(redline, r + 6);
-  const [rx2, ry2] = polar(max, r + 6);
+  const [rx1, ry1] = polar(below ? 0 : redline, r + 6);
+  const [rx2, ry2] = polar(below ? redline : max, r + 6);
   const [nx, ny] = polar(value, r - 16);
-  const danger = value >= redline;
+  const danger = below ? value <= redline : value >= redline;
   return `
     <svg viewBox="0 0 200 116" class="g-gauge ${danger ? 'danger' : ''}" aria-hidden="true">
       <path class="g-gauge-face" d="M${cx - r - 10} ${cy} A ${r + 10} ${r + 10} 0 0 1 ${cx + r + 10} ${cy} Z"/>
@@ -327,7 +327,7 @@ function ranksFigure(): string {
 function renderFigure(f: Figure): string {
   let art = '';
   if (f.kind === 'trace') art = traceFigure(f.pattern);
-  else if (f.kind === 'gauge') art = gaugeFigure(f.label, f.value, f.redline, f.max);
+  else if (f.kind === 'gauge') art = gaugeFigure(f.label, f.value, f.redline, f.max, f.below);
   else if (f.kind === 'radar') art = radarFigure(f.contacts);
   else if (f.kind === 'horizon') art = `<div class="g-photo g-horizon-card">${f.views.map((v) => `<span class="g-horizon">${horizonSvg(v.pitch, v.bank)}<b>${esc(v.label)}</b></span>`).join('')}</div>`;
   else if (f.kind === 'receiver') art = receiverFigure(f.mhz, f.signal);

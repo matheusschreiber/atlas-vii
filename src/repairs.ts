@@ -6,6 +6,9 @@
  * own file (repair-*.ts) and scores a quality from 0 to 1, which restores
  * hull in proportion. Each job uses up parts (credits), paid when the work
  * starts. Locked while a shift runs.
+ *
+ * Stranded in port with no fuel and no money, there is one more place to work: the FUEL STILL
+ * (repair-still.ts), which makes fuel for nothing but time.
  */
 import { bus, el } from './utils';
 import { sfx } from './sfx';
@@ -14,6 +17,8 @@ import { formatCredits, hull, isShiftRunning, wallet } from './shift';
 import { H, MAX_RESTORE, W, plateTexture, rand, type Input, type Job, type JobCtx, type JobFactory } from './repair-common';
 import { weldJob } from './repair-weld';
 import { boltJob } from './repair-bolts';
+import { BATCH_FUEL, stillJob } from './repair-still';
+import { brewFuel, dockedAt, fuel } from './campaign';
 import { CREW, crew, repairStation, type CrewId } from './crew';
 
 /** A crew station is smaller than the hull: the same job restores more of it. */
@@ -49,16 +54,21 @@ export function createRepairsDrawer(): HTMLElement {
   let target: 'atlas' | CrewId = 'atlas';
   const targets = el('div', { class: 'rp-targets' });
   const targetHull = () => (target === 'atlas' ? hull.get() : crew.state(target).condition);
-  const targetName = () => (target === 'atlas' ? 'HULL' : CREW.find((c) => c.id === target)!.station);
+  const targetName = () => (atStill ? 'TANK' : target === 'atlas' ? 'HULL' : CREW.find((c) => c.id === target)!.station);
   function paintTargets() {
     const opts: ('atlas' | CrewId)[] = ['atlas', ...crew.present().map((c) => c.id)];
     if (target !== 'atlas' && !opts.includes(target)) target = 'atlas';
     targets.replaceChildren(el('span', { class: 'rp-lbl', textContent: 'WORKING ON' }), ...opts.map((t) => {
-      const b = el('button', { class: `rp-target${t === target ? ' on' : ''}`, type: 'button', textContent: t === 'atlas' ? 'HULL' : CREW.find((c) => c.id === t)!.station });
+      const b = el('button', { class: `rp-target${t === target && !atStill ? ' on' : ''}`, type: 'button', textContent: t === 'atlas' ? 'HULL' : CREW.find((c) => c.id === t)!.station });
       b.disabled = job.started && !job.done;
-      b.addEventListener('click', () => { target = t; refresh(); });
+      b.addEventListener('click', () => { leaveStill(); target = t; refresh(); });
       return b;
     }));
+    // always on show, so you know it is there; it lights up when you need it, and says why when it is shut
+    const b = el('button', { class: `rp-target${fuel.stranded() ? ' still' : ''}${atStill ? ' on' : ''}`, type: 'button', textContent: 'FUEL STILL' });
+    b.disabled = job.started && !job.done;
+    b.addEventListener('click', openStill);
+    targets.append(b);
   }
   const canvas = el('canvas', { class: 'rp-canvas' });
   const stamp = el('div', { class: 'rp-stamp' });
@@ -107,11 +117,13 @@ export function createRepairsDrawer(): HTMLElement {
     },
     finish(q, verdict, note) {
       inp.down = false;
-      const restored = target === 'atlas' ? hull.repair(MAX_RESTORE * q, 'repair') : repairStation(target, MAX_RESTORE * STATION_SCALE * q);
+      const made = BATCH_FUEL * q;
+      if (atStill) brewFuel(made);
+      const restored = atStill ? 0 : target === 'atlas' ? hull.repair(MAX_RESTORE * q, 'repair') : repairStation(target, MAX_RESTORE * STATION_SCALE * q);
       stamp.innerHTML = '';
       stamp.append(
         el('span', { class: 'rp-stamp-title', textContent: verdict }),
-        el('span', { class: 'rp-stamp-sub', textContent: `${note} · +${restored.toFixed(1)}% ${targetName()}` }),
+        el('span', { class: 'rp-stamp-sub', textContent: `${note} · +${(atStill ? made : restored).toFixed(1)}% ${targetName()}` }),
       );
       stamp.dataset.grade = q >= 0.7 ? 'good' : q >= 0.45 ? 'rough' : 'bad';
       stamp.classList.add('show');
@@ -122,7 +134,30 @@ export function createRepairsDrawer(): HTMLElement {
   };
 
   let job: Job = JOBS[jobIx].make(ctx);
+  // the still: the repair job on the plate waits until you come back from it
+  let atStill = false;
+  let parked: Job | null = null;
+  const openStill = () => {
+    if (atStill || (job.started && !job.done)) return;
+    if (job.done) nextJob();
+    parked = job;
+    atStill = true;
+    job = stillJob(ctx);
+    refresh();
+  };
+  const leaveStill = () => {
+    if (!atStill) return;
+    atStill = false;
+    job = parked!;
+    parked = null;
+    stamp.classList.remove('show');
+  };
   const nextJob = () => {
+    if (atStill) {
+      if (job.done && fuel.stranded()) { job = stillJob(ctx); stamp.classList.remove('show'); } else leaveStill();
+      refresh();
+      return;
+    }
     jobIx = (jobIx + 1) % JOBS.length;
     job = JOBS[jobIx].make(ctx);
     stamp.classList.remove('show');
@@ -150,6 +185,11 @@ export function createRepairsDrawer(): HTMLElement {
   function blockReason(): string {
     if (isShiftRunning()) return 'shift';
     if (job.done) return 'done';
+    if (atStill) {
+      if (!dockedAt()) return 'THE STILL ONLY RUNS IN PORT';
+      if (job.started || fuel.stranded()) return '';
+      return fuel.get() >= fuel.least() ? 'STILL SHUT · ENOUGH FUEL TO LEAVE PORT' : 'STILL SHUT · YOU CAN PAY FOR FUEL IN NAV';
+    }
     if (!job.paid && targetHull() >= 100) return `${targetName()} SOUND · NOTHING TO REPAIR`;
     if (!job.paid && wallet.get() < job.cost) return `NO ${job.partName.toUpperCase()} · ${formatCredits(job.cost)} NEEDED`;
     return '';
@@ -162,23 +202,26 @@ export function createRepairsDrawer(): HTMLElement {
     msg.classList.toggle('show', Boolean(msg.textContent));
     jobName.textContent = `${job.title} · `;
     plateName.textContent = job.label;
-    hullVal.textContent = `${targetName()} ${targetHull().toFixed(1)}%`;
+    const goal = atStill ? fuel.stranded() : 0;
+    hullVal.textContent = atStill ? `TANK ${fuel.get().toFixed(1)}%${goal ? ` OF ${Math.ceil(goal)}% NEEDED` : ''}` : `${targetName()} ${targetHull().toFixed(1)}%`;
     paintTargets();
-    partsInfo.textContent = job.paid ? `${job.partName[0].toUpperCase()}${job.partName.slice(1)} in use` : `${job.partName[0].toUpperCase()}${job.partName.slice(1)} ${formatCredits(job.cost)} · balance ${formatCredits(wallet.get())}`;
+    partsInfo.textContent = atStill ? 'Costs nothing but time' : job.paid ? `${job.partName[0].toUpperCase()}${job.partName.slice(1)} in use` : `${job.partName[0].toUpperCase()}${job.partName.slice(1)} ${formatCredits(job.cost)} · balance ${formatCredits(wallet.get())}`;
     const upcoming = JOBS[(jobIx + 1) % JOBS.length].title;
     nextBtn.disabled = !job.done && job.started;
     nextBtn.textContent = job.done ? `NEXT JOB · ${upcoming}` : `SKIP TO ${upcoming}`;
+    if (atStill) nextBtn.textContent = job.done && goal ? 'NEXT BATCH' : job.started && !job.done ? 'BATCH RUNNING' : 'BACK TO REPAIRS';
     canvas.style.cursor = job.cursor;
     if (tips.dataset.job !== job.label) {
       tips.dataset.job = job.label;
-      tips.replaceChildren(...job.tips.map((t) => el('li', { textContent: t })), el('li', { textContent: `Each job uses one ${job.partName} (${formatCredits(job.cost)}).` }));
+      tips.replaceChildren(...job.tips.map((t) => el('li', { textContent: t })), ...(job.cost ? [el('li', { textContent: `Each job uses one ${job.partName} (${formatCredits(job.cost)}).` })] : []));
     }
   }
-  bus.on((e) => { if (opened && (e.type === 'hull' || e.type === 'wallet' || e.type === 'crew')) refresh(); });
+  bus.on((e) => { if (opened && (e.type === 'hull' || e.type === 'wallet' || e.type === 'crew' || e.type === 'campaign')) refresh(); });
   // a crew card's REPAIR button: open on their station
   bus.on((e) => {
     if (e.type !== 'repairs-open') return;
-    if (!(job.started && !job.done)) target = e.value as CrewId;
+    if (e.value === 'still') openStill();
+    else if (!(job.started && !job.done)) { leaveStill(); target = e.value as CrewId; }
     d.setOpen(true);
     refresh();
   });
@@ -214,7 +257,9 @@ export function createRepairsDrawer(): HTMLElement {
       const dt = Math.min(0.05, (now - last) / 1000) || 0.016;
       last = now;
       if (isShiftRunning()) inp.down = false;
-      job.update(dt, now, inp);
+      const idle = !job.started;
+      if (!atStill || !blockReason()) job.update(dt, now, inp);   // the still's clock stops while you can't work it
+      if (idle && job.started) refresh();   // no skipping or walking off from here
       inp.pressed = false; inp.released = false;
       shake = Math.max(0, shake - dt * 3);
       draw(now);

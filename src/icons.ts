@@ -17,6 +17,12 @@ export const FLIGHT_ICONS: Record<string, string> = {
   LANDING: svg('<path d="M12 3.5V16M7 11l5 5 5-5M5 20.5h14"/>'),
 };
 
+/** For the keys on the takeoff and landing panel. */
+export const KEY_ICONS = {
+  crew: svg('<circle cx="12" cy="8" r="3.8"/><path d="M4.5 20.5c.6-4.400 3.600-6.500 7.500-6.500s6.900 2.100 7.500 6.500"/>'),
+  stop: svg('<path d="M6.500 6.500l11 11M17.500 6.500l-11 11"/>'),
+};
+
 const GOOD_ICONS: Record<GoodId, string> = {
   ore: '<path d="M4 15 L7.5 7 L15 4.5 L20 10.5 L17.5 19 L9 20.5 Z"/><path d="M7.5 7 L12 12 L20 10.5 M12 12 L9 20.5"/>',
   water: '<path d="M12 3 C12 3 5.5 10.5 5.5 15 a6.5 6.5 0 0 0 13 0 C18.5 10.5 12 3 12 3Z"/><path d="M9 15.5a3 3 0 0 0 3 3"/>',

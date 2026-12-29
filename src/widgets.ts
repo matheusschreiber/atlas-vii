@@ -1,5 +1,5 @@
 import { sfx } from './sfx';
-import { bus, cabinPower, el } from './utils';
+import { bus, cabinPower, el, popLabel } from './utils';
 import { persist } from './persist';
 
 /**
@@ -12,6 +12,8 @@ export const controls = new Map<string, (value: number | boolean) => void>();
 export const controlValues = new Map<string, () => number | boolean>();
 /** Where each lever, knob and selector stands, same keys as `controls` (they keep their place in the dark). */
 export const controlPositions = new Map<string, () => number>();
+/** Out of fuel (campaign.ts): the four levers answer to nobody until she is in port. */
+export const throttles = { dead: false };
 
 let arcCounter = 0;
 /** Build a curved SVG label that follows the top half of the button's outer circumference. */
@@ -449,6 +451,7 @@ export function lever(opts: LeverOpts): HTMLElement {
     controlPositions.set(key, () => value);
     let autoTimer: number | undefined;
     controls.set(key, (v) => {
+      if (throttles.dead) return;
       // Let the grip visibly slide to its new position.
       root.classList.add('auto-move');
       window.clearTimeout(autoTimer);
@@ -462,6 +465,7 @@ export function lever(opts: LeverOpts): HTMLElement {
   let originY = 0;
   let originVal = 0;
   grip.addEventListener('pointerdown', (e) => {
+    if (throttles.dead) { popLabel(grip, 'NO FUEL'); return; }
     dragging = true;
     originY = e.clientY;
     originVal = value;
@@ -470,7 +474,7 @@ export function lever(opts: LeverOpts): HTMLElement {
     sfx.buttonDown();
   });
   grip.addEventListener('pointermove', (e) => {
-    if (!dragging) return;
+    if (!dragging || throttles.dead) return;
     const trackH = track.getBoundingClientRect().height - grip.getBoundingClientRect().height; // both on-screen sizes (tiles can be scaled)
     const dy = originY - e.clientY;
     set(originVal + (dy / trackH) * (max - min));
@@ -484,6 +488,7 @@ export function lever(opts: LeverOpts): HTMLElement {
   grip.addEventListener('pointerup', stop);
   grip.addEventListener('pointercancel', stop);
   grip.addEventListener('keydown', (e) => {
+    if (throttles.dead) return;
     const stepSize = (max - min) / 20;
     if (e.key === 'ArrowUp') { e.preventDefault(); set(value + stepSize); }
     if (e.key === 'ArrowDown') { e.preventDefault(); set(value - stepSize); }
@@ -565,11 +570,13 @@ export interface GaugeOpts {
   unit?: string;
   driver?: () => number; // called each frame to get current value
   warnBelow?: boolean;    // red zone is under the redline (e.g. fuel)
+  always?: boolean;      // keeps reading while the cabin is dark
 }
 
 export function gauge(opts: GaugeOpts): HTMLElement {
-  const { label = '', min = 0, max = 100, redline = 80, unit = '', driver, warnBelow = false } = opts;
-  const root = el('div', { class: 'gauge' });
+  const { label = '', min = 0, max = 100, redline = 80, unit = '', driver, warnBelow = false, always = false } = opts;
+  const root = el('div', { class: `gauge${always ? ' always' : ''}` });
+  const live = () => always || cabinPower.on;
   const svg = document.createElementNS('http://www.w3.org/2000/svg', 'svg');
   svg.setAttribute('viewBox', '0 0 200 130');
   svg.setAttribute('class', 'gauge-svg');
@@ -641,14 +648,14 @@ export function gauge(opts: GaugeOpts): HTMLElement {
   const loop = () => {
     if (driver) setTarget(driver());
     // unpowered: the needle falls back to its stop
-    current += ((cabinPower.on ? target : min) - current) * 0.08;
+    current += ((live() ? target : min) - current) * 0.08;
     const p = (current - min) / (max - min);
     const angle = Math.round((-90 + p * 180) * 10) / 10;
     if (angle !== shownAngle) {
       shownAngle = angle;
       needleSvg.style.transform = `rotate(${angle}deg)`;
     }
-    const text = cabinPower.on ? current.toFixed(0) + unit : '--' + unit;
+    const text = live() ? current.toFixed(0) + unit : '--' + unit;
     if (text !== shownText) {
       shownText = text;
       readout.textContent = text;

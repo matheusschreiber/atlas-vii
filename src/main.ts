@@ -4,11 +4,11 @@ import { sfx } from './sfx';
 import { FLIGHT_ICONS } from './icons';
 import { initLayout, isEditingLayout, setEditingLayout } from './layout';
 import { createWorkspaceTab } from './workspaces';
-import { el, bus, cabinPower } from './utils';
+import { el, bus, cabinPower, popLabel } from './utils';
 import { persist } from './persist';
 import { CARRIER, GLOBE_PLANETS, gravityWell, wellAngle, activeFaults, cancelAllFaults, core, isFaultActive, radarThreat, traceFault } from './faults';
 import {
-  pushButton, toggle, knob, lever, radioGroup, gauge, led, segmentDisplay, ignitionKey,
+  throttles, pushButton, toggle, knob, lever, radioGroup, gauge, led, segmentDisplay, ignitionKey,
   controls, controlValues,
 } from './widgets';
 import { createGuidebook } from './guidebook';
@@ -27,14 +27,15 @@ import { initFeedback } from './feedback';
 import { initCabin, restoreControls } from './cabin';
 import { createRankBadge, initClearance } from './clearance';
 import { initPromotion } from './promotion';
-import { initCampaign } from './campaign';
+import { campaign, drainFuel, fillFuel, fuel, teleport, teleportTo, initCampaign } from './campaign';
+import { planet } from './sector';
 import { initEnding } from './ending';
 import { initContact } from './contact';
 import { endPractice, flyManeuver, initHelm } from './helm';
 import { abortManeuver, currentManeuver, type Maneuver } from './maneuver';
 import { emblemSvg } from './leaders';
 import { dismissBoot } from './loader';
-import { CATALOG, createHullMeter, createShiftButton, createWalletChip, hull, isSafeMode, service, setSafeMode, type FaultInfo } from './shift';
+import { CATALOG, canBreakOut, createHullMeter, createShiftButton, createWalletChip, hull, isSafeMode, service, setSafeMode, type FaultInfo, formatCredits, wallet } from './shift';
 import { MANEUVER_RANK, RANKS, isUnlocked, tileRank } from './ranks';
 import type { Pattern } from './faults';
 
@@ -47,7 +48,6 @@ const state = {
   thrust: 0,         // set by throttle lever
   targetThrust: 0,
   hullPressure: 100, // kPa, the middle of the signal trace
-  fuel: 88,
   temp: 42,
   online: false,
 };
@@ -93,6 +93,9 @@ function makeConsole() {
     }),
   );
   triggersDrawer = createTriggersDrawer([
+    { title: 'FUEL', caption: 'Manual I-5 · Not practice: these change the real tank, on shift too', items: [drainTrigger(), fillTrigger()], live: true },
+    { title: 'VOYAGE', caption: 'Not practice: she really docks there, on shift too', items: [teleportTrigger()], live: true },
+    { title: 'MONEY', caption: 'Not practice: these change your real credits', items: [moneyTrigger()], live: true },
     { title: 'TASKS', caption: 'Manual ch. II · Faults and their procedures', items: tasks },
     { title: 'ATTITUDE', caption: 'Manual I-2 · Artificial horizon', items: [horizonTrigger()] },
     { title: 'HELM', caption: 'Manual II-5 · Practice only: nothing moves on the chart', items: [maneuverTrigger('takeoff', 'II-5'), maneuverTrigger('landing', 'II-5')] },
@@ -240,7 +243,7 @@ function centerPanel(): HTMLElement {
       el('div', { class: 'gauge-readout beacon-state' }, [el('span', { class: 'ok', textContent: 'CLEAR' }), el('span', { class: 'alert', textContent: 'ALERT' })]),
     ]),
     gauge({ label: 'POWER', min: 0, max: 100, redline: 92, unit: '%', driver: () => state.power }),
-    gauge({ label: 'FUEL', min: 0, max: 100, redline: 20, unit: '%', warnBelow: true, driver: () => state.fuel }),
+    gauge({ label: 'FUEL', min: 0, max: 100, redline: 20, unit: '%', warnBelow: true, driver: () => fuel.get(), always: true }),
   );
   panel.append(gaugeRow);
 
@@ -400,6 +403,7 @@ function rightPanel(): HTMLElement {
     alertLed('TEMP', 'green', 'core-alert'),
     alertLed('RAD', 'green', 'rad-alert'),
     horizonLed(),
+    fuelLed(),
   );
   panel.append(ledStrip);
 
@@ -812,15 +816,15 @@ function bottomStrip(): HTMLElement {
   let shown = '';
   const paintTicker = () => {
     const h = hull.get();
-    const text = h.toFixed(1);
-    if (text === shown) return;
-    shown = text;
+    const text = h.toFixed(1), tank = Math.round(fuel.get());
+    if (`${text}/${tank}` === shown) return;
+    shown = `${text}/${tank}`;
     const state = h >= 70 ? 'ALL SYSTEMS NOMINAL' : h >= 35 ? 'HULL DAMAGE REPORTED' : 'WARNING · HULL CRITICAL';
-    const msg = ` ◇ ${state} ◇ HULL INTEGRITY ${text}% ◇ SOLAR ARRAY ALIGNED ◇ COMMS LINK STABLE ◇ CREW: 04/04 ◇ FUEL RESERVE 88% ◇ COURSE: 341.2° ◇ VELOCITY: 7.4 km/s ◇ `;
+    const msg = ` ◇ ${state} ◇ HULL INTEGRITY ${text}% ◇ SOLAR ARRAY ALIGNED ◇ COMMS LINK STABLE ◇ CREW: 04/04 ◇ FUEL RESERVE ${tank}% ◇ COURSE: 341.2° ◇ VELOCITY: 7.4 km/s ◇ `;
     tickerInner.textContent = msg.repeat(4);
   };
   paintTicker();
-  bus.on((e) => { if (e.type === 'hull') paintTicker(); });
+  bus.on((e) => { if (e.type === 'hull' || e.type === 'campaign-tick' || e.type === 'campaign') paintTicker(); });
   ticker.append(tickerInner);
   // one slim row: a rivet at each end of the ticker
   strip.append(el('span', { class: 'rivet' }), ticker, el('span', { class: 'rivet' }));
@@ -881,6 +885,20 @@ function horizonLed(): HTMLElement {
   return cell;
 }
 
+/** FUEL status lamp: amber from the gauge's red zone down, or when the tank will not last to port; red when it is dry. */
+function fuelLed(): HTMLElement {
+  const cell = led({ label: 'FUEL', color: 'green' });
+  cell.classList.add('fuel-lamp');
+  const paint = () => {
+    const left = fuel.get();
+    paintLamp(cell, throttles.dead || left < 1 ? 'red' : left <= 20 || fuel.toGo() > left + 0.5 ? 'amber' : 'green');
+    cell.title = `Fuel ${Math.round(left)} %`;
+  };
+  bus.on((e) => { if (e.type === 'campaign' || e.type === 'campaign-tick') paint(); });
+  paint();
+  return cell;
+}
+
 /** HULL status lamp, driven by hull integrity: green ≥ 70 %, amber (slow blink)
     below, red (fast blink) under 35 % or while debris is striking the hull. */
 function hullLed(): HTMLElement {
@@ -906,7 +924,7 @@ function faultTrigger(name: string, label: string, code: string, severity: strin
   btn.dataset.label = label;
   btn.dataset.fault = name;
   // a remembered fault above the operator's rank stays off: its panels are bolted shut
-  let on = !isSafeMode() && persist.get<boolean>(`fault:${name}`, false) && isUnlocked(name as Pattern, service.xp());
+  let on = !isSafeMode() && persist.get<boolean>(`fault:${name}`, false) && isUnlocked(name as Pattern, service.xp()) && canBreakOut(name as Pattern);
   const paint = () => {
     btn.classList.toggle('active', on);
     btn.setAttribute('aria-checked', String(on));
@@ -921,6 +939,7 @@ function faultTrigger(name: string, label: string, code: string, severity: strin
   });
   btn.addEventListener('click', () => {
     if (isSafeMode()) return;
+    if (!on && !canBreakOut(name as Pattern)) { popLabel(btn, 'NO FUEL: THROTTLES DEAD'); return; }
     on = !on;
     persist.set(`fault:${name}`, on);
     sfx.warn();
@@ -955,6 +974,7 @@ function horizonTrigger(): HTMLElement {
   bus.on((e) => { if (e.type === 'horizon-drill' || e.type === 'rank-filed') paint(); });
   btn.addEventListener('click', () => {
     if (isSafeMode()) return;
+    if (throttles.dead) { popLabel(btn, 'NO FUEL: THROTTLES DEAD'); return; }
     const on = !isHorizonDrill();
     sfx.warn();
     if (on) { screenFlash(); cancelAllFaults(); endPractice(); }
@@ -983,10 +1003,67 @@ function maneuverTrigger(kind: Maneuver, code: string): HTMLElement {
   bus.on((e) => { if (e.type === 'maneuver' || e.type === 'rank-filed') paint(); });
   btn.addEventListener('click', () => {
     if (running()) { abortManeuver(); return; }
+    if (throttles.dead) { popLabel(btn, 'NO FUEL: THROTTLES DEAD'); return; }
     cancelAllFaults();
     flyManeuver(kind, true);
   });
   return btn;
+}
+
+/** A trigger that acts on the real voyage (the tank, where she is). `state` gives its label, whether it is lit and whether it is of no use now. */
+function liveTrigger(code: string, name: string, severity: string, state: () => { text: string; active?: boolean; off: boolean }, act: () => void): HTMLElement {
+  const btn = el('button', { class: `fault-item sev-${severity}`, type: 'button' });
+  let shown = '';
+  const paint = () => {
+    const { text, active = false, off } = state();
+    btn.classList.toggle('active', active);
+    btn.disabled = off;
+    if (text === shown) return;
+    shown = text;
+    btn.innerHTML = `<span class="fi-code">${code}</span><span class="fi-name">${name}</span><span class="fi-state">${text}</span>`;
+  };
+  paint();
+  bus.on((e) => { if (e.type === 'campaign' || e.type === 'campaign-tick' || e.type === 'fault' || e.type === 'fault-ended') paint(); });
+  btn.addEventListener('click', act);
+  return btn;
+}
+/** Empties the tank, to see what happens without fuel. */
+const drainTrigger = () => liveTrigger('I-5', 'EMPTY THE TANK', 'critical', () => ({
+  text: throttles.dead ? 'ADRIFT' : fuel.get() <= 0 ? 'EMPTY' : `${Math.round(fuel.get())} %`, active: throttles.dead, off: fuel.get() <= 0,
+}), () => { screenFlash(); drainFuel(); });
+/** Fills it for nothing; adrift, it also puts her back on her lane. */
+const fillTrigger = () => liveTrigger('I-5', 'FILL THE TANK', 'practice', () => {
+  const full = fuel.get() >= 99.95 && !throttles.dead;
+  return { text: full ? 'FULL' : 'FREE', off: full };
+}, fillFuel);
+/** Straight to the end of the lane, or of the plotted course. */
+const teleportTrigger = () => liveTrigger('VI-2', 'TELEPORT', 'practice', () => {
+  const to = teleportTo();
+  const nowhere = campaign.ship().at && !campaign.ship().course;
+  return { text: to ? planet(to).name : nowhere ? 'NO COURSE' : 'TASK RUNNING', off: !to };
+}, () => { screenFlash(); teleport(); });
+
+/** Credits given and taken, for nothing. BROKE takes the lot. */
+function moneyTrigger(): HTMLElement {
+  const balance = el('span', { class: 'tm-balance' });
+  const key = (text: string, title: string, amount: () => number) => {
+    const b = el('button', { class: 'tm-key', type: 'button', textContent: text, title });
+    b.addEventListener('click', () => {
+      const n = amount();
+      if (n > 0) wallet.add(n, 'test'); else wallet.spend(Math.min(wallet.get(), -n), 'test');
+      sfx.tick();
+    });
+    return b;
+  };
+  const takes = [key('BROKE', 'Take every credit', () => -wallet.get()), key('−$100', 'Take $100, or what is left', () => -100)];
+  const row = el('div', { class: 'trig-money' }, [balance, ...takes, key('+$100', 'Add $100', () => 100), key('+$1,000', 'Add $1,000', () => 1000)]);
+  const paint = () => {
+    balance.textContent = formatCredits(wallet.get());
+    takes.forEach((b) => { b.disabled = wallet.get() <= 0; });
+  };
+  paint();
+  bus.on((e) => { if (e.type === 'wallet') paint(); });
+  return row;
 }
 
 /** Right-edge tab (same look as the left ones) that switches the layout edit mode on and off. Key: E. */
@@ -1016,17 +1093,17 @@ function createEditTab(): HTMLElement {
 }
 
 /** Left-edge tray holding the training triggers. Locked on shift. */
-function createTriggersDrawer(groups: { title: string; caption: string; items: HTMLElement[] }[]): HTMLElement {
+function createTriggersDrawer(groups: { title: string; caption: string; items: HTMLElement[]; live?: boolean /* works on shift and in safe mode */ }[]): HTMLElement {
   const d = createSideDrawer({
-    id: 'triggers', label: 'TRIGGERS', key: 'T', ariaLabel: 'Training triggers',
+    id: 'triggers', label: 'DEV CONTROLS', key: 'D', ariaLabel: 'Dev controls',
   });
   d.tray.append(el('div', { class: 'side-head' }, [
-    el('span', { class: 'side-title', textContent: 'TRAINING TRIGGERS' }),
+    el('span', { class: 'side-title', textContent: 'DEV CONTROLS' }),
     el('span', { class: 'side-sub', textContent: 'Start one fault by hand to practise its procedure' }),
   ]));
   d.tray.append(safeModeSwitch());
   for (const g of groups) {
-    d.tray.append(el('section', { class: 'trig-group' }, [
+    d.tray.append(el('section', { class: `trig-group${g.live ? ' live' : ''}` }, [
       el('div', { class: 'trig-group-head' }, [
         el('span', { class: 'trig-group-title', textContent: g.title }),
         el('span', { class: 'trig-group-cap', textContent: g.caption }),
@@ -1194,8 +1271,6 @@ setInterval(() => {
   // during an overheat: climbs briskly, cools slowly enough to watch the needle
   state.temp += (targetTemp - state.temp) * (core.slow ? (targetTemp > state.temp ? 0.02 : 0.006) : 0.05);
   core.temp = state.temp;
-  // fuel slowly decreases while thrusting
-  if (state.online) state.fuel = Math.max(0, state.fuel - state.thrust * 0.0004);
   // power fluctuates once online
   if (state.online) state.power = 92 + Math.sin(Date.now() / 500) * 4 + (Math.random() - 0.5) * 2;
 }, 80);

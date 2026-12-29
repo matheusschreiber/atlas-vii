@@ -82,6 +82,9 @@ export const FAULT_TILES: Record<Pattern, string[]> = {
   gravity: ['PLANETARY VIEW', 'FLIGHT MODE', 'THROTTLES', 'MASTER'],
 };
 
+/** Is this fault cleared with the throttle levers? Those cannot break out while the levers are dead (no fuel). */
+export const needsThrottles = (name: Pattern) => FAULT_TILES[name].includes('THROTTLES');
+
 /** Tiles opened at a rank of their own, whether or not a later fault needs them. */
 const GENERAL_TILES: Record<string, number> = { 'RADIO LOG': 1, HORIZON: 1, STATUS: 1, GAUGES: 2, 'FLIGHT MODE': 4, TUNING: 4 /* takeoffs and landings */, 'PLANETARY VIEW': 9 };
 /** From this rank on you fly the takeoffs and landings yourself (maneuver.ts); below it the crew does. */

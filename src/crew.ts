@@ -28,7 +28,7 @@ import { portraitSvg } from './crew-portraits';
 import { crewRadio } from './feedback';
 import { chapters } from './guidebook-content';
 import { isUnlocked } from './ranks';
-import { CATALOG, hull, info, isInPort, isSafeMode, isShiftRunning, queueOpeningFault, service, setDamageFilter, stats, wallet, type ClearedFault, type FaultInfo } from './shift';
+import { CATALOG, canBreakOut, hull, info, isInPort, isSafeMode, isShiftRunning, queueOpeningFault, service, setDamageFilter, stats, wallet, type ClearedFault, type FaultInfo } from './shift';
 import { controls } from './widgets';
 import type { Pattern } from './faults';
 
@@ -756,7 +756,9 @@ function calm() {
 // safe mode, or she has landed: whatever they were working on is called off
 bus.on((e) => {
   const off = (e.type === 'safe-mode' && e.value) || (e.type === 'campaign' && e.source === 'docked');
-  if (!off || activity.kind !== 'situation') return;
+  // ...and out of fuel, so is anything that needs the throttles
+  const dead = e.type === 'campaign' && e.source === 'adrift' && activity.kind === 'situation' && !canBreakOut(activity.fault.name);
+  if (!(off || dead) || activity.kind !== 'situation') return;
   workGlow?.remove(); workGlow = null;
   calm();
   bus.emit({ type: 'crew', source: 'activity' });
@@ -764,7 +766,7 @@ bus.on((e) => {
 
 function startSituation() {
   if (isSafeMode() || isInPort()) { calm(); return; }
-  const pool = CATALOG.filter((f) => isUnlocked(f.name, service.xp()));
+  const pool = CATALOG.filter((f) => isUnlocked(f.name, service.xp()) && canBreakOut(f.name));
   if (!pool.length) { calm(); return; }
   const f = pick(pool);
   const who = store.watch.who;

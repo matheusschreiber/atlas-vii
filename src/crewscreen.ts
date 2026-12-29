@@ -4,7 +4,8 @@
  * the ship's STATUS messages (every fault procedure is read off them), and
  * how far the ship is from her destination. On your shift it shows you and
  * the shift clock. (Who is next on watch is on the CREW tab.) While the ship
- * is far off level the voyage readout turns into a red HORIZON warning.
+ * is far off level the voyage readout turns into a red HORIZON warning; out of fuel, into a red
+ * ADRIFT one with the time until a port catches her.
  *
  * It runs off the emergency bus, so it stays lit while the cabin is dark
  * (which is exactly when the crew has the watch).
@@ -16,7 +17,7 @@ import { WATCH_MS, crew, crewActivity, crewInfo } from './crew';
 import { repairStatus } from './repairs';
 import { refitTiles } from './layout';
 import { MANEUVER_STEPS, currentManeuver } from './maneuver';
-import { CREW_SAIL_S, campaign, helmState, shipPosition } from './campaign';
+import { CREW_SAIL_S, adriftState, campaign, fuel, helmState, shipPosition } from './campaign';
 import { laneBetween, planet } from './sector';
 
 const mmss = (ms: number) => { const s = Math.max(0, Math.ceil(ms / 1000)); return `${String(Math.floor(s / 60)).padStart(2, '0')}:${String(s % 60).padStart(2, '0')}`; };
@@ -69,8 +70,9 @@ export function crewWatchScreen(): HTMLElement {
   let ship = 'STANDBY';
   let message: string | null = null;
   const paintStatus = () => {
-    set(statusText, cabinPower.on ? message ?? ship : 'STANDBY');
-    status.classList.toggle('fault-msg', cabinPower.on && !!message && message !== 'NOMINAL');
+    const adrift = !message && Boolean(adriftState());   // a fault's own message comes first: its procedure is read off it
+    set(statusText, cabinPower.on ? message ?? (adrift ? 'ADRIFT' : ship) : 'STANDBY');
+    status.classList.toggle('fault-msg', cabinPower.on && (adrift || (!!message && message !== 'NOMINAL')));
   };
   bus.on((e) => {
     if (e.type === 'ship-status') ship = String(e.value);
@@ -84,7 +86,6 @@ export function crewWatchScreen(): HTMLElement {
   bus.on((e) => {
     if (e.type !== 'horizon-alert') return;
     horizon = e.value as typeof horizon;
-    if (horizon) screen.dataset.horizon = horizon; else delete screen.dataset.horizon;
     paint();
   });
 
@@ -133,7 +134,16 @@ export function crewWatchScreen(): HTMLElement {
     // how close the ship is to where she is going (the crew sails her slower than you do)
     const pos = shipPosition();
     const short = (id: Parameters<typeof planet>[0]) => planet(id).name.toUpperCase();
-    if (pos.at) {
+    const lost = adriftState();
+    if (lost) {
+      // the warning covers the route: she is not on it any more
+      voyage.dataset.mode = 'port';
+      set(vInfo, `⚠ NO FUEL · ADRIFT ${mmss(lost.leftMs)}`);
+      if (state === 'ok') {
+        set(now, `NOW ▸ ${lost.port ? `DRIFTING TOWARDS ${short(lost.port)}` : 'DRIFTING OFF COURSE'}`);
+        state = 'bad';
+      }
+    } else if (pos.at) {
       const c = campaign.ship().course;
       const lane = c ? laneBetween(pos.at, c) : null;
       set(vFrom, `◉ ${short(pos.at)}`);
@@ -149,7 +159,7 @@ export function crewWatchScreen(): HTMLElement {
       vDone.style.width = `${f * 100}%`; vShip.style.left = `${f * 100}%`;
       voyage.dataset.mode = onShift ? 'you' : 'crew';
       const pct = `${Math.round(f * 100)}%`;
-      set(vInfo, left < 0.02 ? `${pct} · ARRIVING` : `${pct} · ETA ${mmss(etaMs(left, onShift))} · ${onShift ? 'FULL SPEED' : 'CREW PACE'}`);
+      set(vInfo, left < 0.02 ? `${pct} · ARRIVING` : `${pct} · ETA ${mmss(etaMs(left, onShift))} · ${fuel.toGo() > fuel.get() + 0.5 ? '⚠ FUEL SHORT' : onShift ? 'FULL SPEED' : 'CREW PACE'}`);
     }
     // a takeoff or landing: who has it, and how long the crew needs (or which step you are on)
     const helm = helmState(), flying = currentManeuver();
@@ -160,9 +170,11 @@ export function crewWatchScreen(): HTMLElement {
     if (flying && onShift) set(now, `NOW ▸ ${flying.kind === 'takeoff' ? 'TAKING OFF' : 'LANDING'} · II-5`);
     voyage.classList.toggle('helm', Boolean(flying || helm));
     if (horizon) set(vInfo, horizon === 'strain' ? '⚠ HORIZON CRITICAL' : '⚠ HORIZON OFF LEVEL');
+    const warning = horizon || (lost ? 'adrift' : '');
+    if (warning) screen.dataset.warning = warning; else delete screen.dataset.warning;
     screen.dataset.state = state;
   }
-  bus.on((e) => { if (e.type === 'helm' || e.type === 'maneuver') paint(); });
+  bus.on((e) => { if (e.type === 'helm' || e.type === 'maneuver' || e.type === 'campaign') paint(); });
   paint();
   window.setInterval(paint, 500);
   return screen;

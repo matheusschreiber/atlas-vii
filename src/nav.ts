@@ -17,7 +17,7 @@ import { bus, el } from './utils';
 import { createSideDrawer } from './sidedrawer';
 import { formatCredits, hull, isShiftRunning, stats, wallet } from './shift';
 import {
-  SLOT_UNITS, UPGRADES, bestKnownSale, buy, buyUpgrade, campaign, colonize, colonizeTerms, condFactor, deliverOrder,
+  SLOT_UNITS, UPGRADES, adriftState, bestKnownSale, buy, buyFuel, buyUpgrade, fuel, campaign, colonize, colonizeTerms, condFactor, deliverOrder,
   AI_WATCH_S, dockedAt, dump, helmState, startJourney, heldOf, holdUnits, laneRival, newCampaign, plotCourse, regionOf, shipRegion, quote, reverseCourse, roomFor, sell, shipPosition, shipRival, type How,
 } from './campaign';
 import { OPEN_SPACE, chartSvg } from './sectorchart';
@@ -44,6 +44,18 @@ const ownerTag = (id: PlanetId) => {
   t.style.setProperty('--rc', o ? regime(o).rgb : '139, 145, 152');
   return t;
 };
+
+const pct = (n: number) => `${Math.round(n)} %`;
+/** The tank as a bar, with a mark where a trip's need reaches. */
+const fuelBar = (need = 0) => {
+  const left = fuel.get();
+  const fill = el('span', { class: 'nv-fuel-fill' });
+  fill.style.width = `${left}%`;
+  const mark = el('span', { class: 'nv-fuel-need', title: `This trip needs ${pct(need)}` });
+  mark.style.left = `${Math.min(100, need)}%`;
+  return el('span', { class: `nv-fuel-bar${left <= 20 || need > left + 0.5 ? ' low' : ''}` }, [fill, ...(need ? [mark] : [])]);
+};
+const mmss = (ms: number) => `${Math.floor(ms / 60000)}:${String(Math.floor(ms / 1000) % 60).padStart(2, '0')}`;
 
 const ico = (html: string, cls = '') => Object.assign(el('span', { class: `nv-ico ${cls}` }), { innerHTML: html });
 /** A section heading with its icon, a title and a small note on the right. */
@@ -103,7 +115,8 @@ export function createNavDrawer(): HTMLElement {
     const closed = helm ? null : waitingIn();
     departBtn.classList.toggle('waiting', Boolean(helm));
     departBtn.classList.toggle('closed', Boolean(closed));
-    departBtn.disabled = Boolean(closed);
+    const need = lane ? fuel.need(lane.len) : 0, tank = fuel.get(), empty = tank < 1;
+    departBtn.disabled = Boolean(closed) || Boolean(lane && !helm && empty);
     // ordered: waiting for the takeoff, or for the landing at the other end
     if (helm) {
       departBtn.hidden = false;
@@ -128,10 +141,12 @@ export function createNavDrawer(): HTMLElement {
     if (!lane) return;
     const rival = laneRival(at!, to!);
     departBtn.replaceChildren(
-      el('span', { class: 'nv-depart-go', textContent: '▶ START PLOTTED JOURNEY' }),
+      el('span', { class: 'nv-depart-go', textContent: empty ? 'NO FUEL IN THE TANK' : '▶ START PLOTTED JOURNEY' }),
       el('span', { class: 'nv-depart-to', textContent: `${planet(to!).name} · ${lenText(lane.len)} watch${lane.len === 1 ? '' : 'es'}${rival ? ` · contested (${regime(rival).short})` : ''}` }),
+      el('span', { class: 'nv-depart-to nv-depart-fuel', textContent: `FUEL NEEDED ${pct(need)} · TANK ${pct(tank)}` }),
+      el('span', { class: 'nv-depart-to', textContent: tank < need ? 'not enough: refuel first' : `${pct(fuel.need(lane.len, true))} on autopilot` }),
     );
-    departBtn.classList.toggle('bad', Boolean(rival));
+    departBtn.classList.toggle('bad', Boolean(rival) || tank < need);
   };
   stage.append(host, el('div', { class: 'nv-crt-scan' }), el('div', { class: 'nv-crt-glass' }), legend, departBtn);
   // the hover card floats above everything on screen, so the monitor's edge never cuts it off
@@ -248,6 +263,8 @@ export function createNavDrawer(): HTMLElement {
   }
   function centreOnShip(instant = false) {
     const pos = shipPosition();
+    const lost = adriftState();
+    if (lost) { centreOn(lost.x, lost.y, instant); return; }
     const a = planet((pos.at ?? pos.from)!), b = pos.at ? a : planet(pos.to!);
     const t = pos.at ? 0 : pos.progress / pos.len;
     centreOn(a.x + (b.x - a.x) * t, a.y + (b.y - a.y) * t, instant);
@@ -392,19 +409,21 @@ export function createNavDrawer(): HTMLElement {
     const R = REGIONS[rg.id];
     const rival = shipRival();
     const plotted = campaign.ship().course;
+    const lost = adriftState();
     const flag = el('span', { class: 'nv-sc-flag' });
     flag.innerHTML = emblemSvg(OURS);
-    const where = pos.at
+    const where = lost ? 'adrift, off her lane' : pos.at
       ? `${dockedAt() || waitingIn() ? 'docked at' : 'holding at'} ${planet(pos.at).name}`
       : `${planet(pos.from!).name} → ${planet(pos.to!).name} · ${Math.round((pos.progress / pos.len) * 100)} %`;
     const dl: HTMLElement[] = [
       el('dt', { textContent: 'Position' }), el('dd', { textContent: where }),
       el('dt', { textContent: 'Hull' }), el('dd', { className: hull.get() < 50 ? 'hz' : '', textContent: `${Math.round(hull.get())} %` }),
+      el('dt', { textContent: 'Fuel' }), el('dd', { className: fuel.get() <= 20 || fuel.toGo() > fuel.get() + 0.5 ? 'hz' : '', textContent: pos.at || lost ? pct(fuel.get()) : `${pct(fuel.get())} · ${pct(fuel.toGo())} to port` }),
       el('dt', { textContent: 'Hold' }), el('dd', { textContent: `${holdUnits()} / ${campaign.slots() * SLOT_UNITS} units` }),
       el('dt', { textContent: 'Waters' }), el('dd', { className: Object.keys(R.faults).length ? 'hz' : 'calm', textContent: `${rg.id === 'deep' ? 'deep space' : R.label.toLowerCase()} · ${R.hazards.toLowerCase()}` }),
     ];
     if (rival) dl.push(el('dt', { textContent: 'Space' }), el('dd', { className: 'hz', textContent: `contested · ${regime(rival).short}` }));
-    const status = pos.at
+    const status = lost ? `No throttle: a port’s tugs will catch her in about ${mmss(lost.leftMs)}` : pos.at
       ? (plotted ? `Course plotted for ${planet(plotted).name}: press START PLOTTED JOURNEY to cast off` : 'No course plotted')
       : `${(pos.len - pos.progress).toFixed(1)} watches to go · ${isShiftRunning() ? 'full speed (your shift)' : 'crew pace'}`;
     card.style.setProperty('--sc', regime(OURS).color);
@@ -480,7 +499,14 @@ export function createNavDrawer(): HTMLElement {
     const docked = dockedAt();
     const fill = el('span', { class: 'nv-leg-fill' });
     const parts: (HTMLElement | null)[] = [];
-    if (pos.at) {
+    const lost = adriftState();
+    const tripNeed = pos.at ? (campaign.ship().course ? fuel.need(laneBetween(pos.at, campaign.ship().course!)!.len) : 0) : fuel.toGo();
+    if (lost) {
+      parts.push(el('div', { class: 'nv-leg' }, [ico(sectionIcon('course')), el('span', { textContent: 'ADRIFT · OUT OF FUEL' })]));
+      fill.style.width = `${(lost.drift.t / lost.drift.total) * 100}%`;
+      parts.push(el('span', { class: 'nv-leg-bar' }, [fill]));
+      parts.push(el('div', { class: 'nv-eta bad', textContent: `THROTTLES DEAD · ${lost.port ? `DRIFTING TOWARDS ${planet(lost.port).name}` : 'SOME PORT WILL CATCH HER'} · ABOUT ${mmss(lost.leftMs)}` }));
+    } else if (pos.at) {
       const plotted = campaign.ship().course;
       parts.push(el('div', { class: 'nv-leg' }, [ico(sectionIcon('course')), el('span', { textContent: docked || waitingIn() ? `DOCKED AT ${planet(pos.at).name}` : `HOLDING AT ${planet(pos.at).name}` })]));
       fill.style.width = '0%';
@@ -498,6 +524,10 @@ export function createNavDrawer(): HTMLElement {
       parts.push(el('div', { class: `nv-eta${rival ? ' bad' : ''}`, textContent: helmState() ? `OFF ${planet(pos.to!).name} · WAITING TO LAND` : `ARRIVAL IN ${fmtWatches(pos.len - pos.progress).toUpperCase()}${rival ? ` · ${regime(rival).short} SPACE: AMBUSHES & JAMMING` : ''}` }));
       if (!isShiftRunning()) parts.push(el('div', { class: 'nv-row' }, [btn('COME ABOUT', () => reverseCourse(), 'small', false, `Turn back to ${planet(pos.from!).name}`)]));
     }
+    parts.push(el('div', { class: 'nv-fuel' }, [
+      ico(goodIcon('fuel')), fuelBar(tripNeed),
+      el('span', { class: 'nv-fuel-v', textContent: tripNeed ? `${pct(fuel.get())} · needs ${pct(tripNeed)}${!pos.at && fuel.autopilot() ? ' on autopilot' : ''}` : pct(fuel.get()) }),
+    ]));
     const rg = shipRegion();
     const R = REGIONS[rg.id];
     parts.push(el('div', { class: `nv-region${Object.keys(R.faults).length ? ' hz' : ''}`, textContent: `${rg.id === 'deep' ? 'DEEP SPACE' : R.label.toUpperCase()} · ${R.hazards}` }));
@@ -637,6 +667,26 @@ export function createNavDrawer(): HTMLElement {
   }
   const titleName = (s: string) => s.charAt(0) + s.slice(1).toLowerCase();
 
+  /** The pump: fuel for the ship herself, never out of the hold. */
+  function fuelBox(at: PlanetId): HTMLElement {
+    const left = fuel.get(), price = fuel.price(at), to = campaign.ship().course;
+    const need = to ? fuel.need(laneBetween(at, to)!.len) : 0;
+    const enough = Math.min(100, need + 5);
+    const cost = (level: number) => Math.ceil(Math.max(0, level - left) * price);
+    const broke = wallet.get() < price;
+    const stranded = fuel.stranded();
+    return el('div', { class: 'nv-box nv-fuel-box' }, [
+      boxHead('buy', 'FUEL DEPOT', `${formatCredits(price * 10)} for 10 % of the tank`),
+      el('div', { class: 'nv-fuel' }, [fuelBar(need), el('span', { class: 'nv-fuel-v', textContent: `${pct(left)}${to ? ` · ${planet(to).name} needs ${pct(need)}` : ''}` })]),
+      el('div', { class: 'nv-row' }, [
+        btn(`+10 % · ${formatCredits(cost(Math.min(100, left + 10)))}`, () => buyFuel(left + 10), '', left > 99.9 || broke),
+        ...(to && left < enough - 0.1 ? [btn(`ENOUGH FOR ${planet(to).name} · ${formatCredits(cost(enough))}`, () => buyFuel(enough), 'aid', broke, `Up to ${pct(enough)}: what the trip takes by hand and a little to spare`)] : []),
+        btn(left > 99.9 ? 'TANK FULL' : !broke && wallet.get() < cost(100) ? `ALL I CAN AFFORD · ${formatCredits(wallet.get())}` : `FILL UP · ${formatCredits(cost(100))}`, () => buyFuel(100), '', left > 99.9 || broke),
+        ...(stranded ? [btn('NO MONEY? MAKE YOUR OWN', () => bus.emit({ type: 'repairs-open', source: 'nav', value: 'still' }), 'aid', false, `Opens the FUEL STILL in the REPAIRS drawer: slow, but free, until the tank holds ${pct(stranded)}`)] : []),
+      ]),
+    ]);
+  }
+
   function holdBox(at: PlanetId | null): HTMLElement {
     const slots = el('div', { class: 'nv-slots' });
     const hold = campaign.hold();
@@ -708,7 +758,7 @@ export function createNavDrawer(): HTMLElement {
       return el('div', { class: `nv-lane-row${plotted === n ? ' on' : ''}` }, [
         el('span', { class: 'nv-lane-n', textContent: planet(n).name }),
         ownerTag(n),
-        el('span', { class: 'nv-lane-w', textContent: `${lenText(lane.len)} watch${lane.len === 1 ? '' : 'es'}` }),
+        el('span', { class: 'nv-lane-w', textContent: `${lenText(lane.len)} watch${lane.len === 1 ? '' : 'es'}`, title: `Burns ${pct(fuel.need(lane.len))} of the tank` }),
         el('span', { class: `nv-lane-hz${Object.keys(regionOf(n).faults).length ? ' hz' : ''}`, textContent: regionOf(n).hazards, title: lane.len >= 1.5 ? 'Deep, quiet space mid-lane' : '' }),
         el('span', { class: `nv-lane-r${rival ? ' bad' : ''}`, textContent: rival ? `CONTESTED · ${regime(rival).short}` : 'quiet' }),
         el('span', { class: 'nv-lane-o', textContent: o?.planet === n ? '★ ORDERS' : '' }),
@@ -764,10 +814,11 @@ export function createNavDrawer(): HTMLElement {
       ...(closed ? [
         el('div', { class: 'nv-port-wait', role: 'status' } as any, [
           el('b', { textContent: 'You are still on watch' }),
-          el('span', { textContent: 'The market, the colony office and the lanes out open when your shift ends.' }),
+          el('span', { textContent: 'The market, the fuel depot, the colony office and the lanes out open when your shift ends.' }),
         ]),
         holdBox(null),
       ] : [
+        fuelBox(at),
         el('div', { class: 'nv-port-grid' }, [marketBoard(at), el('div', { class: 'nv-port-side' }, [holdBox(at), colonyBox(at)])]),
         lanesBox(at),
       ]),
@@ -802,7 +853,8 @@ export function createNavDrawer(): HTMLElement {
     }
     if (e.type === 'contact' && d.isOpen()) renderPanel();
     if (e.type === 'campaign-tick') {
-      if (d.isOpen() && ++ticks % 3 === 0) { renderChart(); if (isShiftRunning()) renderCourse(); }
+      const lost = Boolean(adriftState());   // off her lane: watch her go
+      if (d.isOpen() && (++ticks % 3 === 0 || lost)) { renderChart(); if (isShiftRunning() || lost) renderCourse(); }
       return;
     }
     if (e.type === 'campaign') {

@@ -1,5 +1,5 @@
 /**
- * Left-edge pull-out trays (TRIGGERS, STATS), styled like the manual's
+ * Left-edge pull-out trays (DEV CONTROLS, STATS), styled like the manual's
  * drawer and sharing its handle look. Only one drawer is open at a time:
  * opening one closes the others and the manual, and tucks their handles away.
  */

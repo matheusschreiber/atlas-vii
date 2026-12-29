@@ -24,6 +24,9 @@
  *    drift and shortages spike them. The hold is a few slots; bad shifts damage
  *    the cargo. Own planets trade cheaper, rivals tax you or refuse outright;
  *    banned goods are seized, or sold on the black market for a lot.
+ *  - Fuel: every watch of lane burns FUEL_PER_WATCH % of the tank, more on autopilot.
+ *    Only ports sell it. Run dry mid-lane and she is adrift (adrift.ts): dead
+ *    throttles, off her route, until some port's tugs catch her.
  *  - Command sends orders (take a planet, supply run, show the flag), and the
  *    campaign ends when the rivals are gone, or when the Directorate falls.
  *
@@ -34,16 +37,18 @@ import { sfx } from './sfx';
 import { crewRadio } from './feedback';
 import { crew, crewActivity, crewOpinion, crewSay, type CrewId, crewInfo } from './crew';
 import { isFaultActive, type Pattern } from './faults';
-import { setCrewFlying, type Maneuver } from './maneuver';
-import { DELEGATE_RANK, MANEUVER_RANK } from './ranks';
+import { driftPoint, driftPort, type Adrift } from './adrift';
+import { controlValues, controls, throttles } from './widgets';
+import { abortManeuver, setCrewFlying, type Maneuver } from './maneuver';
+import { DELEGATE_RANK, MANEUVER_RANK, RANKS } from './ranks';
 import { leaderSvg } from './leaders';
 import { logRadio } from './radiolog';
 import {
   SHIFT_LENGTH_MS, formatCredits, hull, shutdown, isShiftRunning, service, setFaultBias, setPaceScale, setPortCheck, setReportExtras,
-  shiftProgress, stats, wallet, type ShiftLog,
+  shiftProgress, standDownThrottleFaults, stats, wallet, type ShiftLog,
 } from './shift';
 import {
-  FLEET, GOODS, LANES, OURS, PLANETS, REGIMES, REGIONS, RIVALS, good, isFragile, laneBetween, neighbours, planet, regime,
+  FLEET, GOODS, LANES, OURS, PLANETS, REGIMES, REGIONS, RIVALS, along, good, isFragile, laneBetween, laneCurve, neighbours, planet, regime,
   type GoodId, type PlanetId, type RegimeId, type RegionId,
 } from './sector';
 
@@ -60,6 +65,12 @@ export const UPGRADES = {
   hold: { cost: 900, label: 'EXPANDED HOLD', text: 'Two more cargo slots (4 → 6).' },
   cold: { cost: 600, label: 'COLD STORAGE', text: 'Fragile goods take half the damage of a bad shift.' },
 } as const;
+/** Fuel, in % of the tank: what a watch of lane burns, and how much faster the autopilot burns it. */
+export const FUEL_PER_WATCH = 30;
+export const AUTOPILOT_BURN = 1.5;
+const FUEL_UNIT = 16;            // % of the tank in one market unit of fuel: its price sets the price at the pump
+const DRIFT_SLOWER = 1.2;        // adrift she takes this much longer than the rest of the lane would have
+const DRIFT_MIN_S = 90;
 const GRANT = 400;               // Command's allowance at the start of a campaign
 
 /* ---- state ------------------------------------------------------------------------ */
@@ -71,7 +82,7 @@ interface Market { drift: Record<GoodId, number>; pressure: Record<GoodId, numbe
 export interface Shortage { planet: PlanetId; good: GoodId; until: number }
 export interface LedgerEntry {
   at: number; shiftNo: number; run: number;
-  kind: 'buy' | 'sell' | 'black' | 'seized' | 'fine' | 'tribute' | 'colonize' | 'order' | 'upgrade' | 'grant';
+  kind: 'buy' | 'sell' | 'black' | 'seized' | 'fine' | 'tribute' | 'colonize' | 'order' | 'upgrade' | 'grant' | 'fuel';
   planet: PlanetId | null; good?: GoodId; qty?: number; amount: number; profit?: number; note?: string;
 }
 export interface Order {
@@ -80,7 +91,7 @@ export interface Order {
   reward: number; issued: number; due: number; text: string;
 }
 export interface Dispatch { at: number; text: string; regime: RegimeId | null; tone: Tone }
-export interface Ship { at: PlanetId | null; from: PlanetId | null; to: PlanetId | null; progress: number; course: PlanetId | null; downUntil?: number; pending?: Maneuver /* a takeoff ordered, or a landing due */ }
+export interface Ship { at: PlanetId | null; from: PlanetId | null; to: PlanetId | null; progress: number; course: PlanetId | null; downUntil?: number; pending?: Maneuver /* a takeoff ordered, or a landing due */; burnt?: number /* how far along the lane fuel has been burnt for */; drift?: Adrift /* out of fuel */ }
 export interface Ending { won: boolean; at: number; shiftNo: number; shown: boolean }
 interface Campaign {
   v: 1;
@@ -91,6 +102,7 @@ interface Campaign {
   planets: Record<PlanetId, PlanetState>;
   fleet: Mover[];
   ship: Ship;
+  fuel: number;                  // % of the tank
   hold: Lot[];
   slots: number;
   cold: boolean;
@@ -143,6 +155,7 @@ function fresh(no = 1, keep?: Partial<Campaign>): Campaign {
     planets,
     fleet: FLEET.map((f) => ({ id: f.id, regime: f.regime, at: f.home, from: null, to: null, progress: 0, dwell: 30 + Math.random() * 120, pressing: 0 })),
     ship: { at: 'atlas', from: null, to: null, progress: 0, course: null },
+    fuel: 100,
     hold: [], slots: keep?.slots ?? 4, cold: keep?.cold ?? false,
     markets: freshMarkets(), shortages: [], seen: {}, ledger: [], run: 1,
     order: null, ordersDone: 0, ordersFailed: 0, dispatches: [],
@@ -160,8 +173,14 @@ let C: Campaign = (() => {
 })();
 let isNew = !localStorage.getItem(KEY);
 const save = () => { try { localStorage.setItem(KEY, JSON.stringify(C)); } catch { /* storage blocked */ } };
+/** Without fuel under way the levers are dead (and look it: style.css). */
+function syncThrottles() {
+  throttles.dead = Boolean(C.ship.drift);
+  document.body.classList.toggle('adrift', throttles.dead);
+}
+syncThrottles();
 /** Something changed that the chart or the port card shows. */
-function changed(kind = 'state') { save(); bus.emit({ type: 'campaign', source: kind }); }
+function changed(kind = 'state') { syncThrottles(); save(); bus.emit({ type: 'campaign', source: kind }); }
 
 /* ---- reading the state ---------------------------------------------------------------- */
 export const campaign = {
@@ -194,7 +213,7 @@ export function dockedAt(): PlanetId | null {
 /** Where the ship is, with the running shift's way so far. */
 export function shipPosition(): { at: PlanetId | null; from: PlanetId | null; to: PlanetId | null; progress: number; len: number } {
   const s = C.ship;
-  const live = shiftProgress();
+  const live = s.drift ? 0 : shiftProgress();   // adrift she makes no more way along the lane
   if (s.at) return { at: s.at, from: null, to: null, progress: 0, len: 0 };
   const len = laneBetween(s.from!, s.to!)?.len ?? 1;
   return { at: null, from: s.from, to: s.to, progress: Math.max(0, Math.min(len, s.progress + (live ?? 0))), len };
@@ -209,9 +228,16 @@ export function laneRival(a: PlanetId, b: PlanetId): RegimeId | null {
   const m = C.fleet.find((x) => !x.gone && x.regime !== OURS && !x.at && ((x.from === a && x.to === b) || (x.from === b && x.to === a)));
   return m ? m.regime : null;
 }
+/** Adrift: the planet whose neighbourhood she is in, or null out in the open. */
+function nearShore() {
+  if (!C.ship.drift) return null;
+  const { x, y } = driftPoint(C.ship.drift);
+  return PLANETS.find((p) => Math.hypot(p.x - x, p.y - y) < 120) ?? null;
+}
 /** The rival whose space the ship is in right now, or null. */
 export function shipRival(): RegimeId | null {
   const p = shipPosition();
+  if (C.ship.drift) { const near = nearShore(), o = near && C.planets[near.id].owner; return o && o !== OURS ? o : null; }
   if (p.at) { const o = C.planets[p.at].owner; return o && o !== OURS ? o : null; }
   return laneRival(p.from!, p.to!);
 }
@@ -223,6 +249,10 @@ export function shipRival(): RegimeId | null {
 export function shipRegion(): { id: RegionId; name: string; key: string } {
   const p = shipPosition();
   if (p.at) return { id: planet(p.at).kind, name: planet(p.at).name, key: p.at };
+  if (C.ship.drift) {
+    const near = nearShore();
+    return near ? { id: near.kind, name: near.name, key: near.id } : { id: 'deep', name: 'open space', key: 'deep:adrift' };
+  }
   const t = p.progress / p.len;
   if (p.len >= 1.5 && t > 0.3 && t < 0.7) return { id: 'deep', name: `${planet(p.from!).name} and ${planet(p.to!).name}`, key: `deep:${p.from}:${p.to}` };
   const near = planet(t < 0.5 ? p.from! : p.to!);
@@ -400,7 +430,7 @@ export function plotCourse(to: PlanetId | null) {
 /** Order the departure along the plotted lane: the journey begins once the takeoff has been flown. */
 export function startJourney(): boolean {
   const s = C.ship;
-  if (!s.at || !s.course || s.pending || C.over) return false;
+  if (!s.at || !s.course || s.pending || C.over || C.fuel < 1) return false;
   order('takeoff');
   return true;
 }
@@ -415,6 +445,7 @@ function castOff() {
   s.pending = undefined;
   s.from = s.at; s.to = s.course; s.at = null; s.course = null;
   s.progress = -(shiftProgress() ?? 0);
+  s.burnt = 0;
   C.run++;
   sfx.clunk();
   dispatch(`ATLAS-VII cast off from ${planet(s.from).name}, bound for ${planet(s.to).name}.`, 'info', C.planets[s.from].owner);
@@ -423,14 +454,157 @@ function castOff() {
 /** Turn back on the lane flown (off shift, under way). */
 export function reverseCourse() {
   const s = C.ship;
-  if (isShiftRunning() || s.at || !s.from || !s.to || crewJob) return;
+  if (isShiftRunning() || s.at || !s.from || !s.to || s.drift || crewJob) return;
   callOff();
   const len = laneBetween(s.from, s.to)!.len;
   [s.from, s.to] = [s.to, s.from];
-  s.progress = Math.max(0, len - s.progress);
+  s.progress = s.burnt = Math.max(0, len - s.progress);
   sfx.clunk();
   dispatch(`ATLAS-VII came about: now bound for ${planet(s.to).name}.`, 'info');
   changed('course');
+}
+
+/* ---- fuel ---------------------------------------------------------------------------------- */
+const autopilotOn = () => Boolean(controlValues.get('btn:AUTOPILOT')?.());
+const burnRate = () => FUEL_PER_WATCH * (autopilotOn() ? AUTOPILOT_BURN : 1);
+export const fuel = {
+  /** % of the tank left. */
+  get: () => C.fuel,
+  /** % a lane of this many watches takes, by hand or on autopilot. */
+  need: (watches: number, auto = false) => watches * FUEL_PER_WATCH * (auto ? AUTOPILOT_BURN : 1),
+  /** % the rest of the lane takes at the present rate; 0 in port or adrift. */
+  toGo() {
+    const p = shipPosition();
+    return p.at || C.ship.drift ? 0 : Math.max(0, p.len - Math.max(p.progress, C.ship.burnt ?? 0)) * burnRate();
+  },
+  autopilot: autopilotOn,
+  /** Credits for 1 % of the tank. Follows the port's price for fuel; a port that will not trade with you charges half as much again. */
+  price(p: PlanetId) {
+    const q = quote(p, 'fuel').buy;
+    return (q ?? rawPrice(p, 'fuel') * 1.5) / FUEL_UNIT;
+  },
+  /** % the shortest lane out of this port takes, with 1 to spare; 0 under way. */
+  least(): number {
+    const p = dockedAt();
+    return p ? Math.min(...neighbours(p).map((n) => laneBetween(p, n)!.len)) * FUEL_PER_WATCH + 1 : 0;
+  },
+  /**
+   * Stranded: the tank will not reach even the nearest port, and neither your credits nor what the hold
+   * would fetch here can buy what is missing. Gives the % to reach, or 0 if she can leave or you can pay.
+   * While it lasts the FUEL STILL in the REPAIRS drawer is open (repair-still.ts).
+   */
+  stranded(): number {
+    const p = dockedAt();
+    if (!p) return 0;
+    const least = fuel.least();
+    if (C.fuel >= least) return 0;
+    const cargo = C.hold.reduce((sum, l) => sum + (quote(p, l.good).sell ?? 0) * condFactor(l.cond) * l.qty, 0);
+    return wallet.get() + cargo < (least - C.fuel) * fuel.price(p) ? least : 0;
+  },
+};
+/** Fill the tank up to `level` %, or as far as your credits go. */
+export function buyFuel(level: number) {
+  const p = dockedAt();
+  if (!p) return;
+  const price = fuel.price(p);
+  const n = Math.min(Math.min(100, level) - C.fuel, wallet.get() / price);
+  if (n <= 0.05) return;
+  const cost = Math.min(wallet.get(), Math.ceil(n * price));
+  if (!wallet.spend(cost, 'fuel')) return;
+  fuelled(p, n, cost);
+}
+/** A batch out of the FUEL STILL. */
+export function brewFuel(n: number) {
+  const p = dockedAt();
+  if (p && n > 0) fuelled(p, n, 0);
+}
+function fuelled(p: PlanetId, n: number, cost: number) {
+  C.fuel = Math.min(100, C.fuel + n);
+  sfx.clunk();
+  ledger({ kind: 'fuel', planet: p, amount: cost ? -cost : 0, note: `${cost ? Math.round(n) : n.toFixed(1)} % of the tank${cost ? '' : ', home made'}` });
+  changed('fuel');
+}
+
+/** Every second under way: burn for the lane sailed since. A stretch is paid for once, even if a failed watch loses it again. */
+function burn() {
+  const s = C.ship, p = shipPosition();
+  if (p.at || s.drift) return;
+  const from = s.burnt ??= p.progress;
+  const d = p.progress - from;
+  if (d <= 0) return;
+  const rate = burnRate();
+  if (d * rate > C.fuel + 1e-6) { const dry = from + C.fuel / rate; C.fuel = 0; runDry(dry); return; }
+  C.fuel = Math.max(0, C.fuel - d * rate);
+  s.burnt = p.progress;
+  warnFuel((p.len - p.progress) * rate, (p.len - p.progress) * FUEL_PER_WATCH);
+}
+const warned = new Set<string>();   // one warning a journey, and another when the autopilot is what does it
+function warnFuel(need: number, byHand: number) {
+  if (need <= C.fuel + 0.5) return;
+  const saves = byHand <= C.fuel;
+  const key = `${C.run}:${saves}`;
+  if (warned.has(key)) return;
+  warned.add(key);
+  crewSay(crewActivity().who, saves
+    ? 'We will not make port at this burn. Take her off autopilot and we just might.'
+    : 'Fuel is short: we will run dry before we make port.', saves ? 'warn' : 'bad');
+}
+
+/** The tank is empty, this far along the lane: dead levers, off the route. */
+function runDry(at: number) {
+  const s = C.ship;
+  const len = laneBetween(s.from!, s.to!)!.len;
+  s.progress = s.burnt = Math.max(0, Math.min(len, at));
+  const spot = along(laneCurve(s.from!, s.to!), s.progress / len);
+  callOff();
+  abortManeuver();                  // a practice run
+  standDownThrottleFaults();
+  for (const l of ['MAIN', 'AUX', 'RCS', 'MIX']) controls.get(`lever:${l}`)?.(0);
+  s.drift = {
+    x: spot.x, y: spot.y, to: driftPort(spot.x, spot.y, s.from!, s.to!), t: 0,
+    total: Math.max(DRIFT_MIN_S, ((len - s.progress) * SHIFT_LENGTH_MS / 1000) * DRIFT_SLOWER), seed: 1 + Math.floor(Math.random() * 1e6),
+  };
+  sfx.warn();
+  dispatch(`ATLAS-VII ran out of fuel off ${planet(s.to!).name} and left her lane, adrift.`, 'bad');
+  crewSay(crewActivity().who, 'That is it: the tank is dry. No throttle, no trim. We go where she goes.', 'bad');
+  changed('adrift');
+}
+/** The DEV CONTROLS drawer: empty the tank for real. Under way she is adrift at once. */
+export function drainFuel() {
+  if (C.over) return;
+  C.fuel = 0;
+  const p = shipPosition();
+  if (p.at || C.ship.drift) { sfx.warn(); changed('fuel'); } else runDry(p.progress);
+}
+/** The DEV CONTROLS drawer: a full tank for nothing. Adrift, she is back on her lane where she left it. */
+export function fillFuel() {
+  if (C.over) return;
+  const s = C.ship;
+  C.fuel = 100;
+  if (s.drift) {
+    s.drift = undefined;
+    s.progress -= shiftProgress() ?? 0;   // the running shift's way so far is already in it
+  }
+  sfx.clunk();
+  changed('fuel');
+}
+/** Adrift: she wanders on, at the crew's pace off shift, until some port's tugs catch her. */
+function driftOn(real: number) {
+  const s = C.ship, d = s.drift!;
+  d.t += real * (isShiftRunning() ? 1 : SHIFT_LENGTH_MS / 1000 / CREW_SAIL_S);
+  if (d.t < d.total) return;
+  const meant = s.to;
+  s.to = d.to; s.drift = undefined;
+  dispatch(`Harbour tugs caught the ATLAS-VII drifting and brought her in to ${planet(d.to).name}.`, 'warn', C.planets[d.to].owner);
+  crewSay(crewActivity().who, `Tugs have us. That is ${titleName(planet(d.to).name)}${d.to === meant ? ', of all the luck.' : ', and not where we were going.'} Fill her up before we leave.`, 'info', 1500);
+  touchDown();
+}
+/** Where she is adrift, for the charts and screens; null while she has fuel or is in port. `port` shows once she is half way there. */
+export function adriftState(): { drift: Adrift; x: number; y: number; ang: number; leftMs: number; port: PlanetId | null } | null {
+  const d = C.ship.drift;
+  if (!d) return null;
+  const left = (d.total - d.t) * 1000 * (isShiftRunning() ? 1 : CREW_SAIL_S / (SHIFT_LENGTH_MS / 1000));
+  return { drift: d, ...driftPoint(d), leftMs: Math.max(0, left), port: d.t > d.total / 2 ? d.to : null };
 }
 
 /* ---- colonizing ------------------------------------------------------------------------- */
@@ -707,11 +881,13 @@ window.setInterval(() => {
   const real = Math.min(2, (now - lastReal) / 1000);
   lastReal = now;
   if (C.over) return;
+  burn();
   checkHelm();
   const rate = isShiftRunning() ? 1 : document.hidden || now - lastInput > IDLE_MS ? 0 : OFF_SHIFT_RATE;
   if (!rate) return;
   step(real * rate);
-  if (!isShiftRunning()) crewSail(real);
+  if (C.ship.drift) driftOn(real);
+  else if (!isShiftRunning()) crewSail(real);
   updateContact();
   if ((sinceSave += real) > 10) { sinceSave = 0; save(); }
   bus.emit({ type: 'campaign-tick', source: 'campaign' });
@@ -764,9 +940,12 @@ function order(kind: Maneuver) {
   if (!canFly()) crewFlies(kind);
   helmChanged('due');
 }
+/** The crew are held to the same rule as you: Chief or above. That leaves out Operator Okafor, pilot or not. */
+const crewRank = (id: CrewId) => RANKS.findIndex((r) => r.title === crewInfo(id).name.split(' ')[0].toUpperCase());
+/** Who of the crew flies her: the most senior one awake with the rank for it. */
 function helmsmanId(): CrewId | null {
-  const awake = crew.awake();
-  return awake.some((c) => c.id === 'okafor') ? 'okafor' : awake[0]?.id ?? null;
+  const fit = crew.awake().filter((c) => crewRank(c.id) >= MANEUVER_RANK).sort((a, b) => crewRank(b.id) - crewRank(a.id));
+  return fit[0]?.id ?? null;
 }
 function crewFlies(kind: Maneuver) {
   if (crewJob || adrift() || isFaultActive()) return;   // not in the middle of a fault: tried again every second
@@ -801,12 +980,24 @@ function touchDown() {
   const sh = C.ship;
   if (sh.at || !sh.to) return;
   const p = sh.to;
-  sh.at = p; sh.from = sh.to = null; sh.progress = 0; sh.course = null; sh.pending = undefined;
+  sh.at = p; sh.from = sh.to = null; sh.progress = 0; sh.course = null; sh.pending = undefined; sh.burnt = undefined;
   const events: string[] = [];
   dock(p, events);
   if (isShiftRunning()) landedOnShift = { at: p, events };   // told in the shift's report
   else for (const e of events) dispatch(e, 'warn', C.planets[p].owner);
   changed('docked');
+}
+/** Where the DEV CONTROLS drawer's teleport would put her: the end of her lane, or of the plotted one; null with nowhere to go. */
+export const teleportTo = (): PlanetId | null => (C.over || isFaultActive() ? null : C.ship.at ? C.ship.course : C.ship.to);
+/** The DEV CONTROLS drawer: straight into port at the destination. No takeoff, no landing, no fuel burnt. */
+export function teleport() {
+  if (!teleportTo()) return;
+  abortManeuver();
+  if (crewJob) { crewJob = null; setCrewFlying(false); }
+  C.ship.drift = undefined;   // adrift, she still gets to where she was going
+  if (C.ship.at) castOff();
+  touchDown();
+  helmChanged('flown');
 }
 /** The course changed: whatever was due no longer is. */
 function callOff() {
@@ -814,7 +1005,7 @@ function callOff() {
   C.ship.pending = undefined;
   helmChanged('off');
 }
-/** The crew member who would fly her now (the pilot, if awake), or null with nobody up. */
+/** The crew member who would fly her now, or null with nobody of the rank awake. */
 export function helmsman(): string | null {
   const id = helmsmanId();
   return id && crewInfo(id).call;
@@ -830,6 +1021,7 @@ export function delegateManeuver() {
 /** Every second: has she reached the end of her lane, and is the crew on what is theirs to fly? */
 function checkHelm() {
   const p = shipPosition();
+  if (C.ship.drift) return;
   if (!p.at && p.to && !C.ship.pending && p.progress >= p.len - 1e-6) order('landing');
   else if (C.ship.pending && !crewJob && !canFly()) { crewFlies(C.ship.pending); if (crewJob) helmChanged('due'); }
 }
@@ -858,7 +1050,7 @@ const met = new Set<string>();  // one contact per ship per departure
 /** How far apart (in watches of lane) the ATLAS-VII and a fleet ship are, or null if not on her lane. */
 function laneGap(m: Mover): number | null {
   const p = shipPosition();
-  if (p.at || m.at || m.gone || !p.from || !p.to || !m.from || !m.to) return null;
+  if (p.at || C.ship.drift || m.at || m.gone || !p.from || !p.to || !m.from || !m.to) return null;
   const same = m.from === p.from && m.to === p.to, back = m.from === p.to && m.to === p.from;
   if (!same && !back) return null;
   const along = same ? m.progress : p.len - m.progress;
@@ -1029,10 +1221,12 @@ function onShiftEnded() {
     events.push(...landedOnShift.events);
     course = `Landed at ${planet(arrived).name}`;
     landedOnShift = null;
-  } else if (sh.at) course = `Holding at ${planet(sh.at).name}: no course plotted`;
+  } else if (sh.drift) course = 'Out of fuel: adrift, off her lane';
+  else if (sh.at) course = `Holding at ${planet(sh.at).name}: no course plotted`;
   else {
     const len = laneBetween(sh.from!, sh.to!)!.len;
     sh.progress = clamp(sh.progress + advanceOf(s), 0, len);
+    sh.burnt = Math.max(sh.burnt ?? 0, sh.progress);   // a clean watch's extra way costs no fuel
     if (sh.progress >= len - 1e-6) course = `Reached ${planet(sh.to!).name}: ${canFly() ? 'waiting for you to land her' : 'the crew is landing her'}`;
     else {
       // a failed watch lost the way she had made: no landing after all

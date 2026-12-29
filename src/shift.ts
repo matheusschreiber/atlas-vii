@@ -18,11 +18,11 @@
  */
 import { bus, el } from './utils';
 import { sfx } from './sfx';
-import { controls } from './widgets';
+import { controls, throttles } from './widgets';
 import { persist } from './persist';
 import { isBeingFlown } from './maneuver';
 import { activeFaults, cancelAllFaults, startFault, type Pattern } from './faults';
-import { RANKS, isUnlocked, listTiles, rankIndex, ribbonsBetween, titleCase, unlocksAt, type Ribbon } from './ranks';
+import { RANKS, isUnlocked, listTiles, needsThrottles, rankIndex, ribbonsBetween, titleCase, unlocksAt, type Ribbon } from './ranks';
 import { orders } from './orders';
 
 /* ---- fault catalog ------------------------------------------------------ */
@@ -387,10 +387,21 @@ const gap = (t: number) => {
   return Math.max(MIN_GAP_MS, base * watchPace * (paceScale?.() ?? 1));
 };
 
+/** With the throttles dead, nothing breaks that needs them to be put right. */
+export const canBreakOut = (name: Pattern) => !throttles.dead || !needsThrottles(name);
+/** The throttles have just died: call off, and off the record, whatever could only be cleared with them. */
+export function standDownThrottleFaults() {
+  const names = activeFaults().filter(needsThrottles);
+  if (!names.length) return;
+  records = records.filter((r) => r.outcome !== null || !names.includes(r.name));
+  for (const name of names) bus.emit({ type: 'fault', source: name, value: false });
+  nextAt = performance.now() + gap((performance.now() - startedAt) / SHIFT_MS);
+}
+
 /** Pick the next fault for this point in the shift (t = 0..1). */
 function pick(t: number): FaultInfo | null {
   const first = shiftNo <= 1;
-  const cleared = CATALOG.filter((f) => isUnlocked(f.name, career.xp));
+  const cleared = CATALOG.filter((f) => isUnlocked(f.name, career.xp) && canBreakOut(f.name));
   const weight = (f: FaultInfo) => {
     if (f.name === lastName && cleared.length > 1) return 0;   // no repeats, unless it is all a Cadet is cleared for
     if (f.severity === 'caution') return t < 0.7 ? 3 : 1;
@@ -432,7 +443,7 @@ function trigger(f: FaultInfo) {
   records.push({ name: f.name, severity: f.severity, startedAt: performance.now(), endedAt: null, mistakes: 0, level: 0, mult: 1, peeked: manualOpen, outcome: null });
 }
 
-/* ---- safe mode: nothing breaks while it is on (switch in the TRIGGERS drawer) ---- */
+/* ---- safe mode: nothing breaks while it is on (switch in the DEV CONTROLS drawer) ---- */
 let safeMode = persist.get<boolean>('safe-mode', false);
 export const isSafeMode = () => safeMode;
 /** On: stand down whatever is burning, off the record, and start no more faults. Off: the next one is a normal gap away. */
@@ -497,7 +508,7 @@ function tick() {
   if (isBeingFlown()) { nextAt = Math.max(nextAt, now + 8000); return; }
   const live = activeFaults();
   if (live.length === 0 && now >= nextAt) {
-    const left = openingFault ? CATALOG.find((x) => x.name === openingFault) : null;
+    const left = openingFault && canBreakOut(openingFault) ? CATALOG.find((x) => x.name === openingFault) : null;
     openingFault = null;
     const f = left ?? pick(t);
     if (f) trigger(f);
@@ -855,7 +866,7 @@ const SPACE_BLOCKED = '.boot, .shift-report, .cm-overlay, .cp-ending, body.edit-
 
 /**
  * Top-bar START SHIFT / countdown button. Click twice to stand down early. Key: Space (always twice to end).
- * While something from the Triggers tab runs it reads END TRIGGER and stops that instead.
+ * While something from the Dev Controls tab runs it reads END TRIGGER and stops that instead.
  */
 export function createShiftButton(trigger: { active: () => boolean; end: () => void }): HTMLElement {
   const btn = el('button', { class: 'chip-btn shift-btn', type: 'button' });
