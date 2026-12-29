@@ -34,7 +34,7 @@
  *   page the planets until the sinking orbit shows → FLIGHT MODE = ORBIT →
  *   MAIN ≥ 50 → BOOST three times, each while the ship crosses the burn window
  *   (it swaps sides after every good burn) → FLIGHT MODE = CRUISE.
- *   A burn off the window or unseen, REENTRY, LAND, or sinking into the air = mistake.
+ *   A burn off the window or unseen, REENTRY, or sinking into the air = mistake.
  */
 import { bus } from './utils';
 import { persist } from './persist';
@@ -1363,11 +1363,10 @@ const gravity: Fault = (() => {
       if (e.type === 'radio' && e.source === 'FLIGHT MODE') {
         if (inputs.flight === 'CRUISE' && burns >= BURNS) { ctx.end('resolved'); return; }
         show();
-        if (inputs.flight === 'REENTRY') slip('REENTRY');
+        if (inputs.flight === 'REENTRY') slip('REENTRY');   // the manual's "never"
         else if (burns > 0 && burns < BURNS && inputs.flight !== 'ORBIT') slip('ORBIT LOST', 0);
       }
       if (e.type === 'button' && e.value && e.source === 'BOOST') burn();
-      if (e.type === 'button' && e.value && e.source === 'LAND') slip('LAND');   // the manual's "never"
     },
   };
 })();

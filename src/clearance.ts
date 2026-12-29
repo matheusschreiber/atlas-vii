@@ -2,7 +2,7 @@
  * Clearance UI (progression, see ranks.ts):
  *  - rank insignia beside the ATLAS-VII brand, with progress to the next rank
  *    and its three milestone ribbons; a promotion swaps the insignia once its
- *    commission is filed (promotion.ts)
+ *    commission is filed (promotion.ts). A click opens the manual at the ranks
  *  - RESTRICTED cover plates bolted over the tiles the operator is not
  *    cleared for yet; a promotion unbolts them once its commission is filed
  *  - training triggers for faults above the operator's rank are locked
@@ -13,8 +13,9 @@ import { RANKS, insigniaSvg, requiredRank, ribbonsInBand, tileRank } from './ran
 import { service } from './shift';
 import type { Pattern } from './faults';
 
-export function createRankBadge(): HTMLElement {
-  const badge = el('div', { class: 'rank-badge' });
+export function createRankBadge(onClick: () => void): HTMLElement {
+  const badge = el('button', { class: 'rank-badge', type: 'button' });
+  badge.addEventListener('click', onClick);
   const icon = el('span', { class: 'rb-icon' });
   const name = el('span', { class: 'rb-name' });
   const fill = el('span', { class: 'rb-fill' });
@@ -43,7 +44,9 @@ export function createRankBadge(): HTMLElement {
     ticks.forEach((t, k) => t.classList.toggle('on', k < held));
     badge.dataset.rank = String(i);
     badge.title = `${RANKS[i].title} · pay grade ×${RANKS[i].pay.toFixed(2)} · ${xp.toLocaleString('en-US')} service points`
-      + (pending ? ' · promotion waiting: see the Captain' : next ? ` · ${(next.xp - xp).toLocaleString('en-US')} more to ${next.title} · ${held}/3 ribbons` : ' · highest clearance');
+      + (pending ? ' · promotion waiting: see the Captain' : next ? ` · ${(next.xp - xp).toLocaleString('en-US')} more to ${next.title} · ${held}/3 ribbons` : ' · highest clearance')
+      + ' · click for the ranks in the manual';
+    badge.setAttribute('aria-label', `Clearance: ${RANKS[i].title}. Open the ranks in the manual`);
   };
   bus.on((e) => {
     if (e.type === 'xp') paint();

@@ -494,7 +494,8 @@ function contentsGroup(): Group {
 
 export interface Guidebook {
   root: HTMLElement;
-  open(entryId?: string): void;
+  /** Open the manual, at an entry if given; `part` (a selector) picks the page of it that holds that part. */
+  open(entryId?: string, part?: string): void;
   close(): void;
   toggle(): void;
   isOpen(): boolean;
@@ -608,8 +609,9 @@ export function createGuidebook(): Guidebook {
     b.addEventListener('click', () => jumpToEntry(b.dataset.entryGoto!)),
   ));
   const entryPage = (id: string) => pages.findIndex((p) => p.sheet.querySelector(`.g-blk[data-entry="${id}"]`));
-  function jumpToEntry(id: string) {
-    const pi = entryPage(id);
+  function jumpToEntry(id: string, part?: string) {
+    const at = part ? pages.findIndex((p) => p.sheet.querySelector(`.g-blk[data-entry="${id}"] ${part}, .g-blk[data-entry="${id}"]${part}`)) : -1;
+    const pi = at >= 0 ? at : entryPage(id);
     if (pi >= 0) goto(pi, () => highlight(id));
   }
 
@@ -757,11 +759,11 @@ export function createGuidebook(): Guidebook {
 
   return {
     root,
-    open(entryId?: string) {
+    open(entryId?: string, part?: string) {
       setOpen(true);
       if (!entryId) return;
       paginate();
-      jumpToEntry(entryId);
+      jumpToEntry(entryId, part);
     },
     close: () => setOpen(false),
     toggle: () => setOpen(!opened),

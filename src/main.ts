@@ -66,7 +66,7 @@ function makeConsole() {
     el('div', { class: 'brand' }, [
       Object.assign(el('span', { class: 'brand-flag', title: 'The Directorate · Order. Supply. Unity.' }), { innerHTML: emblemSvg('directorate') }),
       el('span', { class: 'brand-name', textContent: 'ATLAS-VII' }),
-      createRankBadge(),
+      createRankBadge(() => guidebook.open('rank-ladder', '.g-ladder')),   // straight to the chart that marks your rank
     ]),
     el('div', { class: 'clock-group' }, [
       el('div', { class: 'clock', id: 'clock' }),
@@ -297,13 +297,6 @@ function centerPanel(): HTMLElement {
       shape: 'square',
       latching: true,
     }), 'ENGAGED'),
-    masterKorry(pushButton({
-      label: 'LAND',
-      color: 'blue',
-      size: 'lg',
-      shape: 'square',
-      latching: true,
-    }), 'ARMED'),
   );
   masterBay.append(masterRow);
   panel.append(masterBay);

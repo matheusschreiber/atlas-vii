@@ -4772,8 +4772,16 @@ body.blackout #app { animation: bo-die 3.6s ease-in forwards; }
     linear-gradient(175deg, #efe3bf, #dccb9c);
   box-shadow: 0 1px 0 rgba(255, 255, 255, 0.35) inset, 0 -1px 0 rgba(110, 70, 25, 0.25) inset, 1px 2px 3px rgba(0, 0, 0, 0.7);
   transform: rotate(-1deg);
-  cursor: default;
+  border: 0;
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+  transition: filter 0.15s, transform 0.15s;
 }
+.rank-badge:hover { filter: brightness(1.1); transform: rotate(-1deg) translateY(-1px); }
+.rank-badge:hover .rb-name { text-decoration: underline; text-underline-offset: 2px; }
+.rank-badge:active { transform: rotate(-1deg) translateY(1px); }
+.rank-badge:focus-visible { outline: 2px dashed var(--tube-amber); outline-offset: 3px; }
 /* slightly lifted, weathered edge */
 .rank-badge::after { content: ''; position: absolute; inset: 0; pointer-events: none; box-shadow: inset 0 0 6px rgba(120, 75, 25, 0.35); }
 .rb-screw {
@@ -4967,14 +4975,27 @@ body.blackout #app { animation: bo-die 3.6s ease-in forwards; }
 .cm-seal.small svg { width: 18px; height: 18px; }
 .cm-perks { margin: 4px 0 0; padding: 0; list-style: none; display: flex; flex-direction: column; gap: 2px; font-family: 'IM Fell English', Georgia, serif; font-size: 13px; color: #3d2d1d; }
 .cm-perks li::before { content: '✦ '; color: #8e1d14; }
-.cm-foot { align-self: stretch; display: flex; align-items: flex-end; justify-content: space-between; gap: 12px; margin-top: 10px; }
-/* no faults or panels to list: leave the signature room above its line */
-.cm-perks:not(:has(li:nth-child(3))) { padding-bottom: 26px; }
+.cm-foot { align-self: stretch; display: flex; align-items: flex-end; justify-content: space-between; gap: 12px; margin-top: 34px; /* room for the signature above its line */ }
 .cm-given { font-family: 'Special Elite', 'Courier New', monospace; font-size: 10px; color: #6b5538; text-align: left; }
 .cm-sign { display: flex; flex-direction: column; align-items: center; min-width: 120px; border-top: 1px solid rgba(43, 29, 18, 0.6); padding-top: 1px; position: relative; }
 .cm-sig { position: absolute; bottom: 14px; font-family: 'Caveat', 'Segoe Print', cursive; font-size: 28px; color: #23407a; transform: rotate(-6deg); }
 .cm-sig-k { font-family: 'Special Elite', 'Courier New', monospace; font-size: 9px; letter-spacing: 2px; color: #6b5538; }
-.cm-file { min-width: 180px; }
+.cm-overlay { overflow: auto; padding: 16px 0; }
+/* it lies on the dark desk, not on the paper: a brass plate, easy to find */
+.cm-overlay .cm-file {
+  flex: none;
+  min-width: 240px;
+  padding: 12px 22px 10px;
+  border: 1px solid #1a1206;
+  border-radius: 3px;
+  background: linear-gradient(180deg, #f0d58d, #c79a3f 55%, #a87c2a);
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.6), 0 0 0 2px #6b4f1c, 0 6px 16px rgba(0, 0, 0, 0.7);
+  color: #22160a;
+  font-size: 14px;
+  font-weight: 700;
+}
+.cm-overlay .cm-file:hover { background: linear-gradient(180deg, #ffe7a6, #dcae4f 55%, #bb8d36); }
+.cm-overlay .cm-file:focus-visible { outline: 2px dashed #ffe7a6; outline-offset: 5px; }
 @media (prefers-reduced-motion: reduce) {
   .cm-card, .cm-seal, .cm-overlay.filing .cm-card, .rb-icon.swap-out, .rb-icon.swap-in { animation: none; }
 }
@@ -7089,6 +7110,23 @@ body {
 .horizon-display { flex: none; align-self: center; width: 240px; height: 240px; }
 .horizon-display svg { display: block; width: 100%; height: 100%; border-radius: 50%; box-shadow: 0 4px 9px rgba(0, 0, 0, 0.75); }
 .hz-lit { transition: opacity 0.3s; }
+/* far off level: a soft red light pulses round the edge of the module, one pulse per alarm (ALARM_S
+   in horizon.ts), stronger once she strains */
+.hz-alert {
+  position: absolute;
+  inset: 0;
+  z-index: 2;
+  pointer-events: none;
+  opacity: 0;
+  border: 1.5px solid rgba(255, 84, 54, 0.9);
+  border-radius: inherit;
+  box-shadow: inset 0 0 26px 3px rgba(255, 58, 30, 0.5);
+}
+.tile[data-horizon-alert] .hz-alert { --hz-glow: 0.6; animation: hz-alert 1.6s ease-in-out infinite; }
+.tile[data-horizon-alert='strain'] .hz-alert { --hz-glow: 0.9; animation-duration: 0.8s; }
+.edit-layout .hz-alert { display: none; }
+@keyframes hz-alert { 0%, 100% { opacity: 0.08; } 45% { opacity: var(--hz-glow); } }
+@media (prefers-reduced-motion: reduce) { .tile[data-horizon-alert] .hz-alert { animation: none; opacity: calc(var(--hz-glow) * 0.6); } }
 .hz-line { stroke: #fbf6e2; stroke-width: 2; }
 .hz-post { stroke: #fbf6e2; stroke-width: 1; opacity: 0.75; }
 .hz-rung { stroke: #f4efdc; stroke-width: 1.1; opacity: 0.8; }
@@ -7138,50 +7176,93 @@ body {
 .tile.powered-off .status-lamps .led-cell { --lc: 90, 100, 97; }
 .tile.powered-off .status-lamps .led-cell::after { visibility: hidden; }
 
-/* MASTER: the two keys and the four buttons rearrange themselves for the tile's shape, so they stay
-   as large as it allows and share out the height:
-   - usual: keys side by side over a row of buttons
-   - tall: keys side by side, buttons two by two
-   - narrow: keys stacked, buttons two by two (one column of everything in a sliver)
+/* MASTER: the two keys are big dials, and with the three buttons they rearrange themselves for the
+   tile's shape, so everything stays as large as it allows:
+   - usual: dials side by side over a row of buttons
+   - tall: dials stacked on the left, buttons in a column beside them
+   - narrow: dials stacked, then a big BOOST beside ABORT and AUTOPILOT (one column in a sliver)
    - long and low: everything in one line */
 .tile[data-tile-id='MASTER'] { container: mb / size; }
 .master-bay.fill-tile { min-width: min-content; }
 .master-bay.fill-tile .master-row {
   flex: 1;
-  grid-template-columns: repeat(4, minmax(84px, 1fr));
+  grid-template-columns: repeat(6, minmax(45px, 1fr));
   grid-auto-rows: max-content;   /* leftover height goes between the rows, not into them */
   align-content: space-evenly;
   align-items: center;
   justify-content: center;
+  gap: 4px;
 }
-.master-bay.fill-tile .master-row > .ignition { min-width: 132px; }
-@container mb (max-aspect-ratio: 1.15) {
-  .master-bay.fill-tile .master-row { grid-template-columns: repeat(2, minmax(136px, 1fr)); }
-  .master-bay.fill-tile .master-row > .ignition { grid-column: span 1; }
+.master-bay.fill-tile .master-row > .ignition { grid-column: span 3; min-width: 140px; height: auto; gap: 0; }
+.master-bay.fill-tile .master-row > .push-btn { grid-column: span 2; height: 82px; }
+.master-bay.fill-tile .mb-korry .cap { width: 78px; height: 60px; }
+.master-bay.fill-tile .mb-dome .cap { width: 64px; height: 64px; }
+/* a dial: the positions engraved around a round plate, START on a red sector, the name on its rim */
+.master-bay.fill-tile .ig-plate {
+  zoom: 1.3;
+  width: 108px;
+  height: 108px;
+  margin: 0;
+  border-radius: 50%;
+  background:
+    radial-gradient(circle, #0b0f10 39px, transparent 39.5px),
+    conic-gradient(from 38deg, transparent 0, rgba(190, 48, 30, 0.5) 3deg 41deg, transparent 44deg),
+    radial-gradient(circle at 38% 22%, #46525360, transparent 60%),
+    linear-gradient(170deg, #333d3f, #161c1e);
+  box-shadow:
+    inset 0 0 0 1px #0a0d0e,
+    inset 0 0 0 2.5px #6d7875,
+    inset 0 0 0 3.5px #0d1112,
+    0 3px 7px rgba(0, 0, 0, 0.75);
 }
-/* tall: each control fills its half of the tile: bigger lock cylinders with their positions drawn in
-   closer, and larger, wider buttons */
-@container mb (min-aspect-ratio: 0.5801) and (max-aspect-ratio: 1.15) {
-  .master-bay.fill-tile .master-row { gap: 4px; }
-  .master-bay.fill-tile .master-row > .ignition { height: auto; gap: 8px; }
-  .master-bay.fill-tile .ig-plate { zoom: 1.22; width: 111px; height: 88px; margin: 0; }
-  .master-bay.fill-tile .ig-pos::before { top: -43px; }
-  .master-bay.fill-tile .ig-pos::after { top: -53px; font-size: 7.5px; letter-spacing: 0; }
-  .master-bay.fill-tile .ig-pos.start::after { transform: translateX(-50%) rotate(calc(var(--a) * -1)) translateX(24%); }
-  .master-bay.fill-tile .ig-label { font-size: 10.5px; letter-spacing: 1.5px; }
-  .master-bay.fill-tile .master-row > .push-btn { height: auto; padding: 8px 0 7px; }
-  .master-bay.fill-tile .push-btn .cap { zoom: 1.22; }
-  .master-bay.fill-tile .mb-korry .cap { width: 92px; }
+.master-bay.fill-tile .ig-ring { bottom: 19px; }
+.master-bay.fill-tile .ig-pos { bottom: 54px; }
+.master-bay.fill-tile .ig-pos::before { top: -42px; height: 2.5px; }
+.master-bay.fill-tile .ig-pos::after { top: -49.5px; transform: translateX(-50%); font-size: 7.5px; letter-spacing: 0.4px; color: #b4bdb7; }
+.master-bay.fill-tile .ig-pos.start::after { color: #ffb3a0; }
+.master-bay.fill-tile .ig-pos.active::after { color: #ffd98a; }
+.master-bay.fill-tile .ig-label {
+  position: relative;
+  margin-top: -17px;
+  padding: 4px 9px;
+  border: 1px solid #0a0d0e;
+  border-radius: 3px;
+  background: linear-gradient(180deg, #3f4a4c, #20282a);
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.22), 0 2px 4px rgba(0, 0, 0, 0.7);
+  color: #e6eae2;
+  font-size: 10px;
+  font-weight: 700;
+  letter-spacing: 1.2px;
+  line-height: 1;
+  white-space: nowrap;
 }
-@container mb (max-aspect-ratio: 0.58) {
-  .master-bay.fill-tile .master-row { grid-template-columns: repeat(2, minmax(84px, 1fr)); }
-  .master-bay.fill-tile .master-row > .ignition { grid-column: span 2; }
+@container mb (max-aspect-ratio: 0.85) {
+  .master-bay.fill-tile .master-row {
+    grid-template-columns: minmax(142px, 1.35fr) minmax(108px, 1fr);
+    grid-auto-rows: minmax(51px, auto);
+    grid-auto-flow: dense;
+    row-gap: 0;
+  }
+  .master-bay.fill-tile .master-row > .ignition { grid-area: auto / 1 / span 3; }
+  .master-bay.fill-tile .master-row > .push-btn { grid-area: auto / 2 / span 2; height: auto; padding: 0; }
+  .master-bay.fill-tile .mb-dome .cap { zoom: 1.25; }
+  .master-bay.fill-tile .mb-korry .cap { zoom: 1.1; width: 84px; height: 66px; }
+}
+@container mb (max-aspect-ratio: 0.5) {
+  .master-bay.fill-tile .master-row { grid-template-columns: repeat(2, minmax(92px, 1fr)); grid-auto-rows: max-content; grid-auto-flow: row; row-gap: 4px; }
+  .master-bay.fill-tile .master-row > .ignition { grid-area: auto / span 2; }
+  .master-bay.fill-tile .master-row > .push-btn { grid-area: auto / span 1; padding: 7px 0 6px; }
+  .master-bay.fill-tile .master-row > .mb-dome { grid-row: span 2; }
+  .master-bay.fill-tile .mb-dome .cap { zoom: 1.12; }
+  .master-bay.fill-tile .mb-korry .cap { zoom: 1; width: 78px; height: 58px; }
 }
 @container mb (max-aspect-ratio: 0.29) {
-  .master-bay.fill-tile .master-row { grid-template-columns: minmax(132px, 1fr); }
-  .master-bay.fill-tile .master-row > .ignition { grid-column: span 1; }
+  .master-bay.fill-tile .master-row { grid-template-columns: minmax(140px, 1fr); }
+  .master-bay.fill-tile .master-row > .ignition { grid-area: auto / span 1; }
+  .master-bay.fill-tile .master-row > .mb-dome { grid-row: span 1; }
 }
-@container mb (min-aspect-ratio: 2.5) {
-  .master-bay.fill-tile .master-row { grid-template-columns: repeat(2, minmax(132px, 190px)) repeat(4, minmax(84px, 130px)); }
-  .master-bay.fill-tile .master-row > .ignition { grid-column: span 1; }
+@container mb (min-aspect-ratio: 2.2) {
+  .master-bay.fill-tile .master-row { grid-template-columns: repeat(2, minmax(142px, 190px)) repeat(3, minmax(104px, 150px)); }
+  .master-bay.fill-tile .master-row > :is(.ignition, .push-btn) { grid-column: span 1; }
+  .master-bay.fill-tile .push-btn .cap { zoom: 1.12; }
 }

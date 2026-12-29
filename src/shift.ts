@@ -91,7 +91,6 @@ export const CATALOG: FaultInfo[] = [
     // the planetary view is left as it is; the fault picks a planet that is not on it
     controls.get('radio:FLIGHT MODE')?.(2); // CRUISE
     controls.get('lever:MAIN')?.(15);
-    controls.get('btn:LAND')?.(false);
   } },
 ];
 export const info = (name: Pattern) => CATALOG.find((f) => f.name === name)!;

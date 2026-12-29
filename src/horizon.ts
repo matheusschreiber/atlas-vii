@@ -218,6 +218,17 @@ function fly(root: HTMLElement) {
   let level = 0;  // what the HORIZON lamp in the STATUS module shows
   let alarmIn = 0;
   let strained = false;
+  // a red light pulses round the module in time with the alarm (style.css); '' puts it out
+  const light = el('span', { class: 'hz-alert', ariaHidden: 'true' } as any);
+  let lit = '';
+  const alert = (how: '' | 'far' | 'strain') => {
+    if (how === lit) return;
+    const tile = root.closest<HTMLElement>('.tile');
+    if (!tile) return;
+    lit = how;
+    if (!light.isConnected) tile.append(light);
+    if (how) tile.dataset.horizonAlert = how; else delete tile.dataset.horizonAlert;
+  };
   const strain = (on: boolean) => {
     if (on === strained) return;
     strained = on;
@@ -249,7 +260,7 @@ function fly(root: HTMLElement) {
     const ms = now - last;
     if (ms < 32) return; // ~30 updates a second, like the globe
     last = now;
-    if (!cabinPower.on) { strain(false); return; }
+    if (!cabinPower.on) { strain(false); alert(''); return; }
     const dt = Math.min(ms, 100) / 1000;
     t += dt;
     const cleared = horizonCleared();
@@ -267,6 +278,7 @@ function fly(root: HTMLElement) {
     if (next !== level) { level = next; bus.emit({ type: 'horizon-level', source: 'horizon', value: level }); }
     // trimmed back to level: the drill is done, and the drift she was trimmed against stays
     if (drilling && !shove && level === 0) { before = null; setHorizonDrill(false); sfx.resolved(false); }
+    alert(!cleared || level < 2 ? '' : level === 3 ? 'strain' : 'far');
     // far off: the attitude alarm, twice as often once she strains
     if (level < 2 || !cleared) alarmIn = 0;
     else if ((alarmIn -= dt) <= 0) { alarmIn = level === 3 ? ALARM_S.strain : ALARM_S.far; sfx.attitude(level === 3); }

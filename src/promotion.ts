@@ -86,7 +86,9 @@ export function initPromotion() {
     file.focus();
 
     const done = () => {
+      if (file.disabled) return;
       file.disabled = true;
+      window.removeEventListener('keydown', onKey, true);
       sfx.page();
       // slide it into the STATS drawer's handle
       const to = document.querySelector('.side-drawer.stats .side-handle')?.getBoundingClientRect();
@@ -106,6 +108,15 @@ export function initPromotion() {
         ceremony();
       }, 750);
     };
+    // the button, a click beside the certificate, Escape or Enter: all of them file it
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key !== 'Escape' && e.key !== 'Enter') return;
+      e.preventDefault();
+      e.stopPropagation();
+      if (!e.repeat) done();
+    };
+    window.addEventListener('keydown', onKey, true);
+    overlay.addEventListener('click', (e) => { if (e.target === overlay) done(); });
     file.addEventListener('click', done);
   }
 
