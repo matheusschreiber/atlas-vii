@@ -160,7 +160,7 @@ export function crewWatchScreen(): HTMLElement {
       voyage.dataset.mode = onShift ? 'you' : 'crew';
       const pct = `${Math.round(f * 100)}%`;
       const away = detourState();
-      if (away) set(vInfo, away.leg === 'out' ? `HELPING ${away.name} · ${mmss(away.leftMs)}` : `BACK TO HER LANE · ${mmss(away.leftMs)}`);
+      if (away) set(vInfo, away.leg === 'hold' ? 'HOLDING · CHOOSE A ROUTE IN NAV' : away.leg === 'out' ? `HELPING ${away.name} · ${mmss(away.leftMs)}` : `BACK TO HER LANE · ${mmss(away.leftMs)}`);
       else set(vInfo, left < 0.02 ? `${pct} · ARRIVING` : `${pct} · ETA ${mmss(etaMs(left, onShift))} · ${fuel.toGo() > fuel.get() + 0.5 ? '⚠ FUEL SHORT' : fuel.thirsty() ? `AUTOPILOT: FUEL ×${AUTOPILOT_BURN}` : onShift ? 'FULL SPEED' : 'CREW PACE'}`);
     }
     // a takeoff or landing: who has it, and how long the crew needs (or which step you are on)

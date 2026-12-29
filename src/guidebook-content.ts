@@ -766,7 +766,7 @@ export const chapters: Chapter[] = [
         steps: [
           'Click the drifting ship on the chart. Her card shows how far she is and the fuel it takes.',
           'Press *GO AND HELP HER*. From port you take off first (II-5). The ship leaves her lane, flies over and gives her *20 %* of your tank.',
-          'She then flies back to the lane by herself. *TURN BACK* calls it off on the way out.',
+          'She then waits there for a *new route*. Click one of the lit planets, or pick one beside the chart: each shows the fuel it takes. *TURN BACK*, on the way out, calls the rescue off and takes her back to her lane.',
         ],
         note: 'Helping another regime’s ship raises relations by *20*. A Directorate ship only thanks you.',
         never: 'Do not give away the fuel you need yourself. The card warns you when you would not make port.',

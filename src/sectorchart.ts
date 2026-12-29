@@ -4,7 +4,7 @@
  * and where they are heading, and the ATLAS-VII. Used by the NAV drawer and,
  * small and still, by the campaign's ending screen.
  */
-import { adriftState, campaign, detourState, dockedAt, laneRival, moverSpot, shipPosition } from './campaign';
+import { adriftState, campaign, detourState, routeOptions, dockedAt, laneRival, moverSpot, shipPosition } from './campaign';
 import { driftTrack } from './adrift';
 import {
   CH, CW, FLEET, LANES, PLANETS, REGIMES, along, laneBetween, laneCurve, lenText, neighbours, qPath, regime, seeded, split,
@@ -97,7 +97,7 @@ export function chartSvg(o: ChartOpts = {}): string {
   const detour = detourState();   // off it under power, to or from a rescue
   const docked = dockedAt();
   const course = campaign.ship().course;
-  const choices = docked ? new Set(neighbours(docked)) : new Set<PlanetId>();
+  const choices = new Set<PlanetId>(docked ? neighbours(docked) : routeOptions().map((r) => r.to));
 
   let lanes = '';
   for (const l of LANES) {
@@ -114,7 +114,7 @@ export function chartSvg(o: ChartOpts = {}): string {
       // measured from where she sailed from (a lane's curve runs one fixed way, whichever way she flies it)
       const t = Math.max(0, Math.min(1, pos.progress / pos.len));
       const [a, b] = split(laneCurve(pos.from!, pos.to!), t);
-      lanes += `<path d="${qPath(a)}" class="nv-route done"/>${lost ? '' : `<path d="${qPath(b)}" class="nv-route ahead next"/>`}`;
+      if (detour?.leg !== 'hold') lanes += `<path d="${qPath(a)}" class="nv-route done"/>${lost ? '' : `<path d="${qPath(b)}" class="nv-route ahead next"/>`}`;
     }
     // watches on every lane; bright on the ones you could take from here
     const mid = along(c, 0.5);

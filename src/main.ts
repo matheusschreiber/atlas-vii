@@ -27,7 +27,7 @@ import { initFeedback } from './feedback';
 import { initCabin, restoreControls } from './cabin';
 import { createRankBadge, initClearance } from './clearance';
 import { initPromotion } from './promotion';
-import { campaign, drainFuel, fillFuel, fuel, teleport, teleportTo, AUTOPILOT_BURN, distressCall, testDistress, initCampaign } from './campaign';
+import { campaign, drainFuel, fillFuel, fuel, teleport, teleportTo, teleportShip, AUTOPILOT_BURN, distressCall, testDistress, initCampaign } from './campaign';
 import { planet } from './sector';
 import { initEnding } from './ending';
 import { initContact } from './contact';
@@ -1050,11 +1050,11 @@ const fillTrigger = () => liveTrigger('I-5', 'FILL THE TANK', 'practice', () => 
   const full = fuel.get() >= 99.95 && !throttles.dead;
   return { text: full ? 'FULL' : 'FREE', off: full };
 }, fillFuel);
-/** Straight to the end of the lane, or of the plotted course. */
+/** Straight to the end of the lane, or of the plotted course; on a rescue, to the ship in need. */
 const teleportTrigger = () => liveTrigger('VI-2', 'TELEPORT', 'practice', () => {
   const to = teleportTo();
-  const nowhere = campaign.ship().at && !campaign.ship().course;
-  return { text: to ? planet(to).name : nowhere ? 'NO COURSE' : 'TASK RUNNING', off: !to };
+  const nowhere = (campaign.ship().at && !campaign.ship().course) || campaign.ship().detour?.leg === 'hold';
+  return { text: to ? teleportShip() ?? planet(to).name : nowhere ? 'NO COURSE' : 'TASK RUNNING', off: !to };
 }, () => { screenFlash(); teleport(); });
 
 /** Another ship runs out of fuel now, instead of waiting for it to happen. */

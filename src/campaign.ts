@@ -91,8 +91,8 @@ export type Tone = 'good' | 'warn' | 'bad' | 'info';
 export interface PlanetState { owner: RegimeId | null; loyalty: number; wonBy?: 'force' | 'aid'; lastVisit?: number }
 export interface Mover { id: string; regime: RegimeId; at: PlanetId | null; from: PlanetId | null; to: PlanetId | null; progress: number; dwell: number; pressing: number; gone?: boolean; drift?: Adrift /* out of fuel, calling for help */; aside?: Aside /* off her lane or out of port, on a rescue or on the way back from one */ }
 interface Aside { x: number; y: number; ang: number; to: 'help' | 'home' }
-/** The ATLAS-VII off her lane under power: out to a drifting ship, or back to the lane. */
-export interface Detour { x: number; y: number; ang: number; leg: 'out' | 'back'; id?: string }
+/** The ATLAS-VII off her lane under power: out to a drifting ship, holding beside her once she is helped (until a new route is chosen), or to a lane. */
+export interface Detour { x: number; y: number; ang: number; leg: 'out' | 'hold' | 'back'; id?: string }
 export interface Lot { good: GoodId; qty: number; cond: number; cost: number }   // cost: what the units held were bought for, in all
 interface Market { drift: Record<GoodId, number>; pressure: Record<GoodId, number> }
 export interface Shortage { planet: PlanetId; good: GoodId; until: number }
@@ -515,14 +515,14 @@ export const fuel = {
   /** % the rest of the lane takes at the present rate; 0 in port or adrift. */
   toGo() {
     const p = shipPosition();
-    if (C.ship.detour) return detourFuel(C.ship.detour);
+    if (C.ship.detour) return C.ship.detour.leg === 'hold' ? 0 : detourFuel(C.ship.detour);
     return p.at || C.ship.drift ? 0 : Math.max(0, p.len - Math.max(p.progress, C.ship.burnt ?? 0)) * burnRate();
   },
   autopilot: autopilotOn,
   /** Is the autopilot burning extra fuel right now? Not in port, adrift, or holding off a planet: nothing burns there. */
   thirsty() {
     const p = shipPosition();
-    return autopilotOn() && !p.at && !C.ship.drift && C.fuel > 0 && (Boolean(C.ship.detour) || p.progress < p.len - 1e-6);
+    return autopilotOn() && !p.at && !C.ship.drift && C.fuel > 0 && (C.ship.detour ? C.ship.detour.leg !== 'hold' : p.progress < p.len - 1e-6);
   },
   /** Credits for 1 % of the tank. Follows the port's price for fuel; a port that will not trade with you charges half as much again. */
   price(p: PlanetId) {
@@ -1053,12 +1053,28 @@ function touchDown() {
   changed('docked');
 }
 /** Where the DEV CONTROLS drawer's teleport would put her: the end of her lane, or of the plotted one; null with nowhere to go. */
-export const teleportTo = (): PlanetId | null => (C.over || isFaultActive() ? null : C.ship.at ? C.ship.course : C.ship.to);
-/** The DEV CONTROLS drawer: straight into port at the destination. No takeoff, no landing, no fuel burnt. */
+export const teleportTo = (): PlanetId | null => (C.over || isFaultActive() || C.ship.detour?.leg === 'hold' ? null : C.ship.at ? C.ship.course : C.ship.to);
+/** On the way to a drifting ship, or taking off to go to one: her name. The teleport goes there first. */
+export const teleportShip = (): string | null => {
+  const m = wreck(C.ship.detour?.id ?? C.ship.answering);
+  return m && fleetName(m.id);
+};
+/**
+ * The DEV CONTROLS drawer: straight into port at the destination, or alongside the ship she is on her way
+ * to help. No takeoff, no landing, no fuel burnt.
+ */
 export function teleport() {
   if (!teleportTo()) return;
   abortManeuver();
   if (crewJob) { crewJob = null; setCrewFlying(false); }
+  if (teleportShip()) {
+    if (C.ship.at) castOff();   // this begins the detour
+    const d = C.ship.detour!, at = moverSpot(wreck(d.id)!);
+    d.x = at.x - MEET; d.y = at.y;
+    detourOn(0);                // alongside: the fuel goes over now
+    helmChanged('flown');
+    return;
+  }
   C.ship.drift = C.ship.detour = C.ship.answering = undefined;   // off her lane, she still gets to where she was going
   if (C.ship.at) castOff();
   touchDown();
@@ -1099,7 +1115,8 @@ function checkHelm() {
  *
  * Now and then a ship near you runs dry instead. She drifts on the chart, calling, until you go over
  * (from her card on the chart) and give her RESCUE_SHARE % of your tank, or until tugs reach her.
- * That flight leaves the lane: straight out, then back to the nearest point of the lane.
+ * That flight leaves the lane, straight out. Once she is helped the ATLAS-VII holds there until you choose
+ * a new route (routeOptions), then flies to the nearest point of its lane. Called off, she just goes back.
  */
 const fleetName = (id: string) => FLEET.find((f) => f.id === id)?.name ?? id.toUpperCase();
 const helperShip = () => (C.ship.drift ? C.fleet.find((m) => !m.gone && m.aside?.to === 'help') ?? null : null);
@@ -1243,7 +1260,7 @@ export function rescueTerms(id: string): { fly: number; share: number; ms: numbe
   const rest = laneBetween(from, to)!.len * (1 - join.t) * burnRate();
   const why = C.over ? 'The campaign is over'
     : s.drift ? 'You are adrift yourself'
-    : s.detour ? (s.detour.leg === 'out' ? 'On the way' : 'Get back to your lane first')
+    : s.detour && s.detour.leg !== 'hold' ? (s.detour.leg === 'out' ? 'On the way' : 'Get back to your lane first')
     : s.at && !port ? 'Finish your shift first'
     : adrift() ? 'Your engines are down'
     : s.pending || crewJob ? `Wait for the ${s.pending ?? 'crew'} first`
@@ -1289,6 +1306,7 @@ function detourFuel(d: Detour, rate = burnRate()): number {
 /** Every second off her lane under power. */
 function detourOn(real: number) {
   const s = C.ship, d = s.detour!;
+  if (d.leg === 'hold') return;
   const m = d.leg === 'out' ? wreck(d.id) : null;
   if (d.leg === 'out' && !m) {
     d.leg = 'back'; d.id = undefined;
@@ -1317,24 +1335,51 @@ function rescued(m: Mover) {
   C.fuel -= give;
   m.aside = { ...moverSpot(m), to: 'home' };
   m.drift = undefined;
-  d.leg = 'back'; d.id = undefined;
+  d.leg = 'hold'; d.id = undefined;
   sfx.resolved(true);
   const before = C.relations[m.regime] ?? 0;
   relate(m.regime, RESCUE_REL);
   const now = C.relations[m.regime] ?? 0;
   if (m.regime === OURS) hail(m, 'Engines are lit. We owe you one, ATLAS-VII. Order. Supply. Unity.', 'good');
   else hail(m, before < -30 ? 'You came. After everything, you came. We will tell them at home.' : 'Engines are lit. We will not forget this, ATLAS-VII.', 'good');
-  crewOpinion({ rios: 3, holt: 1 }, { rios: 'We did a good thing today.' }, 5000);
+  crewOpinion({ rios: 3, holt: 1 }, { rios: 'We did a good thing today. So, where to now? Pick us a route on the NAV chart.' }, 5000);
   dispatch(`The ATLAS-VII gave ${name} (${rg.short}) ${Math.round(give)} % of her fuel.${m.regime === OURS ? '' : ` Relations ${before} → ${now}.${before < ALLY_REL && now >= ALLY_REL ? ' Their ships will come if we run dry.' : ''}`}`, 'good', m.regime);
   changed('rescue');
 }
+export interface RouteOption { to: PlanetId; from: PlanetId; fuel: number; short: boolean; rival: RegimeId | null }
+/** Holding after a rescue: the five nearest planets and the one she was bound for, each by its best lane in. */
+export function routeOptions(): RouteOption[] {
+  const s = C.ship, d = s.detour;
+  if (d?.leg !== 'hold') return [];
+  const near = [...PLANETS].sort((a, b) => apart(a, d) - apart(b, d)).slice(0, 5).map((p) => p.id);
+  if (!near.includes(s.to!)) near.push(s.to!);
+  return near.map((to) => {
+    const best = neighbours(to).map((from) => {
+      const join = nearestOnLane(from, to, d.x, d.y);
+      return { from, fuel: (join.dist / DETOUR_WATCH + laneBetween(from, to)!.len * (1 - join.t)) * burnRate() };
+    }).sort((a, b) => a.fuel - b.fuel)[0];
+    return { to, ...best, short: best.fuel > C.fuel, rival: laneRival(best.from, to) };
+  });
+}
+/** Off again, for one of those. */
+export function chooseRoute(to: PlanetId) {
+  const o = routeOptions().find((r) => r.to === to);
+  if (!o) return;
+  const s = C.ship, d = s.detour!;
+  s.from = o.from; s.to = o.to;
+  s.progress = s.burnt = nearestOnLane(o.from, o.to, d.x, d.y).t * laneBetween(o.from, o.to)!.len;   // where she will join it
+  d.leg = 'back';
+  sfx.clunk();
+  dispatch(`ATLAS-VII set a new course for ${planet(to).name}.`, 'info');
+  changed('course');
+}
 /** The ATLAS-VII's own detour, for the charts and screens; null on her lane. */
-export function detourState(): { leg: 'out' | 'back'; name: string | null; id: string | null; x: number; y: number; ang: number; goal: { x: number; y: number }; leftMs: number } | null {
+export function detourState(): { leg: Detour['leg']; name: string | null; id: string | null; x: number; y: number; ang: number; goal: { x: number; y: number }; leftMs: number } | null {
   const s = C.ship, d = s.detour;
   if (!d) return null;
   const m = d.leg === 'out' ? wreck(d.id) : null;
-  const goal = m ? moverSpot(m) : nearestOnLane(s.from!, s.to!, d.x, d.y);
-  return { leg: m ? 'out' : 'back', name: m && fleetName(m.id), id: m?.id ?? null, x: d.x, y: d.y, ang: d.ang, goal: { x: goal.x, y: goal.y }, leftMs: (Math.max(0, apart(d, goal) - (m ? MEET : 0)) / DETOUR_SPEED) * 1000 };
+  const goal = m ? moverSpot(m) : d.leg === 'hold' ? d : nearestOnLane(s.from!, s.to!, d.x, d.y);
+  return { leg: m ? 'out' : d.leg === 'hold' ? 'hold' : 'back', name: m && fleetName(m.id), id: m?.id ?? null, x: d.x, y: d.y, ang: d.ang, goal: { x: goal.x, y: goal.y }, leftMs: (Math.max(0, apart(d, goal) - (m ? MEET : 0)) / DETOUR_SPEED) * 1000 };
 }
 
 /* ---- contacts: passing another ship on the lane ------------------------------------------------ */
@@ -1533,7 +1578,7 @@ function onShiftEnded() {
     course = `Landed at ${planet(arrived).name}`;
     landedOnShift = null;
   } else if (sh.drift) course = 'Out of fuel: adrift, off her lane';
-  else if (sh.detour) course = sh.detour.leg === 'out' && sh.detour.id ? `Off her lane, on the way to help ${fleetName(sh.detour.id)}` : 'On the way back to her lane';
+  else if (sh.detour) course = sh.detour.leg === 'out' && sh.detour.id ? `Off her lane, on the way to help ${fleetName(sh.detour.id)}` : sh.detour.leg === 'hold' ? 'Holding in open space: no route chosen' : 'On the way back to her lane';
   else if (sh.at) course = `Holding at ${planet(sh.at).name}: no course plotted`;
   else {
     const len = laneBetween(sh.from!, sh.to!)!.len;
