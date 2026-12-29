@@ -28,7 +28,7 @@ import { portraitSvg } from './crew-portraits';
 import { crewRadio } from './feedback';
 import { chapters } from './guidebook-content';
 import { isUnlocked } from './ranks';
-import { CATALOG, hull, info, isSafeMode, isShiftRunning, queueOpeningFault, service, setDamageFilter, stats, wallet, type ClearedFault, type FaultInfo } from './shift';
+import { CATALOG, hull, info, isInPort, isSafeMode, isShiftRunning, queueOpeningFault, service, setDamageFilter, stats, wallet, type ClearedFault, type FaultInfo } from './shift';
 import { controls } from './widgets';
 import type { Pattern } from './faults';
 
@@ -52,7 +52,7 @@ export const CREW: CrewInfo[] = [
     blurb: 'Cocky and fast. Flies the ATLAS-VII like a racing skiff.', watchStyle: 'On watch: clears faults fast, but slips now and then (more when tired).', helps: 'Trusted: banks the ship clear of the first critical hit of a shift.' },
   { id: 'holt', name: 'Captain Bram Holt', call: 'CAPT. HOLT', initials: 'BH', role: 'Shipmaster', station: 'COMMAND DECK', voice: 112, color: '#c9a23f',
     blurb: 'Gruff and practical. Runs the old ship on discipline, spit and spare parts.', watchStyle: 'On watch: slow and steady, patches things, spends parts.', helps: 'Trusted: talks you through it when you slip.' },
-  { id: 'rios', name: 'Chief Sefa Ríos', call: 'CHIEF RÍOS', initials: 'SR', role: 'Chief of Science', station: 'SENSOR BAY', voice: 175, color: '#5fb7c9',
+  { id: 'rios', name: 'Chief Sefa Ríos', call: 'CHIEF RÍOS', initials: 'SR', role: 'Scientist', station: 'SENSOR BAY', voice: 175, color: '#5fb7c9',
     blurb: 'Curious and nervous. Happiest with her instruments.', watchStyle: 'On watch: careful with cautions, freezes on criticals, logs survey data.', helps: 'Trusted: names a critical and its first step the moment it hits.' },
 ];
 export const crewInfo = (id: CrewId) => CREW.find((c) => c.id === id)!;
@@ -753,16 +753,17 @@ function calm() {
   activity = { kind: 'calm', left: t, total: t };
 }
 
-// safe mode: whatever they were working on is called off
+// safe mode, or she has landed: whatever they were working on is called off
 bus.on((e) => {
-  if (e.type !== 'safe-mode' || !e.value || activity.kind !== 'situation') return;
+  const off = (e.type === 'safe-mode' && e.value) || (e.type === 'campaign' && e.source === 'docked');
+  if (!off || activity.kind !== 'situation') return;
   workGlow?.remove(); workGlow = null;
   calm();
   bus.emit({ type: 'crew', source: 'activity' });
 });
 
 function startSituation() {
-  if (isSafeMode()) { calm(); return; }
+  if (isSafeMode() || isInPort()) { calm(); return; }
   const pool = CATALOG.filter((f) => isUnlocked(f.name, service.xp()));
   if (!pool.length) { calm(); return; }
   const f = pick(pool);

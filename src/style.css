@@ -5016,29 +5016,34 @@ body.blackout #app { animation: bo-die 3.6s ease-in forwards; }
 /* the top bar stays lit while the cabin is dark (rank, integrity, credits, START SHIFT) */
 .cabin-dark .top-bar, .cabin-booting .top-bar { z-index: 46; }
 
-/* OFF WATCH: a card hung on two cords from the top bar while the cabin is dark */
+/* OFF WATCH: a sheet of lined paper, taped up while the cabin is dark: typeset, with the two words by hand.
+   The ruling is 26px apart; every row is a multiple of that, so it sits on the lines. */
 .offwatch-sign {
   position: absolute;
   z-index: 47;
-  top: 104px;
+  top: 108px;
   left: 50%;
   display: flex;
   flex-direction: column;
   align-items: center;
-  gap: 6px;
-  padding: 18px 34px 14px;
+  width: max-content;
+  max-width: calc(100vw - 32px);
+  padding: 18px 36px 14px 58px;
   border: 0;
-  border-radius: 3px;
+  border-radius: 2px;
   color: #2b1d12;
   background:
-    url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='160' height='160'%3E%3Cfilter id='p'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='.75' numOctaves='3' seed='9'/%3E%3CfeColorMatrix values='0 0 0 0 .35 0 0 0 0 .25 0 0 0 0 .1 0 0 0 .2 0'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23p)'/%3E%3C/svg%3E"),
+    linear-gradient(90deg, transparent 38px, rgba(170, 50, 40, 0.4) 38px 39px, transparent 39px 42px, rgba(170, 50, 40, 0.4) 42px 43px, transparent 43px),
+    linear-gradient(transparent 25px, rgba(52, 84, 130, 0.32) 25px) 0 15px / 100% 26px,
     radial-gradient(ellipse at 30% 15%, rgba(255, 250, 230, 0.5), transparent 60%),
-    linear-gradient(170deg, #ecdfb9, #d6c28f);
-  box-shadow: inset 0 0 24px rgba(110, 70, 25, 0.35), 0 18px 40px rgba(0, 0, 0, 0.75), 0 4px 8px rgba(0, 0, 0, 0.5);
-  font: inherit;
+    radial-gradient(ellipse at 100% 100%, rgba(120, 75, 25, 0.25), transparent 50%),
+    url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='220' height='220'%3E%3Cfilter id='p'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='.75' numOctaves='3' seed='9'/%3E%3CfeColorMatrix values='0 0 0 0 .35 0 0 0 0 .25 0 0 0 0 .1 0 0 0 .16 0'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23p)'/%3E%3C/svg%3E"),
+    #e8dab2;
+  box-shadow: 0 10px 26px rgba(0, 0, 0, 0.7), 0 2px 4px rgba(0, 0, 0, 0.5), inset 0 0 30px rgba(110, 70, 25, 0.22);
+  font: 14px/26px 'Special Elite', 'Courier New', monospace;
   cursor: pointer;
-  transform-origin: 50% -60px;
   translate: -50% 0;
+  rotate: -0.8deg;
   opacity: 0;
   visibility: hidden;
   pointer-events: none;
@@ -5049,45 +5054,45 @@ body.blackout #app { animation: bo-die 3.6s ease-in forwards; }
   visibility: visible;
   pointer-events: auto;
   transition: opacity 0.6s 0.4s, visibility 0s;
-  animation: ow-swing 5s ease-in-out infinite;
 }
-/* the cords, up to the top bar */
-.offwatch-sign::before, .offwatch-sign::after {
-  content: '';
-  position: absolute;
-  bottom: calc(100% - 12px);
-  width: 2px;
-  height: 36px;
-  background: linear-gradient(#6b5a45, #3c3126);
-  box-shadow: 1px 0 1px rgba(0, 0, 0, 0.5);
-}
-.offwatch-sign::before { left: 30px; transform: rotate(10deg); transform-origin: bottom; }
-.offwatch-sign::after { right: 30px; transform: rotate(-10deg); transform-origin: bottom; }
-.ow-hole { position: absolute; top: 8px; width: 7px; height: 7px; border-radius: 50%; background: #111; box-shadow: inset 0 1px 1px #000, 0 0 0 2px #b9a679; }
-.ow-hole.l { left: 27px; }
-.ow-hole.r { right: 27px; }
+.offwatch-sign .cn-tape { top: -11px; width: 92px; height: 24px; rotate: 1.5deg; }
+.ow-head, .ow-text, .ow-title { position: relative; }
+.ow-head { top: 4px; font-family: 'IM Fell English SC', Georgia, serif; font-size: 13px; letter-spacing: 2px; color: #8e1d14; }
+.ow-text { top: 4px; font-family: 'IM Fell English', Georgia, serif; font-style: italic; font-size: 16px; color: #4a3826; }
 .ow-title {
-  padding: 4px 16px 2px;
-  border: 3px solid #a3261b;
-  outline: 1.5px solid #a3261b;
-  outline-offset: 3px;
+  top: 5px;
   color: #a3261b;
-  font-family: 'Cinzel', Georgia, serif;
-  font-size: 28px;
-  font-weight: 700;
-  letter-spacing: 6px;
-  mix-blend-mode: multiply;
-  transform: rotate(-3deg);
+  font-family: 'Caveat', 'Segoe Print', cursive;
+  font-size: 54px;
+  font-weight: 500;
+  line-height: 52px;
+  letter-spacing: 2px;
+  -webkit-text-stroke: 0.8px currentColor;   /* gone over twice with the pen */
 }
-.ow-text { margin-top: 8px; font-family: 'Special Elite', 'Courier New', monospace; font-size: 12px; letter-spacing: 1px; }
-.ow-hint { font-family: 'Caveat', 'Segoe Print', cursive; font-size: 20px; color: #23407a; transform: rotate(-2deg); }
-.offwatch-sign:hover .ow-hint { text-decoration: underline wavy rgba(35, 64, 122, 0.5); }
+.ow-hint { display: flex; align-items: baseline; gap: 9px; height: 26px; margin-top: 26px; }
+/* the spacebar, drawn in ink */
+.ow-key {
+  padding: 6px 24px 4px;
+  border: 1.5px solid currentColor;
+  border-bottom-width: 4px;
+  border-radius: 4px;
+  background: #f3e9cb;
+  font: inherit;
+  font-size: 13px;
+  line-height: 1;
+  letter-spacing: 3px;
+  text-indent: 3px;
+  transition: background 0.15s;
+}
+.offwatch-sign:hover .ow-key { background: #fffdf2; }
+.offwatch-sign:active .ow-key { border-bottom-width: 1.5px; }
 .offwatch-sign:focus-visible { outline: 2px dashed #ffd166; outline-offset: 4px; }
-@keyframes ow-swing {
-  0%, 100% { transform: rotate(-1.2deg); }
-  50% { transform: rotate(1.2deg); }
+/* no keyboard to press: "Tap to start shift" */
+@media (hover: none) and (pointer: coarse) {
+  .ow-key { display: none; }
+  .ow-press { font-size: 0; }
+  .ow-press::after { content: 'Tap'; font-size: 14px; }
 }
-@media (prefers-reduced-motion: reduce) { .cabin-dark .offwatch-sign { animation: none; } }
 
 /* EDIT tab: the left tabs' look, mirrored onto the right edge; toggles layout edit mode */
 .side-handle.edit-tab {

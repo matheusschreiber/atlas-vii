@@ -42,23 +42,59 @@
   text-align: center;
 }
 
-.boot-dial { width: 168px; height: 168px; filter: drop-shadow(0 0 22px rgba(232, 193, 121, 0.18)); }
-.boot-dial .bd-needle {
-  transform-origin: 100px 100px;
-  animation: boot-needle 2.6s cubic-bezier(.45, .05, .3, 1) var(--boot-offset) forwards,
-             boot-jitter 0.18s linear infinite alternate;
+.boot-dial {
+  width: min(224px, 38vh);
+  aspect-ratio: 1;
+  filter: drop-shadow(0 10px 16px rgba(0, 0, 0, 0.6)) drop-shadow(0 0 26px rgba(232, 193, 121, 0.14));
 }
-.boot.is-done .bd-needle { animation: none; transform: rotate(118deg); transition: transform 0.35s ease-out; }
-.boot-dial .bd-lamp { animation: boot-lamp 1.1s ease-in-out infinite alternate; }
+.bd-track, .bd-ready, .bd-fill { fill: none; stroke-width: 4; }
+.bd-track { stroke: #35291480; }
+.bd-ready { stroke: #3ddc6a; opacity: 0.3; }
+.bd-tick-minor { stroke: #8f7c56; stroke-width: 0.7; }
+.bd-tick-mid { stroke: #cbb98a; stroke-width: 1; }
+.bd-tick-major { stroke: #f0e6c8; stroke-width: 1.8; }
+.bd-num, .bd-name { font-family: 'Special Elite', 'Courier New', monospace; text-anchor: middle; }
+.bd-num { font-size: 10px; fill: #d9c79a; }
+.bd-name { font-size: 8px; letter-spacing: 2px; fill: #8f7c56; }
+
+/* needle, lit arc and bar share one set of timings, so they always agree */
+.bd-needle {
+  transform-origin: 100px 100px;
+  animation: boot-needle 2.8s cubic-bezier(.45, .05, .3, 1) var(--boot-offset) both,
+             boot-jitter 0.11s ease-in-out infinite alternate;
+}
+.bd-fill {
+  stroke: #ff9d2e;
+  stroke-dasharray: 100 200;
+  filter: drop-shadow(0 0 3px rgba(255, 157, 46, 0.7));
+  animation: boot-arc 2.8s cubic-bezier(.45, .05, .3, 1) var(--boot-offset) both;
+}
+.bd-lamp {
+  fill: #ff9d2e;
+  filter: drop-shadow(0 0 4px #ff9d2e);
+  animation: boot-lamp 0.7s ease-in-out infinite alternate;
+}
+.boot.is-done .bd-needle { transform: rotate(108deg); transition: transform 0.4s cubic-bezier(.3, 1.4, .5, 1); }
+.boot.is-done .bd-fill { stroke-dashoffset: 5; transition: stroke-dashoffset 0.4s ease-out; }
+.boot.is-done .bd-ready { opacity: 1; transition: opacity 0.3s; }
+.boot.is-done .bd-lamp { animation: none; fill: #3ddc6a; filter: drop-shadow(0 0 5px #3ddc6a); }
 
 @keyframes boot-needle {
   0%   { transform: rotate(-120deg); }
-  35%  { transform: rotate(-40deg); }
-  60%  { transform: rotate(10deg); }
-  100% { transform: rotate(78deg); }
+  22%  { transform: rotate(-66deg); }
+  44%  { transform: rotate(-12deg); }
+  66%  { transform: rotate(42deg); }
+  100% { transform: rotate(84deg); }
 }
-@keyframes boot-jitter { from { translate: 0 0; } to { translate: 0.4px 0; } }
-@keyframes boot-lamp { from { opacity: 0.35; } to { opacity: 1; } }
+@keyframes boot-arc {
+  0%   { stroke-dashoffset: 100; }
+  22%  { stroke-dashoffset: 77.5; }
+  44%  { stroke-dashoffset: 55; }
+  66%  { stroke-dashoffset: 32.5; }
+  100% { stroke-dashoffset: 15; }
+}
+@keyframes boot-jitter { from { rotate: -0.35deg; } to { rotate: 0.35deg; } }
+@keyframes boot-lamp { from { opacity: 0.3; } to { opacity: 1; } }
 
 .boot-title {
   font-family: 'Cinzel', Georgia, serif;
@@ -72,8 +108,8 @@
 
 .boot-bar {
   width: min(320px, 70vw);
-  height: 8px;
-  border-radius: 4px;
+  height: 6px;
+  border-radius: 3px;
   background: #050506;
   box-shadow: inset 0 1px 2px rgba(0, 0, 0, 0.9), 0 0 0 1px var(--brass-lo), 0 1px 0 rgba(255, 255, 255, 0.05);
   overflow: hidden;
@@ -85,12 +121,15 @@
   transform-origin: left;
   background: linear-gradient(90deg, var(--brass-lo), var(--brass), var(--brass-hi));
   box-shadow: 0 0 10px rgba(255, 157, 46, 0.5);
-  animation: boot-fill 2.6s cubic-bezier(.3, .6, .4, 1) var(--boot-offset) forwards;
+  animation: boot-fill 2.8s cubic-bezier(.45, .05, .3, 1) var(--boot-offset) both;
 }
-.boot.is-done .boot-bar > i { animation: none; transform: scaleX(1); transition: transform 0.3s ease-out; }
+.boot.is-done .boot-bar > i { transform: scaleX(1); transition: transform 0.3s ease-out; }
 @keyframes boot-fill {
-  0%   { transform: scaleX(0.02); }
-  100% { transform: scaleX(0.86); }
+  0%   { transform: scaleX(0); }
+  22%  { transform: scaleX(0.225); }
+  44%  { transform: scaleX(0.45); }
+  66%  { transform: scaleX(0.675); }
+  100% { transform: scaleX(0.85); }
 }
 
 /* boot messages: one at a time, stacked in the same line */

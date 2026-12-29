@@ -571,7 +571,7 @@ export const chapters: Chapter[] = [
         code: 'IV-3',
         title: 'Clearance',
         symptoms: [
-          'Only faults your rank is cleared for can break out during a shift.',
+          'Only faults your rank is cleared for can break out during a shift, and only *under way*. Nothing breaks out in port.',
           'A *Cadet* is cleared for one fault, the *Sawtooth* (II-1), and only for the panels it needs: {SIGNAL TRACE}, *CREW WATCH*, *THROTTLES* and *MASTER*.',
           'Every other console section is bolted shut behind a *RESTRICTED* plate that names the rank it needs.',
           'On promotion the bolts come out and the plates drop away. The newly cleared faults can occur from the next shift.',
@@ -610,7 +610,7 @@ export const chapters: Chapter[] = [
         symptoms: [
           '*Operator Imani Okafor*, pilot, *FLIGHT DECK*. Cocky and fast. On watch she clears faults quickly but *slips* now and then, more often when tired.',
           '*Captain Bram Holt*, shipmaster, *COMMAND DECK*. Gruff and practical. Slow and steady on watch: patches the hull between faults and spends parts doing it. Tired, he can *doze off* mid-job.',
-          '*Chief Sefa Ríos*, chief of science, *SENSOR BAY*. Curious and nervous. Careful with cautions and logs survey data that pays, but often *freezes* on a critical and leaves it for you.',
+          '*Chief Sefa Ríos*, scientist, *SENSOR BAY*. Curious and nervous. Careful with cautions and logs survey data that pays, but often *freezes* on a critical and leaves it for you.',
         ],
         figure: { kind: 'crew', caption: 'Fig. 16: The crew of the ATLAS-VII.' },
       },
@@ -621,7 +621,7 @@ export const chapters: Chapter[] = [
         symptoms: [
           'Off shift, with the cabin dark, one officer has the console for *5 minutes*, then hands over to the next: Okafor, Holt, Ríos, and round again.',
           'The *CREW WATCH* screen on the console shows who has it, the time left, what they are working on and who is next. It runs off the emergency bus and stays lit in the dark. Its {STATUS} line carries the ship’s messages: every procedure is read off it.',
-          'Faults still break out on their watch. A glow over the module shows where they are working. Slips leave *scorch marks*, *coffee rings* and *taped notes* on the console. Click a note to peel it off.',
+          'Faults still break out on their watch while she is under way. A glow over the module shows where they are working. Slips leave *scorch marks*, *coffee rings* and *taped notes* on the console. Click a note to peel it off.',
           'Their work can wear or patch the hull, earn or spend credits, and leave a *half-done fault* that opens your next shift.',
           'When your shift starts a *WATCH HANDOVER* slip sums up what happened while you were away.',
           'Their watches *never* move the ship. Only your shifts advance the route on the NAV chart.',
@@ -715,7 +715,7 @@ export const chapters: Chapter[] = [
           'Off shift the crew keeps her sailing at a *third* of your pace (one watch of lane every 15 minutes at the console). At *100 %* she holds off the planet until she is landed. They never leave on their own: leaving port is always your order.',
           'Under way, between shifts, *COME ABOUT* turns the ship back.',
         ],
-        never: 'Do not start a shift without a course plotted unless you mean to hold at port: the ship will not move.',
+        never: 'Do not start a shift without a course plotted unless you mean to hold at port: the ship will not move, and with no faults to clear the watch scores nothing.',
       },
       {
         id: 'regime-regions',

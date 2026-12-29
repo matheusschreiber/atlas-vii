@@ -39,7 +39,7 @@ import { DELEGATE_RANK, MANEUVER_RANK } from './ranks';
 import { leaderSvg } from './leaders';
 import { logRadio } from './radiolog';
 import {
-  SHIFT_LENGTH_MS, formatCredits, hull, shutdown, isShiftRunning, service, setFaultBias, setPaceScale, setReportExtras,
+  SHIFT_LENGTH_MS, formatCredits, hull, shutdown, isShiftRunning, service, setFaultBias, setPaceScale, setPortCheck, setReportExtras,
   shiftProgress, stats, wallet, type ShiftLog,
 } from './shift';
 import {
@@ -1184,6 +1184,7 @@ function faultBias(name: Pattern): { region: number; rival: number } {
   return { region, rival };
 }
 setFaultBias((f) => { const b = faultBias(f.name); return b.region * b.rival; });
+setPortCheck(() => C.ship.at !== null);
 setPaceScale(() => REGIONS[shipRegion().id].pace * (shipRival() ? 0.85 : 1));
 
 /* ---- the place makes itself felt: radio on entering it, a word when its trouble breaks out ---- */

@@ -10,7 +10,7 @@
  * (which is exactly when the crew has the watch).
  */
 import { bus, cabinPower, el } from './utils';
-import { SHIFT_LENGTH_MS, info, isShiftRunning, shiftTimeLeft } from './shift';
+import { SHIFT_LENGTH_MS, info, isInPort, isShiftRunning, shiftTimeLeft } from './shift';
 import { activeFaults } from './faults';
 import { WATCH_MS, crew, crewActivity, crewInfo } from './crew';
 import { repairStatus } from './repairs';
@@ -101,7 +101,7 @@ export function crewWatchScreen(): HTMLElement {
       set(timeBar, blocks(1 - left / (5 * 60 * 1000)));
       const f = activeFaults()[0];
       if (f) { const fi = info(f); set(now, `NOW ▸ SOLVING ${fi.label} · ${fi.code}`); state = fi.severity === 'critical' ? 'bad' : 'warn'; }
-      else set(now, 'NOW ▸ STANDING BY');
+      else set(now, isInPort() ? 'NOW ▸ IN PORT · NO TASKS' : 'NOW ▸ STANDING BY');
       set(nowBar, '');
     } else {
       const c = crewInfo(act.who);

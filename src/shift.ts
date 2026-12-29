@@ -284,6 +284,10 @@ export function setFaultBias(f: ((f: FaultInfo) => number) | null) { faultBias =
 /** Let the campaign tighten the calm between faults (× on the gap; below 1 = busier). */
 let paceScale: (() => number) | null = null;
 export function setPaceScale(f: (() => number) | null) { paceScale = f; }
+/** Is the ship standing in port? Nothing breaks out there: faults belong to the journey. */
+let portCheck: (() => boolean) | null = null;
+export function setPortCheck(f: (() => boolean) | null) { portCheck = f; }
+export const isInPort = () => portCheck?.() ?? false;
 /** Let the campaign add a section to the end-of-shift report (cargo, sector). */
 let reportExtras: (() => HTMLElement | null) | null = null;
 export function setReportExtras(f: (() => HTMLElement | null) | null) { reportExtras = f; }
@@ -363,6 +367,7 @@ let hullAtStart = 100;
 let streak = 0;                        // clean fixes in a row this shift
 let bestStreak = 0;
 let lastTick = 0;
+let wasInPort = false;                 // at the last tick: leaving port starts the wait for the first fault afresh
 let timeUp = false;                    // the clock ran out: waiting for the operator to end the shift
 
 const open = (name: Pattern) => records.find((r) => r.name === name && r.outcome === null);
@@ -374,6 +379,8 @@ export const shiftTimeLeft = () => (running ? Math.max(0, SHIFT_MS - (performanc
 /** This watch's own pace: most are ordinary, a fair share are calm (× on every gap). */
 let watchPace = 1;
 const rollWatchPace = () => { const r = Math.random(); return r < 0.3 ? 1.5 + Math.random() * 0.4 : r < 0.85 ? 1 + Math.random() * 0.25 : 0.85; };
+/** Calm before the first fault of a watch, or of a journey begun during one. */
+const firstFaultIn = () => (FIRST_FAULT_MS[0] + Math.random() * (FIRST_FAULT_MS[1] - FIRST_FAULT_MS[0])) * Math.min(1.3, watchPace);
 /** Calm between faults: long early, shorter late; scaled by the watch's pace and the ship's surroundings. */
 const gap = (t: number) => {
   const base = t < 0.35 ? 30000 + Math.random() * 25000 : t < 0.7 ? 22000 + Math.random() * 18000 : 16000 + Math.random() * 16000;
@@ -483,6 +490,9 @@ function tick() {
   }
   if (SHIFT_MS - elapsed < QUIET_END_MS || safeMode) return;
 
+  // nothing breaks out in port; once she is away, the first fault takes as long as at the start of a watch
+  if (isInPort()) { wasInPort = true; return; }
+  if (wasInPort) { wasInPort = false; nextAt = now + firstFaultIn(); }
   // nothing breaks out during a takeoff or a landing, nor in the first moments after it
   if (isBeingFlown()) { nextAt = Math.max(nextAt, now + 8000); return; }
   const live = activeFaults();
@@ -580,7 +590,8 @@ export function startShift() {
   bestStreak = 0;
   startedAt = performance.now();
   watchPace = rollWatchPace();
-  nextAt = startedAt + (FIRST_FAULT_MS[0] + Math.random() * (FIRST_FAULT_MS[1] - FIRST_FAULT_MS[0])) * Math.min(1.3, watchPace);
+  wasInPort = false;
+  nextAt = startedAt + firstFaultIn();
   document.body.classList.add('shift-running');
   sfx.clunk();
   bus.emit({ type: 'shift', source: 'shift', value: 'started' });

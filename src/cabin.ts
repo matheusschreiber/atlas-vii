@@ -101,13 +101,19 @@ export function initCabin() {
   const shade = el('div', { class: 'cabin-shade', ariaHidden: 'true' } as any);
   consoleEl.append(shade);
 
-  // a card hung from the top bar while the cabin is dark: why it is dark, and what to do
-  const sign = el('button', { class: 'offwatch-sign', type: 'button', title: 'Start a shift' }, [
-    el('span', { class: 'ow-hole l' }), el('span', { class: 'ow-hole r' }),
-    el('span', { class: 'ow-title', textContent: 'OFF WATCH' }),
+  // a sheet of lined paper taped up while the cabin is dark: why it is dark, and what to do
+  const sign = el('button', { class: 'offwatch-sign', type: 'button', title: 'Start a shift (Space)' }, [
+    el('span', { class: 'cn-tape' }),
+    el('span', { class: 'ow-head', textContent: 'Notice to the Operator' }),
+    el('span', { class: 'ow-title', textContent: 'off watch' }),
     el('span', { class: 'ow-text', textContent: 'Cabin power is down until a shift begins.' }),
-    el('span', { class: 'ow-hint', textContent: 'press Start Shift to power up ↗' }),
+    el('span', { class: 'ow-hint' }, [
+      el('span', { class: 'ow-press', textContent: 'Press' }),
+      el('kbd', { class: 'ow-key', textContent: 'SPACE' }),
+      el('span', { textContent: 'to start shift' }),
+    ]),
   ]);
+  sign.setAttribute('aria-keyshortcuts', 'Space');
   sign.addEventListener('click', () => document.querySelector<HTMLButtonElement>('.shift-btn:not(.running)')?.click());
   consoleEl.append(sign);
 

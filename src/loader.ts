@@ -6,27 +6,64 @@
 const STARTED_KEY = 'atlas-boot-started';
 const MIN_SHOW_MS = 1600;   // the boot screen stays up at least this long, counted from PLAY NOW
 
-const DIAL_TICKS = Array.from({ length: 13 }, (_, i) => {
-  const a = ((-120 + i * 20) - 90) * (Math.PI / 180);
-  const r1 = i % 2 ? 70 : 66;
-  return `<line x1="${(100 + Math.cos(a) * r1).toFixed(1)}" y1="${(100 + Math.sin(a) * r1).toFixed(1)}" x2="${(100 + Math.cos(a) * 78).toFixed(1)}" y2="${(100 + Math.sin(a) * 78).toFixed(1)}" stroke="${i >= 11 ? '#ff3b30' : '#e8c179'}" stroke-width="${i % 2 ? 1.5 : 3}"/>`;
+/* Dial geometry: 200x200 face, 0..100 swept over -120..120 degrees (0 = straight up). */
+const polar = (deg: number, r: number): string => {
+  const a = (deg - 90) * (Math.PI / 180);
+  return `${(100 + Math.cos(a) * r).toFixed(2)} ${(100 + Math.sin(a) * r).toFixed(2)}`;
+};
+const arc = (from: number, to: number, r: number): string =>
+  `M${polar(from, r)} A${r} ${r} 0 ${to - from > 180 ? 1 : 0} 1 ${polar(to, r)}`;
+
+const DIAL_TICKS = [
+  { cls: 'minor', r: 67, on: (i: number) => i % 5 !== 0 },
+  { cls: 'mid', r: 65, on: (i: number) => i % 5 === 0 && i % 10 !== 0 },
+  { cls: 'major', r: 62, on: (i: number) => i % 10 === 0 },
+].map(({ cls, r, on }) => {
+  const d = Array.from({ length: 51 }, (_, i) => i).filter(on)
+    .map((i) => `M${polar(-120 + i * 4.8, r)} L${polar(-120 + i * 4.8, 71)}`).join('');
+  return `<path class="bd-tick-${cls}" d="${d}"/>`;
 }).join('');
+
+const DIAL_NUMERALS = [0, 20, 40, 60, 80, 100].map((n) => {
+  const [x, y] = polar(-120 + n * 2.4, 51).split(' ');
+  return `<text class="bd-num" x="${x}" y="${y}" dy="3.5">${n}</text>`;
+}).join('');
+
+const DIAL_SCREWS = [45, 135, 225, 315].map((deg) => {
+  const [x, y] = polar(deg, 91.5).split(' ');
+  return `<g transform="translate(${x} ${y}) rotate(${deg * 1.7})"><circle r="3" fill="url(#bd-cap)" stroke="#1a1207" stroke-width=".7"/><path d="M-2 0H2" stroke="#1a1207" stroke-width=".9"/></g>`;
+}).join('');
+
+const NEEDLE = 'M98.6 122 L97.4 100 L99.4 34 L100 30 L100.6 34 L102.6 100 L101.4 122Z';
 
 export const BOOT_MARKUP = `
 <div class="boot-inner">
   <svg class="boot-dial" viewBox="0 0 200 200" aria-hidden="true">
     <defs>
-      <radialGradient id="bd-face" cx="50%" cy="40%" r="65%"><stop offset="0" stop-color="#2a2418"/><stop offset="1" stop-color="#0d0b08"/></radialGradient>
-      <linearGradient id="bd-rim" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#e8c179"/><stop offset=".5" stop-color="#8a611f"/><stop offset="1" stop-color="#e8c179"/></linearGradient>
+      <radialGradient id="bd-face" cx="50%" cy="36%" r="70%"><stop offset="0" stop-color="#2e2719"/><stop offset=".6" stop-color="#17130c"/><stop offset="1" stop-color="#090806"/></radialGradient>
+      <linearGradient id="bd-rim" x1=".15" y1="0" x2=".85" y2="1"><stop offset="0" stop-color="#f3d9a0"/><stop offset=".22" stop-color="#b8863f"/><stop offset=".5" stop-color="#6d4b19"/><stop offset=".78" stop-color="#a97a37"/><stop offset="1" stop-color="#4a3413"/></linearGradient>
+      <linearGradient id="bd-lip" x1=".15" y1="0" x2=".85" y2="1"><stop offset="0" stop-color="#2c1e0a"/><stop offset=".55" stop-color="#8a611f"/><stop offset="1" stop-color="#e8c179"/></linearGradient>
+      <radialGradient id="bd-cap" cx="36%" cy="30%" r="75%"><stop offset="0" stop-color="#f7e2b0"/><stop offset=".45" stop-color="#b8863f"/><stop offset="1" stop-color="#4a3413"/></radialGradient>
+      <linearGradient id="bd-glass" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#fff" stop-opacity=".13"/><stop offset="1" stop-color="#fff" stop-opacity="0"/></linearGradient>
     </defs>
-    <circle cx="100" cy="100" r="96" fill="url(#bd-rim)"/>
-    <circle cx="100" cy="100" r="88" fill="url(#bd-face)" stroke="#1a1207" stroke-width="2"/>
-    <path d="M${(100 + Math.cos((100 - 90) * Math.PI / 180) * 74).toFixed(1)} ${(100 + Math.sin((100 - 90) * Math.PI / 180) * 74).toFixed(1)} A74 74 0 0 1 ${(100 + Math.cos((120 - 90) * Math.PI / 180) * 74).toFixed(1)} ${(100 + Math.sin((120 - 90) * Math.PI / 180) * 74).toFixed(1)}" fill="none" stroke="#ff3b30" stroke-width="6" opacity=".7"/>
+    <circle cx="100" cy="100" r="98" fill="url(#bd-rim)" stroke="#1a1207"/>
+    <circle cx="100" cy="100" r="85.5" fill="url(#bd-lip)" stroke="#1a1207"/>
+    <circle cx="100" cy="100" r="82" fill="url(#bd-face)" stroke="#050403" stroke-width="2"/>
+    ${DIAL_SCREWS}
+    <path class="bd-track" d="${arc(-120, 120, 75.5)}"/>
+    <path class="bd-ready" d="${arc(96, 120, 75.5)}"/>
+    <path class="bd-fill" pathLength="100" d="${arc(-120, 120, 75.5)}"/>
     ${DIAL_TICKS}
-    <text x="100" y="140" text-anchor="middle" font-family="Special Elite, monospace" font-size="11" fill="#8f7c56" letter-spacing="2">CORE</text>
-    <circle class="bd-lamp" cx="100" cy="62" r="4" fill="#ff9d2e"/>
-    <g class="bd-needle"><path d="M100 100 L97 104 L100 30 L103 104Z" fill="#ff3b30"/></g>
-    <circle cx="100" cy="100" r="9" fill="url(#bd-rim)" stroke="#1a1207"/>
+    ${DIAL_NUMERALS}
+    <text class="bd-name" x="100" y="78">CORE</text>
+    <circle cx="100" cy="146" r="7" fill="url(#bd-lip)" stroke="#050403"/>
+    <circle cx="100" cy="146" r="4.8" fill="#241505"/>
+    <circle class="bd-lamp" cx="100" cy="146" r="4.8"/>
+    <g transform="translate(1.5 3)" opacity=".45"><path class="bd-needle" d="${NEEDLE}" fill="#000"/></g>
+    <path class="bd-needle" d="${NEEDLE}" fill="#f0e6c8"/>
+    <circle cx="100" cy="100" r="9.5" fill="url(#bd-cap)" stroke="#1a1207"/>
+    <circle cx="100" cy="100" r="3" fill="#2c1e0a"/>
+    <path d="M24 92 A77 77 0 0 1 176 92 Q100 62 24 92Z" fill="url(#bd-glass)"/>
   </svg>
   <div class="boot-title">ATLAS-VII</div>
   <div class="boot-bar"><i></i></div>
@@ -66,10 +103,26 @@ export async function dismissBoot(): Promise<void> {
   await Promise.race([document.fonts?.ready, new Promise((r) => setTimeout(r, 2500))]);
   const wait = Math.max(0, MIN_SHOW_MS - elapsed);
   await new Promise((r) => setTimeout(r, wait));
-  boot.classList.add('is-done');
+  finishBoot(boot);
   await new Promise((r) => setTimeout(r, 450));
   boot.classList.add('is-gone');
   setTimeout(() => boot.remove(), 600);
+}
+
+/** Run the gauge and bar on to full from wherever their animations have got to, without a jump. */
+function finishBoot(boot: HTMLElement): void {
+  const moving = [...boot.querySelectorAll<SVGElement | HTMLElement>('.bd-needle, .bd-fill, .boot-bar > i')];
+  const now = moving.map((n) => {
+    const cs = getComputedStyle(n);
+    const m = new DOMMatrix(cs.transform);
+    return n.matches('.bd-needle')
+      ? { transform: `rotate(${Math.atan2(m.b, m.a) * 180 / Math.PI}deg)` }
+      : n.matches('.bd-fill') ? { strokeDashoffset: cs.strokeDashoffset } : { transform: `scaleX(${m.a})` };
+  });
+  moving.forEach((n, i) => { n.style.animation = 'none'; Object.assign(n.style, now[i]); });
+  void boot.offsetWidth;
+  boot.classList.add('is-done');
+  moving.forEach((n) => { n.style.transform = ''; n.style.strokeDashoffset = ''; });
 }
 
 function elapsedSinceStart(): number {
