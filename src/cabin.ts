@@ -104,21 +104,31 @@ export function initCabin() {
   const shade = el('div', { class: 'cabin-shade', ariaHidden: 'true' } as any);
   consoleEl.append(shade);
 
-  // a sheet of lined paper taped up while the cabin is dark: why it is dark, and what to do
-  const sign = el('button', { class: 'offwatch-sign', type: 'button', title: 'Start a shift (Space)' }, [
+  // a scrap of lined paper taped to the corner of the CREW WATCH module while the cabin is dark
+  const sign = el('button', { class: 'offwatch-sign', type: 'button', title: 'Cabin power is down until a shift begins. Start one (Space)' }, [
     el('span', { class: 'cn-tape' }),
-    el('span', { class: 'ow-head', textContent: 'Notice to the Operator' }),
     el('span', { class: 'ow-title', textContent: 'off watch' }),
-    el('span', { class: 'ow-text', textContent: 'Cabin power is down until a shift begins.' }),
     el('span', { class: 'ow-hint' }, [
-      el('span', { class: 'ow-press', textContent: 'Press' }),
       el('kbd', { class: 'ow-key', textContent: 'SPACE' }),
-      el('span', { textContent: 'to start shift' }),
+      el('span', { class: 'ow-press', textContent: 'to start shift' }),
     ]),
   ]);
   sign.setAttribute('aria-keyshortcuts', 'Space');
   sign.addEventListener('click', () => document.querySelector<HTMLButtonElement>('.shift-btn:not(.running)')?.click());
   consoleEl.append(sign);
+  // tiles clip what is in them, so the paper lies on the console and follows the module's corner
+  const watch = document.querySelector<HTMLElement>(".dash > .tile[data-tile-id='CREW WATCH']");
+  if (watch) {
+    const place = () => {
+      const t = watch.getBoundingClientRect(), c = consoleEl.getBoundingClientRect();
+      sign.style.left = `${t.right - c.left - consoleEl.clientLeft}px`;
+      sign.style.top = `${t.bottom - c.top - consoleEl.clientTop}px`;
+    };
+    const sizes = new ResizeObserver(place);
+    for (const n of [watch, watch.parentElement!, consoleEl]) sizes.observe(n);
+    new MutationObserver(place).observe(watch, { attributes: true, attributeFilter: ['style'] });   // moved in the layout editor
+    place();
+  }
 
   const tiles = () => [...document.querySelectorAll<HTMLElement>('.dash > .tile')];
   // every module gets a power cover we can fade per tile

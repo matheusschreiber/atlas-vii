@@ -5022,34 +5022,31 @@ body.blackout #app { animation: bo-die 3.6s ease-in forwards; }
 /* the top bar stays lit while the cabin is dark (rank, integrity, credits, START SHIFT) */
 .cabin-dark .top-bar, .cabin-booting .top-bar { z-index: 46; }
 
-/* OFF WATCH: a sheet of lined paper, taped up while the cabin is dark: typeset, with the two words by hand.
-   The ruling is 26px apart; every row is a multiple of that, so it sits on the lines. */
+/* OFF WATCH: a scrap of lined paper taped over the bottom right corner of CREW WATCH while the cabin is
+   dark (cabin.ts puts it there). The voyage box on that screen makes room for it. */
 .offwatch-sign {
   position: absolute;
   z-index: 47;
-  top: 108px;
-  left: 50%;
   display: flex;
   flex-direction: column;
   align-items: center;
-  width: max-content;
-  max-width: calc(100vw - 32px);
-  padding: 18px 36px 14px 58px;
+  width: 138px;
+  padding: 7px 9px 6px 18px;
   border: 0;
   border-radius: 2px;
   color: #2b1d12;
   background:
-    linear-gradient(90deg, transparent 38px, rgba(170, 50, 40, 0.4) 38px 39px, transparent 39px 42px, rgba(170, 50, 40, 0.4) 42px 43px, transparent 43px),
-    linear-gradient(transparent 25px, rgba(52, 84, 130, 0.32) 25px) 0 15px / 100% 26px,
+    linear-gradient(90deg, transparent 13px, rgba(170, 50, 40, 0.4) 13px 14px, transparent 14px),
+    linear-gradient(transparent 11px, rgba(52, 84, 130, 0.28) 11px) 0 4px / 100% 12px,
     radial-gradient(ellipse at 30% 15%, rgba(255, 250, 230, 0.5), transparent 60%),
     radial-gradient(ellipse at 100% 100%, rgba(120, 75, 25, 0.25), transparent 50%),
     url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='220' height='220'%3E%3Cfilter id='p'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='.75' numOctaves='3' seed='9'/%3E%3CfeColorMatrix values='0 0 0 0 .35 0 0 0 0 .25 0 0 0 0 .1 0 0 0 .16 0'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23p)'/%3E%3C/svg%3E"),
     #e8dab2;
-  box-shadow: 0 10px 26px rgba(0, 0, 0, 0.7), 0 2px 4px rgba(0, 0, 0, 0.5), inset 0 0 30px rgba(110, 70, 25, 0.22);
-  font: 14px/26px 'Special Elite', 'Courier New', monospace;
+  box-shadow: 0 5px 12px rgba(0, 0, 0, 0.65), 0 1px 2px rgba(0, 0, 0, 0.5), inset 0 0 14px rgba(110, 70, 25, 0.22);
+  font: 10px/14px 'Special Elite', 'Courier New', monospace;
   cursor: pointer;
-  translate: -50% 0;
-  rotate: -0.8deg;
+  translate: calc(-100% + 7px) calc(-100% + 9px);
+  rotate: -2.5deg;
   opacity: 0;
   visibility: hidden;
   pointer-events: none;
@@ -5061,43 +5058,40 @@ body.blackout #app { animation: bo-die 3.6s ease-in forwards; }
   pointer-events: auto;
   transition: opacity 0.6s 0.4s, visibility 0s;
 }
-.offwatch-sign .cn-tape { top: -11px; width: 92px; height: 24px; rotate: 1.5deg; }
-.ow-head, .ow-text, .ow-title { position: relative; }
-.ow-head { top: 4px; font-family: 'IM Fell English SC', Georgia, serif; font-size: 13px; letter-spacing: 2px; color: #8e1d14; }
-.ow-text { top: 4px; font-family: 'IM Fell English', Georgia, serif; font-style: italic; font-size: 16px; color: #4a3826; }
+.offwatch-sign .cn-tape { top: -7px; width: 48px; height: 13px; rotate: 2deg; }
 .ow-title {
-  top: 5px;
   color: #a3261b;
   font-family: 'Caveat', 'Segoe Print', cursive;
-  font-size: 54px;
+  font-size: 27px;
   font-weight: 500;
-  line-height: 52px;
-  letter-spacing: 2px;
-  -webkit-text-stroke: 0.8px currentColor;   /* gone over twice with the pen */
+  line-height: 24px;
+  letter-spacing: 1px;
+  -webkit-text-stroke: 0.4px currentColor;   /* gone over twice with the pen */
 }
-.ow-hint { display: flex; align-items: baseline; gap: 9px; height: 26px; margin-top: 26px; }
+.ow-hint { display: flex; align-items: baseline; gap: 4px; font-size: 9px; white-space: nowrap; }
 /* the spacebar, drawn in ink */
 .ow-key {
-  padding: 6px 24px 4px;
-  border: 1.5px solid currentColor;
-  border-bottom-width: 4px;
-  border-radius: 4px;
+  padding: 2px 6px 1px;
+  border: 1px solid currentColor;
+  border-bottom-width: 2px;
+  border-radius: 3px;
   background: #f3e9cb;
   font: inherit;
-  font-size: 13px;
+  font-size: 8px;
   line-height: 1;
-  letter-spacing: 3px;
-  text-indent: 3px;
+  letter-spacing: 1px;
   transition: background 0.15s;
 }
+/* room for it, so it hides nothing of the voyage */
+.cabin-dark .watch-screen[data-layout='wide'] .ws-voyage { margin-right: calc(128px / var(--tile-zoom, 1)); }
 .offwatch-sign:hover .ow-key { background: #fffdf2; }
-.offwatch-sign:active .ow-key { border-bottom-width: 1.5px; }
+.offwatch-sign:active .ow-key { border-bottom-width: 1px; }
 .offwatch-sign:focus-visible { outline: 2px dashed #ffd166; outline-offset: 4px; }
 /* no keyboard to press: "Tap to start shift" */
 @media (hover: none) and (pointer: coarse) {
   .ow-key { display: none; }
   .ow-press { font-size: 0; }
-  .ow-press::after { content: 'Tap'; font-size: 14px; }
+  .ow-press::after { content: 'Tap to start shift'; font-size: 10px; }
 }
 
 /* EDIT tab: the left tabs' look, mirrored onto the right edge; toggles layout edit mode */
