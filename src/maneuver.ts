@@ -76,7 +76,7 @@ function leftOn(): string[] {
   const bolted = document.querySelector('.tile[data-tile-id="TUNING"].restricted') !== null;
   controlPositions.forEach((get, key) => {
     if (key.startsWith('radio:') || (bolted && key.startsWith('knob:'))) return;
-    // FINE TUNE has its 0 in the middle, with no stop to rest against
+    // FINE TUNE has its 0 in the middle, with a detent but no stop to rest against
     if (Math.abs(get()) > (key === 'knob:FINE TUNE' ? 2.5 : 0.5)) left.push(name(key));
   });
   controlValues.forEach((get, key) => { if (!key.endsWith(':on') && get()) left.push(name(key)); });

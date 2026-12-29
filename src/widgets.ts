@@ -267,10 +267,11 @@ export interface KnobOpts {
   unit?: string;
   onChange?: (v: number) => void;
   id?: string;
+  detent?: number;  // a value the knob clicks into and rests on (the 0 of a centred knob)
 }
 
 export function knob(opts: KnobOpts): HTMLElement {
-  const { label = '', min = 0, max = 100, steps, initial = min, unit = '', onChange, id = label } = opts;
+  const { label = '', min = 0, max = 100, steps, initial = min, unit = '', onChange, id = label, detent } = opts;
   const root = el('div', { class: 'knob' });
   const body = el('div', { class: 'knob-body' });
   const ring = el('div', { class: 'ring' });
@@ -319,7 +320,7 @@ export function knob(opts: KnobOpts): HTMLElement {
       onChange?.(value);
       if (key) persist.set(key, value);
       bus.emit({ type: 'knob', source: id, value });
-      if (steps || Math.abs(value - prev) > (max - min) / 40) sfx.tick();
+      if (steps || value === detent || Math.abs(value - prev) > (max - min) / 40) sfx.tick();
     }
   };
   render();
@@ -328,6 +329,8 @@ export function knob(opts: KnobOpts): HTMLElement {
 
   let dragging = false;
   let lastAngle = 0;
+  let turned = 0;   // where the hand has turned it to, before any detent or step takes hold
+  const DETENT_WIDTH = (max - min) / 20;
   const angleFromEvent = (e: PointerEvent) => {
     const rect = dial.getBoundingClientRect();
     const cx = rect.left + rect.width / 2;
@@ -337,6 +340,7 @@ export function knob(opts: KnobOpts): HTMLElement {
   dial.addEventListener('pointerdown', (e) => {
     dragging = true;
     lastAngle = angleFromEvent(e);
+    turned = value;
     dial.setPointerCapture(e.pointerId);
     dial.classList.add('active');
   });
@@ -348,7 +352,8 @@ export function knob(opts: KnobOpts): HTMLElement {
     if (d < -180) d += 360;
     lastAngle = a;
     // 270° sweep covers full min→max range
-    set(value + (d / 270) * (max - min));
+    turned = clamp(turned + (d / 270) * (max - min));
+    set(detent !== undefined && Math.abs(turned - detent) <= DETENT_WIDTH ? detent : turned);
   });
   const stop = () => {
     if (!dragging) return;
@@ -358,15 +363,21 @@ export function knob(opts: KnobOpts): HTMLElement {
   };
   dial.addEventListener('pointerup', stop);
   dial.addEventListener('pointercancel', stop);
+  const stepSize = steps ? (max - min) / (steps - 1) : (max - min) / 40;
+  /** One notch of the wheel or an arrow key. It stops on the detent rather than stepping over it. */
+  const nudge = (dir: 1 | -1) => {
+    const next = value + dir * stepSize;
+    const lands = detent !== undefined && value !== detent
+      && ((value - detent) * (next - detent) <= 0 || Math.abs(next - detent) < stepSize / 2);
+    set(lands ? detent : next);
+  };
   dial.addEventListener('wheel', (e) => {
     e.preventDefault();
-    const stepSize = steps ? (max - min) / (steps - 1) : (max - min) / 40;
-    set(value + (e.deltaY < 0 ? stepSize : -stepSize));
+    nudge(e.deltaY < 0 ? 1 : -1);
   }, { passive: false });
   dial.addEventListener('keydown', (e) => {
-    const stepSize = steps ? (max - min) / (steps - 1) : (max - min) / 40;
-    if (e.key === 'ArrowUp' || e.key === 'ArrowRight') { e.preventDefault(); set(value + stepSize); }
-    if (e.key === 'ArrowDown' || e.key === 'ArrowLeft') { e.preventDefault(); set(value - stepSize); }
+    if (e.key === 'ArrowUp' || e.key === 'ArrowRight') { e.preventDefault(); nudge(1); }
+    if (e.key === 'ArrowDown' || e.key === 'ArrowLeft') { e.preventDefault(); nudge(-1); }
   });
 
   return root;

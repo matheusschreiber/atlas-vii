@@ -150,7 +150,7 @@ function leftPanel(): HTMLElement {
   knobRow.append(
     knob({ label: 'VOLUME', min: 0, max: 100, initial: 45 }),
     knob({ label: 'SQUELCH', min: 0, max: 10, steps: 11, initial: 3 }),
-    knob({ label: 'FINE TUNE', min: -50, max: 50, initial: 0, unit: '' }),
+    knob({ label: 'FINE TUNE', min: -50, max: 50, initial: 0, unit: '', detent: 0 }),
     knob({ label: 'RF GAIN', min: 0, max: 100, initial: 62 }),
   );
   panel.append(knobRow);

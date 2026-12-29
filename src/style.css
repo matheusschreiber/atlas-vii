@@ -6917,6 +6917,8 @@ body:not(.cabin-dark) .crew-ghost.working { display: none; }
 .rl-empty { padding: 18px 0; text-align: center; font-size: 8.5px; letter-spacing: 2px; opacity: 0.5; }
 /* like the crew watch, it runs off the emergency bus */
 .tile[data-tile-id='RADIO LOG'].powered-off:not(.restricted) .tile-power { opacity: 0; }
+/* ...and its keys and list still work off watch */
+.tile[data-tile-id='RADIO LOG'].powered-off:not(.restricted) { pointer-events: auto; }
 /* the NAV hover card lives on <body>, above the monitor, the drawer and everything else */
 .nv-card.nv-card-float, .nv-card.nv-card-float.left, .nv-card.nv-card-float.up, .nv-card.nv-card-float.left.up { position: fixed; z-index: 10000; transform: none; }
 
