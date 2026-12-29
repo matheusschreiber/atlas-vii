@@ -4,7 +4,7 @@
  * breaks, they score nothing, and a mistake only costs the step it was made on.
  *
  * Takeoff, from a console that is shut down (cabin.ts, shutDownConsole):
- *          crank IGNITION to START → MIX 40–60 → MAIN ≥ 70 → FLIGHT MODE = LAUNCH → hold BOOST 3 s
+ *          crank IGNITION to START → LIFE SUPP on → SHIELDS on → RF GAIN ≥ 50 (the tower's channel) → MIX 40–60 → MAIN ≥ 70 → FLIGHT MODE = LAUNCH → hold BOOST 3 s
  *          → MAIN ≤ 40 → FLIGHT MODE = CRUISE.
  * Landing: MAIN ≤ 20 → FLIGHT MODE = REENTRY → RCS ≥ 60 → FLIGHT MODE = LANDING, hands off the
  *          levers for DOWN 3…0 → RCS ≤ 30 → IGNITION to OFF
@@ -20,11 +20,12 @@ import { sfx } from './sfx';
 import { controlPositions, controlValues, controls } from './widgets';
 
 export type Maneuver = 'takeoff' | 'landing';
-export const MANEUVER_STEPS: Record<Maneuver, number> = { takeoff: 7, landing: 7 };
+export const MANEUVER_STEPS: Record<Maneuver, number> = { takeoff: 10, landing: 7 };
 const MODES = ['LAUNCH', 'ORBIT', 'CRUISE', 'REENTRY', 'LANDING'];
 const COUNT = 3;               // seconds of BOOST at takeoff, and of hands off at touchdown
 const THRUST = 70, EASED = 40; // MAIN to lift off, and to level out
 const MIX = [40, 60];          // fuel mix for the burn; it also keeps her wings level once she is up
+const TOWER = 50;              // RF GAIN to hear the tower
 const CUT = 20;                // MAIN to come down
 const BRAKE = 60, RELAXED = 30;// RCS to brake the descent, and once she is down
 
@@ -47,6 +48,20 @@ let relighting = false;        // ...and is about to turn the ignition back on
 export const isManeuvering = () => run !== null;
 
 const mixed = () => input.mix >= MIX[0] && input.mix <= MIX[1];
+const switchedOn = (name: string) => Boolean(controlValues.get(`tog:${name}`)?.());
+const tuningBolted = () => document.querySelector('.tile[data-tile-id="TUNING"].restricted') !== null;
+const towerHeard = () => tuningBolted() || (controlPositions.get('knob:RF GAIN')?.() ?? 0) >= TOWER;
+/** Everything a takeoff needs before LAUNCH, in order; the first one missing is the step due. */
+const PREFLIGHT: ((r: Run) => boolean)[] = [
+  (r) => r.lit,
+  () => switchedOn('LIFE SUPP'),
+  () => switchedOn('SHIELDS'),
+  towerHeard,
+  mixed,
+  () => input.main >= THRUST,
+];
+const LAUNCH_STEP = PREFLIGHT.length;   // then BOOST, EASE OFF and CRUISE
+const readyToLaunch = (r: Run) => PREFLIGHT.every((ok) => ok(r));
 /** Is the ship standing on the ground, as far as the procedure goes? null when none is being flown. */
 export function onGround(): boolean | null {
   if (!run) return null;
@@ -60,8 +75,9 @@ export const isBeingFlown = () => run !== null || crewHasIt;
 /** Which step is due (from 0), read off the controls themselves, so a lever pulled back undoes its step. */
 function step(r: Run): number {
   if (r.kind === 'takeoff') {
-    if (!r.done) return !r.lit ? 0 : !mixed() ? 1 : input.main < THRUST ? 2 : input.mode !== 'LAUNCH' ? 3 : 4;
-    return input.main > EASED ? 5 : 6;
+    if (r.done) return input.main > EASED ? LAUNCH_STEP + 2 : LAUNCH_STEP + 3;
+    const missing = PREFLIGHT.findIndex((ok) => !ok(r));
+    return missing >= 0 ? missing : input.mode !== 'LAUNCH' ? LAUNCH_STEP : LAUNCH_STEP + 1;
   }
   if (!r.done) return r.count ? 3 : input.main > CUT ? 0 : input.mode !== 'REENTRY' ? 1 : input.rcs < BRAKE ? 2 : 3;
   return input.rcs > RELAXED ? 4 : controlValues.get('ign:IGNITION')?.() ? 5 : 6;
@@ -73,7 +89,7 @@ function step(r: Run): number {
 function leftOn(): string[] {
   const left: string[] = [];
   const name = (key: string) => key.slice(key.indexOf(':') + 1);
-  const bolted = document.querySelector('.tile[data-tile-id="TUNING"].restricted') !== null;
+  const bolted = tuningBolted();
   controlPositions.forEach((get, key) => {
     if (key.startsWith('radio:') || (bolted && key.startsWith('knob:'))) return;
     // FINE TUNE has its 0 in the middle, with a detent but no stop to rest against
@@ -83,7 +99,7 @@ function leftOn(): string[] {
   return left;
 }
 const LABELS: Record<Maneuver, string[]> = {
-  takeoff: ['IGNITION', 'FUEL MIX', 'THROTTLE', 'LAUNCH', 'BOOST', 'EASE OFF', 'CRUISE'],
+  takeoff: ['IGNITION', 'LIFE SUPP', 'SHIELDS', 'RF GAIN', 'FUEL MIX', 'THROTTLE', 'LAUNCH', 'BOOST', 'EASE OFF', 'CRUISE'],
   landing: ['CUT MAIN', 'REENTRY', 'BRAKE', 'LANDING', 'EASE RCS', 'IGNITION OFF', 'SHUT DOWN'],
 };
 const shuttingDown = (r: Run) => r.kind === 'landing' && step(r) === 6;
@@ -203,7 +219,11 @@ bus.on((e) => {
 
   if (e.type === 'lever' && ['MAIN', 'RCS', 'MIX'].includes(e.source)) {
     if (r.count && r.kind === 'landing' && e.source !== 'MIX') { bounce(r); return; }
-    if (r.count && r.kind === 'takeoff' && (input.main < THRUST || !mixed())) { mistake('BURN CUT'); return; }
+    if (r.count && r.kind === 'takeoff' && !readyToLaunch(r)) { mistake('BURN CUT'); return; }
+    show();
+  }
+  if (r.kind === 'takeoff' && !r.done && ((e.type === 'toggle' && ['LIFE SUPP', 'SHIELDS'].includes(e.source)) || (e.type === 'knob' && e.source === 'RF GAIN'))) {
+    if (r.count && !readyToLaunch(r)) { mistake('BURN CUT'); return; }
     show();
   }
   if (e.type === 'radio' && e.source === 'FLIGHT MODE') {
@@ -211,7 +231,7 @@ bus.on((e) => {
     if (r.kind === 'takeoff') {
       if (r.done && mode === 'CRUISE') { if (input.main <= EASED) finish('done'); else refuse('TOO FAST'); return; }
       if (r.done || mode !== 'LAUNCH') { refuse('WRONG MODE'); return; }
-      if (!r.lit || !mixed() || input.main < THRUST) { refuse('TOO SOON'); return; }
+      if (!readyToLaunch(r)) { refuse('TOO SOON'); return; }
     } else {
       if (r.count) r.mode = 'REENTRY';   // touchdown broken off: back to the descent
       if (r.done || r.count || (mode !== 'REENTRY' && mode !== 'LANDING')) { refuse('WRONG MODE'); return; }
@@ -225,7 +245,7 @@ bus.on((e) => {
   if (e.type === 'button' && e.source === 'BOOST') {
     if (r.kind === 'takeoff' && !r.done) {
       if (!e.value) { if (r.count) mistake('BURN CUT'); }
-      else if (step(r) === 4) countDown();
+      else if (step(r) === LAUNCH_STEP + 1) countDown();
       else mistake('TOO SOON');
     } else if (r.kind === 'landing' && !r.done && e.value) {
       if (r.count) bounce(r); else mistake('NO BOOST');

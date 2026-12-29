@@ -30,6 +30,9 @@ function fmtWatches(n: number): string {
   const r = Math.ceil(Math.max(0, n) * 4 - 1e-6) / 4;
   return `${fmtNum(r)} watch${r === 1 ? '' : 'es'}`;
 }
+/** Landed (or never left), but still on watch: the planet the ship lies at, closed to you until the shift ends. */
+const waitingIn = (): PlanetId | null => (isShiftRunning() ? shipPosition().at : null);
+
 const btn = (text: string, onClick: () => void, cls = '', disabled = false, title = '') => {
   const b = el('button', { class: `nv-btn ${cls}`, type: 'button', textContent: text, disabled, title });
   b.addEventListener('click', (e) => { e.stopPropagation(); onClick(); });
@@ -97,7 +100,10 @@ export function createNavDrawer(): HTMLElement {
     const lane = at && to ? laneBetween(at, to) : null;
     departBtn.hidden = !lane;
     const helm = helmState();
+    const closed = helm ? null : waitingIn();
     departBtn.classList.toggle('waiting', Boolean(helm));
+    departBtn.classList.toggle('closed', Boolean(closed));
+    departBtn.disabled = Boolean(closed);
     // ordered: waiting for the takeoff, or for the landing at the other end
     if (helm) {
       departBtn.hidden = false;
@@ -106,6 +112,16 @@ export function createNavDrawer(): HTMLElement {
       departBtn.replaceChildren(
         el('span', { class: 'nv-depart-go', textContent: helm.crew ? `${helm.crew.name} ${up ? 'IS TAKING OFF' : 'IS LANDING HER'}` : `AWAITING ${up ? 'TAKEOFF' : 'LANDING'}` }),
         el('span', { class: 'nv-depart-to', textContent: helm.crew ? `about ${Math.ceil(helm.crew.left / 1000)} s` : `yours to fly: open the ${up ? 'TAKEOFF' : 'LANDING'} tab` }),
+      );
+      return;
+    }
+    // in port on watch: say why nothing on the planet can be touched yet
+    if (closed) {
+      departBtn.hidden = false;
+      departBtn.classList.remove('bad');
+      departBtn.replaceChildren(
+        el('span', { class: 'nv-depart-go', textContent: `IN PORT AT ${planet(closed).name}` }),
+        el('span', { class: 'nv-depart-to', textContent: 'finish your shift to go ashore' }),
       );
       return;
     }
@@ -299,7 +315,7 @@ export function createNavDrawer(): HTMLElement {
       ]),
     ];
     if (fleets.length) lines.push(el('div', { class: 'nv-card-fleet', textContent: fleets.map((m) => `${regime(m.regime).short}: ${m.at === id ? (campaign.planet(id).owner === m.regime ? 'in port' : 'pressing') : 'inbound'}`).join(' · ') }));
-    const status = id === here ? (dockedAt() ? 'You are docked here' : 'The ATLAS-VII is here') : lane ? `${lenText(lane.len)} watch${lane.len === 1 ? '' : 'es'} from here${laneRival(here!, id) ? ` · contested (${regime(laneRival(here!, id)!).short})` : ''}${dockedAt() ? ' · click to plot' : ''}` : 'No direct lane from here';
+    const status = id === here ? (dockedAt() ? 'You are docked here' : waitingIn() ? 'In port here · finish your shift to go ashore' : 'The ATLAS-VII is here') : lane ? `${lenText(lane.len)} watch${lane.len === 1 ? '' : 'es'} from here${laneRival(here!, id) ? ` · contested (${regime(laneRival(here!, id)!).short})` : ''}${dockedAt() ? ' · click to plot' : ''}` : 'No direct lane from here';
     lines.push(el('div', { class: 'nv-card-status', textContent: status }));
     card.replaceChildren(...lines);
     card.dataset.id = id;
@@ -379,7 +395,7 @@ export function createNavDrawer(): HTMLElement {
     const flag = el('span', { class: 'nv-sc-flag' });
     flag.innerHTML = emblemSvg(OURS);
     const where = pos.at
-      ? `${dockedAt() ? 'docked at' : 'holding at'} ${planet(pos.at).name}`
+      ? `${dockedAt() || waitingIn() ? 'docked at' : 'holding at'} ${planet(pos.at).name}`
       : `${planet(pos.from!).name} → ${planet(pos.to!).name} · ${Math.round((pos.progress / pos.len) * 100)} %`;
     const dl: HTMLElement[] = [
       el('dt', { textContent: 'Position' }), el('dd', { textContent: where }),
@@ -466,10 +482,12 @@ export function createNavDrawer(): HTMLElement {
     const parts: (HTMLElement | null)[] = [];
     if (pos.at) {
       const plotted = campaign.ship().course;
-      parts.push(el('div', { class: 'nv-leg' }, [ico(sectionIcon('course')), el('span', { textContent: docked ? `DOCKED AT ${planet(pos.at).name}` : `HOLDING AT ${planet(pos.at).name}` })]));
+      parts.push(el('div', { class: 'nv-leg' }, [ico(sectionIcon('course')), el('span', { textContent: docked || waitingIn() ? `DOCKED AT ${planet(pos.at).name}` : `HOLDING AT ${planet(pos.at).name}` })]));
       fill.style.width = '0%';
       parts.push(el('span', { class: 'nv-leg-bar' }, [fill]));
-      parts.push(el('div', { class: 'nv-eta', textContent: plotted
+      parts.push(el('div', { class: 'nv-eta', textContent: waitingIn() && !helmState()
+        ? 'FINISH YOUR SHIFT TO GO ASHORE'
+        : plotted
         ? helmState() ? `BOUND FOR ${planet(plotted).name} · WAITING FOR THE TAKEOFF` : `COURSE PLOTTED: ${planet(plotted).name} · ${lenText(laneBetween(pos.at, plotted)!.len)} WATCH${laneBetween(pos.at, plotted)!.len === 1 ? '' : 'ES'}${laneRival(pos.at, plotted) ? ` · CONTESTED (${regime(laneRival(pos.at, plotted)!).short})` : ''} · PRESS START PLOTTED JOURNEY ON THE CHART`
         : 'NO COURSE PLOTTED · CLICK A NEIGHBOURING PLANET, OR PICK A LANE BELOW' }));
     } else {
@@ -704,8 +722,9 @@ export function createNavDrawer(): HTMLElement {
   }
 
   function renderPort() {
-    const at = dockedAt();
     const pos = shipPosition();
+    const closed = waitingIn();
+    const at = dockedAt() ?? closed;
     if (!at) {
       // under way: just the hold
       port.className = 'nv-port underway';
@@ -716,7 +735,7 @@ export function createNavDrawer(): HTMLElement {
     }
     const P = planet(at);
     const ps = campaign.planet(at);
-    port.className = 'nv-port';
+    port.className = `nv-port${closed ? ' closed' : ''}`;
     port.hidden = false;
     bottom.classList.remove('pair');
     port.style.setProperty('--pc', ps.owner ? regime(ps.owner).rgb : '139, 145, 152');
@@ -742,8 +761,16 @@ export function createNavDrawer(): HTMLElement {
           el('div', { class: 'nv-loy' }, [el('span', { class: 'nv-lbl', textContent: `LOYALTY ${Math.round(ps.loyalty)} %` }), el('span', { class: 'nv-loy-bar' }, [loy])]),
         ]),
       ]),
-      el('div', { class: 'nv-port-grid' }, [marketBoard(at), el('div', { class: 'nv-port-side' }, [holdBox(at), colonyBox(at)])]),
-      lanesBox(at),
+      ...(closed ? [
+        el('div', { class: 'nv-port-wait', role: 'status' } as any, [
+          el('b', { textContent: 'You are still on watch' }),
+          el('span', { textContent: 'The market, the colony office and the lanes out open when your shift ends.' }),
+        ]),
+        holdBox(null),
+      ] : [
+        el('div', { class: 'nv-port-grid' }, [marketBoard(at), el('div', { class: 'nv-port-side' }, [holdBox(at), colonyBox(at)])]),
+        lanesBox(at),
+      ]),
     );
   }
 

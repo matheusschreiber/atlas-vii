@@ -7150,20 +7150,65 @@ body {
 /* ---- HELM: takeoff and landing (helm.ts), same tab and panel as CONTACT ---------------------- */
 .helm-tab, .helm-panel { --ct: #7ee8b0; }
 .contact-tab:not(.helm-tab):not([hidden]) ~ .helm-tab { right: 37px; }   /* beside a contact, if there is one */
-.contact-tab:not(.helm-tab):not([hidden]) ~ .helm-panel { right: 84px; }
-.hm-icon { flex: none; display: grid; place-items: center; width: 46px; height: 46px; border-radius: 50%; border: 1px solid #070909; background: radial-gradient(circle at 50% 35%, #2c4138, #0d1714); box-shadow: 0 0 0 1px var(--ct); color: var(--ct); }
-.hm-icon svg { width: 26px; height: 26px; filter: drop-shadow(0 0 4px var(--ct)); }
-.hm-steps { display: grid; grid-auto-flow: column; grid-auto-columns: 1fr; gap: 4px; }
-.hm-steps span { height: 7px; border-radius: 2px; background: #0c1212; box-shadow: inset 0 0 0 1px rgba(255, 255, 255, 0.12); }
-.hm-steps .done { background: #3fae66; }
-.hm-steps .now { background: #ffd166; box-shadow: 0 0 8px rgba(255, 209, 102, 0.7); }
-.hm-left-on { display: grid; gap: 3px; font-size: 10px; line-height: 1.5; color: #8d9a94; letter-spacing: 1px; }
-.hm-left-on b { color: #ffd166; font-weight: 600; }
-.hm-count { align-items: center; }
-.hm-bar { flex: 1; height: 8px; border-radius: 4px; overflow: hidden; background: #0c1212; box-shadow: inset 0 0 0 1px rgba(255, 255, 255, 0.12); }
-.hm-fill { display: block; width: 0; height: 100%; background: var(--ct); transition: width 0.25s linear; }
+.contact-tab:not(.helm-tab):not([hidden]) ~ .helm-panel { right: 90px; }
+/* the tab: as wide as the drawers' handles, with an arrow up or down in a small lit window */
+.helm-tab { width: 42px; padding: 9px 0 13px; gap: 10px; }
+.hm-tab-icon {
+  display: grid; place-items: center; width: 26px; height: 26px; border-radius: 4px; border: 1px solid #070909; color: var(--ct);
+  background: radial-gradient(circle at 50% 40%, #1d3a2c, #07100e 85%); box-shadow: inset 0 2px 4px #000, 0 1px 0 rgba(255, 255, 255, 0.18);
+}
+.hm-tab-icon svg { width: 17px; height: 17px; stroke-width: 2; }
+.helm-tab .ct-label { font-size: 11px; }
+.helm-tab.hostile .hm-tab-icon svg { animation: hm-nudge 1.4s ease-in-out infinite; }   /* waits for you */
+@keyframes hm-nudge { 50% { opacity: 0.35; } }
+/* short windows: clear of the REPAIRS handle, in the end with the arrow alone */
+@media (max-height: 840px) { .helm-tab { top: 98px; } }
+@media (max-height: 780px) { .helm-tab { padding-bottom: 9px; } .helm-tab .ct-label { display: none; } }
+
+/* the panel: a plate of the console, with a green screen for the flight path */
+.helm-panel {
+  right: 52px; width: 340px; gap: 11px; padding: 11px 13px 15px; border: 1px solid #050707; border-radius: 6px;
+  background: repeating-linear-gradient(90deg, rgba(255, 255, 255, 0.012) 0 1px, transparent 1px 3px), linear-gradient(180deg, #333d3f, #1d2527 45%, #141a1c);
+  box-shadow: inset 0 1px 0 #7d8885, inset 0 0 0 1px rgba(255, 255, 255, 0.05), 0 14px 36px rgba(0, 0, 0, 0.8);
+}
+.hm-head { display: flex; align-items: baseline; justify-content: space-between; padding: 0 2px; }
+.hm-title { font-family: var(--font-display); font-size: 15px; font-weight: 700; letter-spacing: 3px; color: #f3f0e2; text-shadow: 0 1px 0 #000; }
+.hm-note { font-size: 10px; color: #ffd166; }
+.hm-screen {
+  position: relative; overflow: hidden; border: 2px solid #515e59; border-radius: 4px; color: rgb(101, 242, 160);
+  background: radial-gradient(ellipse at 50% 30%, #142a21, #07100e 85%); box-shadow: inset 0 3px 10px #000, 0 0 0 1px #0a0d0d;
+}
+.hm-screen::after { content: ''; position: absolute; inset: 0; pointer-events: none; background: repeating-linear-gradient(0deg, rgba(113, 255, 174, 0.05) 0 1px, transparent 1px 3px); }
+.hm-scene svg { display: block; width: 100%; height: auto; fill: none; stroke: currentColor; }
+.hm-scene .hm-star { fill: currentColor; stroke: none; opacity: 0.45; }
+.hm-scene .hm-air { fill: rgba(101, 242, 160, 0.05); stroke: none; }
+.hm-scene .hm-ground { fill: #0c2018; stroke-opacity: 0.55; }
+.hm-scene .hm-pad { stroke-width: 3; }
+.hm-scene .hm-plan { stroke-opacity: 0.4; stroke-dasharray: 2 5; stroke-linecap: round; }
+.hm-scene .hm-flown { stroke-width: 1.8; stroke-linecap: round; }
+.hm-scene .hm-ship { fill: #eafff1; stroke: #07100e; stroke-width: 0.8; }
+.hm-read { position: absolute; top: 9px; left: 11px; display: flex; flex-direction: column; gap: 3px; }
+.hm-screen.landing .hm-read { left: auto; right: 11px; align-items: flex-end; }   /* clear of the path coming down */
+.hm-small { font-size: 9px; letter-spacing: 1px; opacity: 0.75; }
+.hm-big { font-size: 17px; letter-spacing: 1px; color: #eafff1; text-shadow: 0 0 8px rgba(101, 242, 160, 0.6); }
+.hm-route { display: flex; align-items: center; gap: 8px; padding: 6px 10px; border-top: 1px solid rgba(101, 242, 160, 0.2); background: #07100e; font-size: 9.5px; letter-spacing: 0.5px; white-space: nowrap; }
+.hm-route i { flex: 1; min-width: 14px; border-top: 1px dashed; opacity: 0.45; }
+.hm-steps { display: grid; grid-auto-flow: column; grid-auto-columns: 1fr; gap: 5px; padding: 0 2px; }
+.hm-steps span { height: 5px; border-radius: 3px; background: #0a0f0f; box-shadow: 0 1px 0 rgba(255, 255, 255, 0.12); }
+.hm-steps .done { background: #4fc27c; }
+.hm-steps .now { background: #ffd166; box-shadow: 0 0 7px rgba(255, 209, 102, 0.6); }
+.hm-text { margin: 0; padding: 0 2px; font-size: 11px; line-height: 1.5; color: #aeb8b1; }
+.hm-text b { color: #ffd166; font-weight: 600; }
+.helm-panel .ct-btn-s { font-size: 9.5px; }
+.helm-panel .ct-btn.wave { color: #08170d; background: linear-gradient(180deg, #7fdc9b, #37995a); }
+.helm-panel .ct-btn.plain { padding: 7px 6px 6px; }
+.helm-panel .ct-btn.plain .ct-btn-t { font-size: 11px; }
 .ct-btn.plain { color: #d8dccf; background: linear-gradient(180deg, #4a5352, #2a3132); }
 .nv-depart.waiting { background: linear-gradient(180deg, #ffe0a0, #d9a441); }
+/* in port, still on watch: a notice in the button's place, and one across the port card */
+.nv-depart.closed { cursor: default; filter: none; transform: none; color: #ffe0a0; background: linear-gradient(180deg, #3a3524, #1f1c12); border-color: #d9a441; box-shadow: 0 6px 14px rgba(0, 0, 0, 0.6); }
+.nv-port-wait { display: flex; flex-direction: column; gap: 4px; padding: 11px 14px; border: 1px solid rgba(217, 164, 65, 0.6); border-radius: 3px; background: rgba(217, 164, 65, 0.12); font-size: 11px; line-height: 1.45; color: #d8ccb0; }
+.nv-port-wait b { font-size: 13px; color: #ffd98a; }
 .ws-voyage.helm .wsv-info { color: #eafff1; font-weight: 700; }
 .nv-rg-rel { font-family: var(--font-mono); font-size: 8.5px; letter-spacing: 0.5px; color: var(--ink-soft, #7d8882); }
 .nv-rg-rel.up { color: #2f6a44; } .nv-rg-rel.down { color: #9a2a1c; }

@@ -44,12 +44,49 @@ export function flyManeuver(kind: Maneuver, training = false) {
 /** An officer has flown it: they leave the console the way you would have. */
 function crewConsole(kind: Maneuver) {
   if (kind === 'landing') shutDownConsole();
-  else setConsole({ 'ign:IGNITION': 2, 'lever:MIX': 50, 'lever:MAIN': 30, 'lever:RCS': 20, 'radio:FLIGHT MODE': 2, 'tog:LIFE SUPP': true, 'tog:GRAV GEN': true });
+  else setConsole({ 'ign:IGNITION': 2, 'lever:MIX': 50, 'lever:MAIN': 30, 'lever:RCS': 20, 'radio:FLIGHT MODE': 2, 'tog:LIFE SUPP': true, 'tog:SHIELDS': true, 'tog:GRAV GEN': true, 'knob:RF GAIN': 62 });
+}
+
+/* The flight path on the panel's screen: a curve off the ground (takeoff) or down to it (landing), 300 × 118. */
+type Pt = [number, number];
+const PATH: Record<Maneuver, [Pt, Pt, Pt]> = {
+  takeoff: [[34, 88], [165, 90], [274, 20]],
+  landing: [[26, 20], [135, 90], [266, 88]],
+};
+/** How far along the curve she is on each step: the first ones of a takeoff and the last of a landing are on the ground. */
+const ALONG: Record<Maneuver, number[]> = {
+  takeoff: [0, 0, 0, 0, 0, 0, 0, 0.12, 0.6, 0.85],
+  landing: [0, 0.25, 0.5, 0.8, 1, 1, 1],
+};
+const STARS: Pt[] = [[18, 58], [62, 14], [97, 47], [128, 26], [158, 60], [186, 12], [214, 40], [246, 62], [284, 34]];
+const mix = (a: Pt, b: Pt, t: number): Pt => [a[0] + (b[0] - a[0]) * t, a[1] + (b[1] - a[1]) * t];
+
+function flightPath(kind: Maneuver): { svg: HTMLElement; place(t: number): void } {
+  const [a, b, c] = PATH[kind];
+  const port = kind === 'takeoff' ? a : c;
+  const svg = el('span', { class: 'hm-scene' });
+  svg.innerHTML = `<svg viewBox="0 0 300 118" aria-hidden="true">
+    ${STARS.map(([x, y]) => `<circle class="hm-star" cx="${x}" cy="${y}" r="0.7"/>`).join('')}
+    <circle class="hm-air" cx="${port[0]}" cy="394" r="316"/><circle class="hm-ground" cx="${port[0]}" cy="394" r="300"/>
+    <path class="hm-pad" d="M${port[0] - 13} 94h26"/>
+    <path class="hm-plan" d="M${a}Q${b} ${c}"/><path class="hm-flown"/>
+    <path class="hm-ship" d="M8 0L-6 5L-3 0L-6 -5Z"/>
+  </svg>`;
+  const flown = svg.querySelector('.hm-flown')!, ship = svg.querySelector('.hm-ship')!;
+  return {
+    svg,
+    place(t) {
+      const p = mix(a, b, t), q = mix(b, c, t), at = mix(p, q, t);
+      flown.setAttribute('d', `M${a}Q${p} ${at}`);
+      ship.setAttribute('transform', `translate(${at}) rotate(${(Math.atan2(q[1] - p[1], q[0] - p[0]) * 180) / Math.PI})`);
+    },
+  };
 }
 
 export function initHelm() {
   const label = el('span', { class: 'ct-label' });
-  const tab = el('button', { class: 'contact-tab helm-tab', type: 'button', hidden: true } as any, [el('span', { class: 'ct-lamp' }), label]) as HTMLButtonElement;
+  const tabIcon = el('span', { class: 'hm-tab-icon' });
+  const tab = el('button', { class: 'contact-tab helm-tab', type: 'button', hidden: true } as any, [tabIcon, label]) as HTMLButtonElement;
   const panel = el('div', { class: 'contact-panel helm-panel', role: 'dialog', ariaLabel: 'Takeoff and landing' } as any);
   document.body.append(tab, panel);
 
@@ -76,14 +113,34 @@ export function initHelm() {
     b.addEventListener('click', go);
     return b;
   };
-  const head = (kind: Maneuver, over: string, title: string, sub: string) => {
-    const icon = el('span', { class: 'hm-icon' });
-    icon.innerHTML = FLIGHT_ICONS[kind === 'takeoff' ? 'LAUNCH' : 'LANDING'];
-    return el('div', { class: 'ct-head' }, [icon, el('div', { class: 'ct-id' }, [
-      el('span', { class: 'ct-kind', textContent: over }),
-      el('span', { class: 'ct-name', textContent: title }),
-      el('span', { class: 'ct-rel', textContent: sub }),
-    ])]);
+  /** The panel's nameplate: which one it is, and a note on the right. */
+  const head = (kind: Maneuver, note = '') => el('div', { class: 'hm-head' }, [
+    el('span', { class: 'hm-title', textContent: NAME[kind] }),
+    el('span', { class: 'hm-note', textContent: note }),
+  ]);
+
+  let along = 0;                       // where the ship is drawn on the path
+  let goal = 0;
+  let scene: { kind: Maneuver; place(t: number): void } | null = null;
+  let gliding = 0;
+  const glide = () => {
+    along = Math.abs(goal - along) < 0.004 ? goal : along + (goal - along) * 0.1;
+    scene?.place(along);
+    gliding = along === goal ? 0 : requestAnimationFrame(glide);
+  };
+  const flyTo = (t: number) => { goal = t; if (!gliding) glide(); };
+  /** The green screen: the flight path with the ship on it, two lines of text and the route. */
+  const screen = (kind: Maneuver, t: number, small: string, big: string, due: ReturnType<typeof helmState>, bigCls = '') => {
+    const { svg, place } = flightPath(kind);
+    if (scene?.kind !== kind || t < along) along = t;   // another flight, or a step undone: no gliding backwards
+    scene = { kind, place };
+    place(along);
+    flyTo(t);
+    return el('div', { class: `hm-screen ${kind}` }, [
+      svg,
+      el('div', { class: 'hm-read' }, [el('span', { class: 'hm-small', textContent: small }), el('b', { class: `hm-big ${bigCls}`, textContent: big })]),
+      ...(due ? [el('div', { class: 'hm-route' }, [el('span', { textContent: planet(due.from).name }), el('i'), el('span', { textContent: planet(due.to).name })])] : []),
+    ]);
   };
 
   let key = '';
@@ -93,7 +150,10 @@ export function initHelm() {
     const kind = flying?.kind ?? due?.kind ?? result?.kind;
     tab.hidden = !kind;
     if (!kind) { setOpen(false); key = ''; return; }
-    label.textContent = NAME[kind];
+    if (label.textContent !== NAME[kind]) {
+      label.textContent = NAME[kind];
+      tabIcon.innerHTML = FLIGHT_ICONS[kind === 'takeoff' ? 'LAUNCH' : 'LANDING'];
+    }
     tab.setAttribute('aria-label', `${NAME[kind]}: open the helm`);
     tab.classList.toggle('hostile', Boolean(due && !due.crew && !flying));   // blinks while it waits for you
     if (due?.crew) last = { kind: due.kind, by: due.crew.name };
@@ -104,38 +164,41 @@ export function initHelm() {
     const left = panel.querySelector<HTMLElement>('.hm-left');
     if (left && due?.crew) {
       left.textContent = `${Math.ceil(due.crew.left / 1000)} s`;
-      panel.querySelector<HTMLElement>('.hm-fill')!.style.width = `${(1 - due.crew.left / due.crew.total) * 100}%`;
+      flyTo(1 - due.crew.left / due.crew.total);
     }
   }
   function build(kind: Maneuver, flying: ReturnType<typeof currentManeuver>, due: ReturnType<typeof helmState>) {
-    const route = due ? `${planet(due.from).name} → ${planet(due.to).name}` : '';
     if (flying) {
-      const dots = el('div', { class: 'hm-steps' }, Array.from({ length: MANEUVER_STEPS[kind] }, (_, i) =>
+      const steps = MANEUVER_STEPS[kind];
+      const lamps = el('div', { class: 'hm-steps' }, Array.from({ length: steps }, (_, i) =>
         el('span', { class: i < flying.step ? 'done' : i === flying.step ? 'now' : '' })));
       panel.replaceChildren(
-        head(kind, flying.training ? 'TRAINING · NOTHING MOVES ON THE CHART' : route, NAME[kind], `Step ${flying.step + 1} of ${MANEUVER_STEPS[kind]} · ${flying.mistakes} ${flying.mistakes === 1 ? 'mistake' : 'mistakes'}`),
-        dots,
-        el('div', { class: 'ct-hull' }, [el('span', { textContent: 'STATUS' }), el('b', { className: 'ok', textContent: flying.label })]),
-        ...(flying.left.length ? [el('div', { class: 'hm-left-on' }, [el('span', { textContent: 'STILL ON' }), el('b', { textContent: flying.left.join(' · ') })])] : []),
+        head(kind, flying.training ? 'Training' : flying.mistakes ? `${flying.mistakes} ${flying.mistakes === 1 ? 'mistake' : 'mistakes'}` : ''),
+        screen(kind, ALONG[kind][flying.step] ?? 1, `STEP ${flying.step + 1} OF ${steps}`, flying.label, due),
+        lamps,
+        ...(flying.training ? [el('p', { class: 'hm-text', textContent: `Nothing moves on the chart. ${flying.mistakes} ${flying.mistakes === 1 ? 'mistake' : 'mistakes'} so far.` })] : []),
+        ...(flying.left.length ? [el('p', { class: 'hm-text' }, [el('span', { textContent: 'Still on: ' }), el('b', { textContent: flying.left.join(' · ') })])] : []),
         button('plain', 'CALL OFF', 'start again when ready', () => { sfx.tick(); abortManeuver(); }),
       );
     } else if (due?.crew) {
       panel.replaceChildren(
-        head(kind, route, due.crew.name, canFly() ? `is flying the ${kind} on your orders` : `is flying the ${kind}: you are cleared for it from Chief`),
-        el('div', { class: 'ct-hull hm-count' }, [el('span', { class: 'hm-bar' }, [el('span', { class: 'hm-fill' })]), el('b', { className: 'ok hm-left' })]),
+        head(kind, canFly() ? 'Delegated' : ''),
+        screen(kind, 1 - due.crew.left / due.crew.total, `${due.crew.name} HAS THE HELM`, '', due, 'hm-left'),
+        ...(canFly() ? [] : [el('p', { class: 'hm-text', textContent: `The crew flies the ${kind}. It is yours to fly from Chief.` })]),
       );
     } else if (due) {
       const blocked = due.adrift ? 'engines dead: wait for them' : isFaultActive() ? 'clear the fault first' : '';
       const go = button('wave', `START ${NAME[kind]}`, blocked || (kind === 'takeoff' ? 'the journey begins once you are up' : 'the journey ends once you are down'),
         () => { closeDrawers(); setOpen(false); flyManeuver(kind); }, Boolean(blocked));
       panel.replaceChildren(
-        head(kind, route, kind === 'takeoff' ? 'READY TO LEAVE' : 'READY TO LAND', kind === 'takeoff' ? `In port at ${planet(due.from).name}` : `Holding off ${planet(due.to).name}`),
+        head(kind),
+        screen(kind, 0, kind === 'takeoff' ? 'IN PORT' : 'HOLDING OFF THE PORT', kind === 'takeoff' ? 'READY TO LEAVE' : 'READY TO LAND', due),
         go,
         ...(canDelegate() ? [button('plain', 'DELEGATE', blocked || (helmsman() ? `${helmsman()} flies it, in under 5 s` : 'nobody is awake to fly it'),
           () => { sfx.tick(); delegateManeuver(); }, Boolean(blocked) || !helmsman())] : []),
       );
     } else if (result) {
-      panel.replaceChildren(head(kind, 'DONE', NAME[kind], ''), el('div', { class: 'ct-result tone-good', textContent: result.text }));
+      panel.replaceChildren(head(kind), screen(kind, 1, 'COMPLETE', kind === 'takeoff' ? 'AIRBORNE' : 'DOWN', null), el('p', { class: 'hm-text', textContent: result.text }));
     }
   }
   function showResult(kind: Maneuver, text: string) {

@@ -298,6 +298,9 @@ export const chapters: Chapter[] = [
             title: 'Takeoff',
             steps: [
               'Press *START TAKEOFF*. Everything starts at *0*, with [FLIGHT MODE] on *LANDING*. Turn [IGNITION] to *START*.',
+              'Switch on [LIFE SUPP].',
+              'Raise [SHIELDS].',
+              'Turn [RF GAIN] up to *50* or above, to hear the tower.',
               'Bring [MIX] to about *50* (*40* to *60*).',
               'Raise [MAIN] to *70* or above.',
               'Set [FLIGHT MODE] to *LAUNCH*.',
@@ -305,7 +308,7 @@ export const chapters: Chapter[] = [
               'Bring [MAIN] back to *40* or below.',
               'Set [FLIGHT MODE] to *CRUISE*. {STATUS} reads *AIRBORNE*.',
             ],
-            never: 'Never let go of [BOOST] or move [MAIN] or [MIX] off their marks during the burn. It has to be held again from 3.',
+            never: 'Never let go of [BOOST], move [MAIN], [MIX] or [RF GAIN] off their marks, or switch [LIFE SUPP] or [SHIELDS] off during the burn. It has to be held again from 3.',
           },
           {
             id: 'landing',
