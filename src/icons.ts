@@ -8,6 +8,15 @@ import type { GoodId } from './sector';
 const svg = (body: string, cls = '') =>
   `<svg viewBox="0 0 24 24" class="ico ${cls}" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round">${body}</svg>`;
 
+/** One per flight phase, for the FLIGHT MODE buttons. */
+export const FLIGHT_ICONS: Record<string, string> = {
+  LAUNCH: svg('<path d="M12 16.5V4M7 9l5-5 5 5M5 20.5h14"/>'),
+  ORBIT: svg('<circle cx="12" cy="12" r="3.6"/><ellipse cx="12" cy="12" rx="10" ry="4" transform="rotate(-30 12 12)"/>'),
+  CRUISE: svg('<path d="M3 12h17M14 6l6 6-6 6M3 7h5M3 17h5"/>'),
+  REENTRY: svg('<path d="M12 2.5v11M7.5 9l4.5 4.5L16.5 9M3 20.5c5-4.5 13-4.5 18 0"/>'),
+  DOCK: svg('<path d="M2.5 12H8M21.5 12H16M8 6.5v11M16 6.5v11"/>'),
+};
+
 const GOOD_ICONS: Record<GoodId, string> = {
   ore: '<path d="M4 15 L7.5 7 L15 4.5 L20 10.5 L17.5 19 L9 20.5 Z"/><path d="M7.5 7 L12 12 L20 10.5 M12 12 L9 20.5"/>',
   water: '<path d="M12 3 C12 3 5.5 10.5 5.5 15 a6.5 6.5 0 0 0 13 0 C18.5 10.5 12 3 12 3Z"/><path d="M9 15.5a3 3 0 0 0 3 3"/>',

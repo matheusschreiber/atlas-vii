@@ -1,8 +1,9 @@
 import './style.css';
 import './analytics';
 import { sfx } from './sfx';
+import { FLIGHT_ICONS } from './icons';
 import { initLayout, isEditingLayout, setEditingLayout } from './layout';
-import { createWorkspaceBar } from './workspaces';
+import { createWorkspaceTab } from './workspaces';
 import { el, bus, cabinPower } from './utils';
 import { persist } from './persist';
 import { cancelAllFaults, core, isFaultActive, radarThreat, traceFault } from './faults';
@@ -105,7 +106,7 @@ function makeConsole() {
   const dash = el('div', { class: 'dash' });
   const sections = [leftPanel(), centerPanel(), rightPanel()].flatMap((p) => [...p.querySelectorAll<HTMLElement>(':scope > .panel-section')]);
   initLayout(dash, sections);
-  console_.append(createWorkspaceBar(), dash);
+  console_.append(dash);
 
   console_.append(bottomStrip());
   console_.append(scanlines());
@@ -121,15 +122,17 @@ function scanlines() {
 function leftPanel(): HTMLElement {
   const panel = el('section', { class: 'panel panel-left', dataset: { panelId: 'left' } });
 
-  // Band selector
+  // Band selector: a bank of interlocking push keys (style.css), the chosen one stays in
   panel.append(divider('BAND SELECT'));
-  panel.append(el('div', { class: 'row' }, [
-    radioGroup({
-      label: 'BAND',
-      options: ['VHF', 'UHF', 'HF', 'SATCOM'],
-      initial: 1,
-    }),
-  ]));
+  const band = radioGroup({
+    label: 'BAND',
+    options: ['VHF', 'UHF', 'HF', 'SATCOM'],
+    notes: ['30–300 MHz', '0.3–3 GHz', '3–30 MHz', 'RELAY'],
+    initial: 1,
+  });
+  // one row, 2 × 2 or a stack, whichever suits the tile's shape (layout.ts)
+  Object.assign(band.querySelector<HTMLElement>('.rg-list')!.dataset, { balance: '', aspect: '1' });
+  panel.append(el('div', { class: 'band-keys fill-tile' }, [band]));
   // who has the watch (crew or you), on its own always-lit screen
   panel.append(divider('CREW WATCH'));
   panel.append(crewWatchScreen());
@@ -290,11 +293,11 @@ function centerPanel(): HTMLElement {
   panel.append(divider('PLANETARY VIEW'));
   panel.append(el('div', { class: 'flight-mode-row nav-single' }, [globeDisplay()]));
   panel.append(divider('FLIGHT MODE'));
-  panel.append(el('div', { class: 'flight-mode-row nav-single fill-tile' }, [radioGroup({
-    label: 'FLIGHT MODE',
-    options: ['LAUNCH', 'ORBIT', 'CRUISE', 'REENTRY', 'DOCK'],
-    initial: 2,
-  })]));
+  // round halo buttons strung along the flight path (style.css): a column, or a row in a wide tile
+  const phases = ['LAUNCH', 'ORBIT', 'CRUISE', 'REENTRY', 'DOCK'];
+  const flight = radioGroup({ label: 'FLIGHT MODE', options: phases, icons: phases.map((p) => FLIGHT_ICONS[p]), initial: 2 });
+  Object.assign(flight.querySelector<HTMLElement>('.rg-list')!.dataset, { balance: '', aspect: '1.8' });
+  panel.append(el('div', { class: 'flight-keys fill-tile' }, [flight]));
   panel.append(divider('RADAR'));
   panel.append(el('div', { class: 'flight-mode-row nav-single' }, [radarDisplay()]));
   // artificial horizon: flown with the throttle levers
@@ -1063,6 +1066,7 @@ initCampaign();
 initEnding();
 initContact();
 document.body.appendChild(createEditTab());
+document.body.append(...createWorkspaceTab());
 // a side drawer opening puts the manual away
 bus.on((e) => { if (e.type === 'side-drawer' && e.value) guidebook.close(); });
 

@@ -1,12 +1,12 @@
 /**
  * Workspaces: three slots that each keep one arrangement of the dashboard.
- * Their miniatures sit above the tiles in edit mode. Click a miniature to put
+ * A tab on the right edge, there only in edit mode, opens their miniatures. Click one to put
  * its arrangement on the dashboard; SAVE stores the current one in the slot.
  */
 import { bus, el } from './utils';
 import { persist } from './persist';
 import { sfx } from './sfx';
-import { applyLayout, currentLayout, readLayout, type Item } from './layout';
+import { applyLayout, currentLayout, isEditingLayout, readLayout, type Item } from './layout';
 
 const KEY = 'ui:workspaces';
 const SLOTS = 3;
@@ -99,11 +99,37 @@ function createSlot(slot: number): { root: HTMLElement; refresh: () => void } {
 
 let refreshAll = () => {};
 
-/** The row of miniatures, shown only in edit mode (style.css). */
-export function createWorkspaceBar(): HTMLElement {
+/** Right-edge tab under EDIT, there only in edit mode: it opens the panel of miniatures. Key: W. */
+export function createWorkspaceTab(): HTMLElement[] {
   const slots = Array.from({ length: SLOTS }, (_, i) => createSlot(i));
   refreshAll = () => slots.forEach((s) => s.refresh());
-  bus.on((e) => { if (e.type === 'layout' || e.type === 'layout-edit') refreshAll(); });
-  refreshAll();
-  return el('div', { class: 'workspace-bar', role: 'group', ariaLabel: 'Saved workspaces' } as any, slots.map((s) => s.root));
+  const panel = el('div', { class: 'workspace-panel', id: 'workspace-panel', role: 'group', ariaLabel: 'Saved workspaces' } as any, slots.map((s) => s.root));
+  const tab = el('button', { class: 'side-handle edit-tab workspace-tab', type: 'button', ariaLabel: 'Toggle saved workspaces (W)' } as any, [
+    el('span', { class: 'guide-handle-label', textContent: 'WORKSPACES' }),
+    el('span', { class: 'guide-handle-key', textContent: 'W' }),
+  ]);
+  tab.setAttribute('aria-controls', panel.id);
+
+  let open = false;
+  const setOpen = (v: boolean) => {
+    open = v;
+    panel.classList.toggle('open', v);
+    tab.classList.toggle('active', v);
+    tab.setAttribute('aria-expanded', String(v));
+    if (v) refreshAll();
+  };
+  setOpen(false);
+  const toggle = () => { setOpen(!open); sfx.slide(open); };
+  tab.addEventListener('click', toggle);
+  window.addEventListener('keydown', (e) => {
+    if (!isEditingLayout() || e.ctrlKey || e.metaKey || e.altKey) return;
+    if (e.key.toLowerCase() === 'w') toggle();
+    // Escape closes the panel first; a second one leaves edit mode (layout.ts)
+    else if (e.key === 'Escape' && open) { e.stopPropagation(); toggle(); }
+  }, true);
+  bus.on((e) => {
+    if (e.type === 'layout' && open) refreshAll();
+    if (e.type === 'layout-edit' && !e.value) setOpen(false);
+  });
+  return [tab, panel];
 }

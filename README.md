@@ -38,7 +38,7 @@ You are the operator at the console of a brass-and-steel starship: switches, lev
 | <kbd>N</kbd> | NAV chart, port & market | <kbd>C</kbd> | Crew |
 | <kbd>R</kbd> | Repairs (off shift) | <kbd>T</kbd> | Training triggers |
 | <kbd>E</kbd> | Edit the layout | <kbd>[</kbd> <kbd>]</kbd> | Turn manual pages |
-| <kbd>Space</kbd> | Start the shift; twice to end it | | |
+| <kbd>Space</kbd> | Start the shift; twice to end it | <kbd>W</kbd> | Workspaces (while editing) |
 
 ## 🚀 Run it
 

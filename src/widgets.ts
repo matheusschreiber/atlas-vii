@@ -278,8 +278,9 @@ export function knob(opts: KnobOpts): HTMLElement {
   dial.append(grip, indicator);
   body.append(ring, dial);
   const readout = el('div', { class: 'readout' });
-  root.append(body, readout);
+  root.append(body);
   if (label) root.append(el('div', { class: 'knob-label', textContent: label }));
+  root.append(readout);
 
   // Tick marks radiate from ring center: rotate then translate outward.
   const tickCount = steps ?? 11;
@@ -483,13 +484,15 @@ export function lever(opts: LeverOpts): HTMLElement {
 export interface RadioGroupOpts {
   label?: string;
   options: string[];
+  notes?: string[];     // small print under each option
+  icons?: string[];     // SVG markup drawn in each option's lamp
   initial?: number;
   onChange?: (v: string, i: number) => void;
   id?: string;
 }
 
 export function radioGroup(opts: RadioGroupOpts): HTMLElement {
-  const { label = '', options, initial = 0, onChange, id = label } = opts;
+  const { label = '', options, notes, icons, initial = 0, onChange, id = label } = opts;
   const root = el('div', { class: 'radio-group' });
   if (label) root.append(el('div', { class: 'rg-label', textContent: label }));
   const list = el('div', { class: 'rg-list' });
@@ -502,8 +505,10 @@ export function radioGroup(opts: RadioGroupOpts): HTMLElement {
   options.forEach((opt, i) => {
     const row = el('button', { class: 'rg-item', type: 'button' });
     const led = el('span', { class: 'rg-led' });
+    if (icons?.[i]) led.innerHTML = icons[i];
     const txt = el('span', { class: 'rg-txt', textContent: opt });
     row.append(led, txt);
+    if (notes?.[i]) row.append(el('span', { class: 'rg-note', textContent: notes[i] }));
     row.addEventListener('click', () => {
       if (i === selected) return;
       selected = i;

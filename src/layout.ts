@@ -103,6 +103,7 @@ function balance(body: HTMLElement, W: number, H: number) {
       if (e < err) { err = e; best = c; }
     }
     g.style.setProperty('--cols', String(best));
+    g.dataset.shape = best === 1 ? 'column' : best === n ? 'row' : 'grid';
     g.style.setProperty('--rows', String(n / best));
   });
 }
