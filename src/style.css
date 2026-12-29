@@ -1309,7 +1309,6 @@ button:focus-visible { outline: 2px solid var(--brass); outline-offset: 3px; }
 @keyframes ledBlink { 0%, 45% { opacity: 1; } 55%, 100% { opacity: 0.25; } }
 @keyframes ledPulse { 50% { opacity: 0.6; } }
 
-.led-col { display: flex; flex-direction: column; gap: 8px; min-width: 108px; }
 .time-series {
   width: 100%;
   padding: 6px;
@@ -2019,10 +2018,6 @@ body {
 .knob .dial { background: radial-gradient(circle at 32% 25%, #89928e, #3c4748 48%, #0b0f10 100%); }
 .radio-group { background: linear-gradient(145deg, #465153, #151c1e 55%, #090d0e); border-color: #7e8985; }
 .rg-item.selected { color: #f3b44a; background: rgba(255,179,61,.12); }
-.signal-stack { display: flex; flex: 1; min-width: 0; flex-direction: column; gap: 5px; }
-.signal-stack .seg-display { width: 100%; min-width: 0; padding: 2px; }
-.signal-stack .seg-screen { width: 100%; }
-.signal-stack .seg-text, .signal-stack .seg-back { font-size: 18px; }
 .flight-mode-row {
   display: grid;
   grid-template-columns: repeat(3, minmax(0, 1fr));
@@ -2169,19 +2164,6 @@ body {
 .globe-orbit { fill: none; stroke: rgba(131,222,164,.48); stroke-width: 1; stroke-dasharray: 3 3; transform: rotate(-18deg); transform-origin: 100px 75px; }
 .globe-frame { fill: none; stroke: #9aaea0; stroke-width: 1.4; stroke-linecap: square; filter: drop-shadow(0 0 3px rgba(178,255,202,.4)); }
 .globe-pole { fill: #c5ffd0; filter: drop-shadow(0 0 5px #5eff9a); }
-.aux-bay {
-  min-width: 0;
-  padding: 5px;
-  border: 1px solid #586361;
-  border-radius: 2px;
-  background: linear-gradient(145deg, #465153, #151c1e 55%, #090d0e);
-  box-shadow: inset 0 1px rgba(255,255,255,.12), inset 0 -4px 8px rgba(0,0,0,.5), 0 2px 4px #000;
-}
-.aux-bay { display: flex; flex-direction: column; gap: 6px; }
-.aux-bay .radio-group { flex: 1; padding: 5px; border: 0; box-shadow: none; }
-.aux-bay .rg-label { margin-bottom: 4px; }
-.aux-bay .rg-item { padding: 4px 5px; }
-.aux-bay .led-cell { margin-top: auto; justify-content: center; }
 .bottom-strip { background: linear-gradient(#697474, #303a3b 40%, #101516); }
 
 .control-bay {
@@ -2230,7 +2212,7 @@ body {
 /* Subsystem switches: compact horizontal rockers with status lamps. */
 .subsystem-row {
   display: grid;
-  grid-template-columns: repeat(3, minmax(0, 1fr));
+  grid-template-columns: repeat(3, minmax(78px, 1fr));
   gap: 6px;
   align-items: start;
 }
@@ -2286,11 +2268,14 @@ body {
 .subsystem-row .toggle-label {
   width: 100%;
   min-width: 0;
+  padding-inline: 0;
   overflow: hidden;
-  color: #d2d8cd;
-  font-size: 8px;
+  color: #f1f3e8;
+  font-size: 11px;
+  font-weight: 700;
   letter-spacing: .5px;
   line-height: 1.1;
+  text-shadow: 0 1px 2px #000;
   text-overflow: ellipsis;
   white-space: nowrap;
 }
@@ -3930,7 +3915,7 @@ body {
 .panel.spread > .panel-section { display: flex; flex-direction: column; gap: inherit; }
 /* THROTTLES and MASTER share a row when they are neighbours and fit; else they wrap */
 
-/* Collision contact on the radar (failure III-3) */
+/* Collision contact on the radar (failure II-8) */
 .radar-threat .threat-blip { fill: #ff5a3a; filter: drop-shadow(0 0 5px #ff3a1f); }
 .radar-threat .threat-ring {
   fill: none;
@@ -4518,7 +4503,7 @@ body.blackout #app { animation: bo-die 3.6s ease-in forwards; }
 .ffx-drift .console { animation: ffx-list 7s ease-in-out infinite; }
 @keyframes ffx-list { 0%, 100% { rotate: 0deg; translate: 0 0; } 30% { rotate: -0.35deg; translate: -4px 2px; } 70% { rotate: 0.3deg; translate: 3px 1px; } }
 
-/* III-1 overheat: heat haze, stronger as the core heats up */
+/* II-6 overheat: heat haze, stronger as the core heats up */
 .ffx-haze {
   position: absolute;
   inset: 0;
@@ -4539,7 +4524,7 @@ body.blackout #app { animation: bo-die 3.6s ease-in forwards; }
 }
 @keyframes ffx-wobble { from { transform: scaleY(1); opacity: 0.6; } to { transform: scaleY(1.06) translateY(-6px); opacity: 1; } }
 
-/* III-2 radiation: green grain */
+/* II-7 radiation: green grain */
 .ffx-grain {
   position: absolute;
   inset: -60px;
@@ -4550,7 +4535,7 @@ body.blackout #app { animation: bo-die 3.6s ease-in forwards; }
 }
 .ffx-radiation .ffx-vignette { box-shadow: inset 0 0 0 3px rgba(var(--ffx), 0.55), inset 0 0 110px rgba(90, 255, 120, 0.3); }
 
-/* III-3 collision: red light sweeping around the beacon bulb (--bx/--by: its centre) */
+/* II-8 collision: red light sweeping around the beacon bulb (--bx/--by: its centre) */
 .ffx-beacon {
   position: absolute;
   left: var(--bx, 50%);
@@ -4597,7 +4582,8 @@ body.blackout #app { animation: bo-die 3.6s ease-in forwards; }
   translate: -12px 0;
   transition: opacity 0.25s, translate 0.25s;
 }
-.crew-radio.show { opacity: 1; translate: 0 0; }
+.crew-radio.show { opacity: 1; translate: 0 0; pointer-events: auto; cursor: pointer; } /* a click closes it */
+.crew-radio.show:hover { border-color: rgb(var(--cr)); }
 .crew-radio.tone-warn { --cr: 255, 179, 61; }
 .crew-radio.tone-bad { --cr: 255, 90, 58; }
 .crew-radio.tone-info { --cr: 143, 199, 232; }
@@ -5116,6 +5102,86 @@ body.blackout #app { animation: bo-die 3.6s ease-in forwards; }
 /* the needle layer turns about the pivot: its rotated corners must not count as overflow
    (layout.ts would shrink the whole GAUGES tile to fit them); the needle stays inside the face */
 .gauge-dial { overflow: clip; }
+/* SIGNAL: a radio receiver's faceplate. Three layouts, by the tile's shape:
+   - usual: both displays side by side over a strip of lamps
+   - narrow or tall: displays stacked, lamps two by two
+   - long and low: everything in one line */
+.tile[data-tile-id='SIGNAL'] { container: rx / size; }
+.rx-face {
+  flex: 1;
+  display: grid;
+  grid-template: 'freq sig' minmax(58px, 1fr) 'lamps lamps' auto / 1.35fr 1fr;
+  gap: 7px;
+  min-width: min-content;
+  padding: 8px;
+  border: 1px solid #0a0d0e;
+  border-radius: 6px;
+  background:
+    repeating-linear-gradient(90deg, rgba(255, 255, 255, 0.022) 0 1px, transparent 1px 3px),
+    linear-gradient(160deg, #3d484a, #222a2c 50%, #161c1e);
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.2), inset 0 -3px 6px rgba(0, 0, 0, 0.5), 0 0 0 1px #59645f;
+}
+.rx-freq { grid-area: freq; }
+.rx-signal { grid-area: sig; }
+.rx-lamps { grid-area: lamps; }
+.rx-face .seg-display { min-width: min-content; padding: 0; gap: 4px; align-items: stretch; }
+.rx-face .seg-label { font-size: 9px; font-weight: 700; letter-spacing: 1px; line-height: 1; white-space: nowrap; color: #d5dacf; }
+.rx-face .seg-screen {
+  flex: 1;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 9px;
+  padding: 6px 9px;
+  border: 1px solid #050707;
+  border-radius: 4px;
+  background: radial-gradient(ellipse at 50% 40%, #3a210b, #120d08 75%);
+  box-shadow: inset 0 3px 8px #000, 0 1px 0 rgba(255, 255, 255, 0.16);
+}
+/* the lit digits lie exactly over the unlit ones */
+.rx-face .seg-back, .rx-face .seg-text { font-size: 23px; letter-spacing: 1px; line-height: 1; white-space: nowrap; }
+.rx-face .seg-text { position: absolute; inset: auto; }
+.rx-signal .seg-screen { justify-content: space-between; }
+.rx-signal .seg-text { left: 9px; }
+.rx-signal.fault-msg .seg-text { color: #ff6a4a; text-shadow: 0 0 7px #ff3b1f, 0 0 15px rgba(255, 59, 31, 0.6); }
+/* signal strength: ten bars, climbing */
+.rx-bars { flex: 1; display: flex; align-items: flex-end; gap: 2px; min-width: 48px; max-width: 110px; height: 24px; }
+.rx-bars i { flex: 1; border-radius: 1px; background: rgba(255, 179, 61, 0.13); }
+.rx-bars i.on { background: linear-gradient(180deg, #ffd58a, #ffa52e); box-shadow: 0 0 5px rgba(255, 150, 40, 0.55); }
+.rx-bars i:nth-child(1) { height: 19%; } .rx-bars i:nth-child(2) { height: 28%; }
+.rx-bars i:nth-child(3) { height: 37%; } .rx-bars i:nth-child(4) { height: 46%; }
+.rx-bars i:nth-child(5) { height: 55%; } .rx-bars i:nth-child(6) { height: 64%; }
+.rx-bars i:nth-child(7) { height: 73%; } .rx-bars i:nth-child(8) { height: 82%; }
+.rx-bars i:nth-child(9) { height: 91%; } .rx-bars i:nth-child(10) { height: 100%; }
+.tile.powered-off .rx-bars { visibility: hidden; }
+.tile.powered-off .rx-face .seg-screen::after { font-size: 8px; letter-spacing: 1px; white-space: nowrap; }
+/* the lamps: one recessed strip, a cell each */
+.rx-lamps { display: grid; grid-template-columns: repeat(4, minmax(max-content, 1fr)); gap: 1px; padding: 1px; border-radius: 4px; background: #070a0b; box-shadow: 0 1px 0 rgba(255, 255, 255, 0.14); }
+.rx-lamps .led-cell {
+  justify-content: center;
+  gap: 7px;
+  min-width: 0;
+  padding: 6px 7px;
+  border: 0;
+  border-radius: 3px;
+  color: #e0e4d7;
+  font-size: 10px;
+  font-weight: 700;
+  letter-spacing: 1px;
+  line-height: 1;
+  background: linear-gradient(180deg, #333d3f, #1d2426);
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.12);
+}
+.rx-lamps .led { flex: none; width: 9px; height: 9px; }
+@container rx (max-aspect-ratio: 1.45) {
+  .rx-face { grid-template: 'freq' minmax(54px, 1fr) 'sig' minmax(54px, 1fr) 'lamps' auto / 1fr; }
+  .rx-lamps { grid-template-columns: repeat(2, minmax(max-content, 1fr)); }
+}
+@container rx (min-aspect-ratio: 4) {
+  .rx-face { grid-template: 'freq sig lamps' minmax(50px, 1fr) / 1.35fr 1fr 1fr; }
+  .rx-lamps { grid-template-columns: repeat(2, minmax(max-content, 1fr)); }
+}
+
 /* FLIGHT MODE: round halo buttons strung along an engraved flight path; the chosen phase lights
    its ring, its icon and its name. A column, or a row in a wide tile (data-shape, layout.ts). */
 .flight-keys > .radio-group {

@@ -236,9 +236,9 @@ const FAULT_ENTRY: Record<Pattern, { code: string; title: string; id: string }> 
   spikes: { code: 'II-3', title: 'Hull Strike', id: 'trace-spikes' },
   oscillation: { code: 'II-4', title: 'Resonance', id: 'trace-oscillation' },
   drift: { code: 'II-5', title: 'Pressure Bleed', id: 'trace-drift' },
-  overheat: { code: 'III-1', title: 'Core Overheat', id: 'core-overheat' },
-  radiation: { code: 'III-2', title: 'Radiation', id: 'radiation' },
-  collision: { code: 'III-3', title: 'Collision', id: 'collision' },
+  overheat: { code: 'II-6', title: 'Core Overheat', id: 'core-overheat' },
+  radiation: { code: 'II-7', title: 'Radiation', id: 'radiation' },
+  collision: { code: 'II-8', title: 'Collision', id: 'collision' },
 };
 
 /** The other way round: manual entry id → fault type. */
@@ -395,7 +395,7 @@ function contentsGroup(): Group {
         cls: 'g-orders',
         html: `<div class="g-orders-head">WATCH ORDERS<span>change every shift</span></div>
           <div class="g-orders-row"><span>Relink code (II-2)</span><span class="g-toc-dots"></span><em data-order="code"></em></div>
-          <div class="g-orders-row"><span>Core coolant loop (III-1)</span><span class="g-toc-dots"></span><em data-order="coolant"></em></div>`,
+          <div class="g-orders-row"><span>Core coolant loop (II-6)</span><span class="g-toc-dots"></span><em data-order="coolant"></em></div>`,
       },
       { keep: true, html: '<h4>Contents</h4>' },
       ...rows.map((row, i) => ({ html: `<ol class="g-toc${i < rows.length - 1 ? ' g-toc-part' : ''}">${row}</ol>` })),

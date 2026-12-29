@@ -34,7 +34,7 @@ export type Figure =
 
 export interface Entry {
   id: string;
-  code: string;          // e.g. "III-2"
+  code: string;          // e.g. "II-7"
   title: string;
   severity?: Severity;
   heading?: string;      // over the symptoms, when "Symptoms" does not suit
@@ -181,19 +181,19 @@ export const chapters: Chapter[] = [
           'Clean up between watches. The panel holds up to *twelve* marks and *four* notes, so the oldest go first once it fills.',
         ],
         never: 'Do not wipe a panel in the middle of a fault. Clean up when the trace is calm.',
-        note: 'Fewer marks means a steadier crew. Keep them rested and trusting you (chapter VI), and they slip less.',
+        note: 'Fewer marks means a steadier crew. Keep them rested and trusting you (chapter V), and they slip less.',
       },
     ],
   },
   {
-    id: 'trace',
+    id: 'tasks',
     numeral: 'II',
-    title: 'Signal Trace Patterns',
-    tab: 'TRACE',
+    title: 'Tasks',
+    tab: 'TASKS',
     pagePerEntry: true,
     tint: '#2f5a46',
     intro:
-      'The {SIGNAL TRACE} screen draws the ship\'s heartbeat. Most faults announce themselves here *before* any gauge moves. Match the shape, then follow the procedure.',
+      'The {SIGNAL TRACE} screen draws the ship\'s heartbeat. Most faults announce themselves here *before* any gauge moves: match the shape, then follow the procedure. The last three show on the *gauges and lamps* instead. When a red lamp lights, do not think: *act*. Work each procedure in order. Skipping steps is the most common cause of console loss.',
     entries: [
       {
         id: 'trace-nominal',
@@ -263,7 +263,7 @@ export const chapters: Chapter[] = [
       {
         id: 'trace-oscillation',
         code: 'II-4',
-        title: 'Growing Oscillation: Resonance',
+        title: 'Resonance: Growing Oscillation',
         severity: 'critical',
         symptoms: [
           'A wave whose swings grow wider every cycle, half-buried in static.',
@@ -299,21 +299,9 @@ export const chapters: Chapter[] = [
         never: 'Never crank the main [IGNITION] to START during a drift. A cold restart counts as a mistake.',
         note: 'Click a key to turn it clockwise, right-click to turn it back, or click a position name to go straight there. If the line hits the floor, that is a mistake too.',
       },
-    ],
-  },
-  {
-    id: 'emergency',
-    numeral: 'III',
-    title: 'Failure Procedures',
-    tab: 'FAILURES',
-    pagePerEntry: true,
-    tint: '#8a2a1e',
-    intro:
-      'When a red lamp lights, do not think: *act*. Follow each procedure in order. Skipping steps is the most common cause of console loss.',
-    entries: [
       {
         id: 'core-overheat',
-        code: 'III-1',
+        code: 'II-6',
         title: 'Core Overheat',
         severity: 'critical',
         symptoms: [
@@ -334,7 +322,7 @@ export const chapters: Chapter[] = [
       },
       {
         id: 'radiation',
-        code: 'III-2',
+        code: 'II-7',
         title: 'Radiation Alarm',
         severity: 'critical',
         symptoms: [
@@ -363,7 +351,7 @@ export const chapters: Chapter[] = [
       },
       {
         id: 'collision',
-        code: 'III-3',
+        code: 'II-8',
         title: 'Collision Course',
         severity: 'critical',
         symptoms: [
@@ -394,7 +382,7 @@ export const chapters: Chapter[] = [
   },
   {
     id: 'integrity',
-    numeral: 'IV',
+    numeral: 'III',
     title: 'Hull Integrity',
     tab: 'INTEGRITY',
     tint: '#4f4a72',
@@ -402,7 +390,7 @@ export const chapters: Chapter[] = [
     entries: [
       {
         id: 'integrity-meter',
-        code: 'IV-1',
+        code: 'III-1',
         title: 'Reading the Meter',
         symptoms: [
           'The *INTEGRITY* meter in the top bar shows the hull from *0* to *100 %*. A new ship starts at *100 %*.',
@@ -422,7 +410,7 @@ export const chapters: Chapter[] = [
       },
       {
         id: 'integrity-wear',
-        code: 'IV-2',
+        code: 'III-2',
         title: 'What Wears the Hull',
         symptoms: [
           '*Slow response.* Every fault has a grace time: *15 s* for a caution, *10 s* for a critical. After that the hull wears steadily until it is cleared: about *3 %* a minute for a caution, *7 %* for a critical. A fault gone CRITICAL wears *twice* as fast.',
@@ -436,7 +424,7 @@ export const chapters: Chapter[] = [
       },
       {
         id: 'integrity-repairs',
-        code: 'IV-3',
+        code: 'III-3',
         title: 'Repairs',
         symptoms: [
           'Every shift you see through to the end buys *routine repairs*: *+8 %*.',
@@ -452,12 +440,12 @@ export const chapters: Chapter[] = [
       },
       {
         id: 'integrity-breach',
-        code: 'IV-4',
+        code: 'III-4',
         title: 'Hull Breach',
         severity: 'critical',
         symptoms: [
           'At *0 %* the klaxon sounds, the console browns out and goes dark, and the shift *fails* on the spot.',
-          'A failed shift banks only *half* its service points (see *V-1*).',
+          'A failed shift banks only *half* its service points (see *IV-1*).',
           'Before the next watch the yard makes an *emergency patch*: the hull goes back to *50 %*, no more.',
         ],
         never: 'Do not start a shift below *35 %* and play loose. One critical left too long can finish the hull.',
@@ -466,7 +454,7 @@ export const chapters: Chapter[] = [
   },
   {
     id: 'ranks',
-    numeral: 'V',
+    numeral: 'IV',
     title: 'Ranks & Clearance',
     tab: 'RANKS',
     tint: '#6b5a2a',
@@ -474,7 +462,7 @@ export const chapters: Chapter[] = [
     entries: [
       {
         id: 'rank-points',
-        code: 'V-1',
+        code: 'IV-1',
         title: 'Service Points',
         symptoms: [
           'Every fault you clear on shift scores points: about *160* for a caution and *320* for a critical.',
@@ -488,7 +476,7 @@ export const chapters: Chapter[] = [
       },
       {
         id: 'rank-clearance',
-        code: 'V-2',
+        code: 'IV-2',
         title: 'Clearance',
         symptoms: [
           'Only faults your rank is cleared for can break out during a shift.',
@@ -501,7 +489,7 @@ export const chapters: Chapter[] = [
       },
       {
         id: 'rank-ladder',
-        code: 'V-3',
+        code: 'IV-3',
         title: 'The Ranks',
         symptoms: [
           'From Cadet to Commander. Each rank lists the points it needs and the faults it clears.',
@@ -510,10 +498,10 @@ export const chapters: Chapter[] = [
       },
       {
         id: 'rank-pay',
-        code: 'V-4',
+        code: 'IV-4',
         title: 'Promotions & Pay',
         symptoms: [
-          'Watches draw *no pay* in Directorate service: money comes from trade (chapter VII). Every rank has a *pay grade* that multiplies your planets’ *tribute* and Command’s *order rewards*, from *×1.00* as a Cadet to *×1.80* as a Commander.',
+          'Watches draw *no pay* in Directorate service: money comes from trade (chapter VI). Every rank has a *pay grade* that multiplies your planets’ *tribute* and Command’s *order rewards*, from *×1.00* as a Cadet to *×1.80* as a Commander.',
           'A promotion pays a one-off *commission bounty*, from *$150* for Operator to *$1,200* for Commander.',
           'After the report, the *Captain* calls you on the radio and lays your *commission* on the desk. *FILE IN LOGBOOK* to wear the new insignia and unbolt the newly cleared panels.',
           'On the way to each rank you earn a *ribbon* at every quarter: *25 %*, *50 %* and *75 %*. Each pays a small bonus and inks a tick on your rank label.',
@@ -525,7 +513,7 @@ export const chapters: Chapter[] = [
   },
   {
     id: 'crew',
-    numeral: 'VI',
+    numeral: 'V',
     title: 'The Crew',
     tab: 'CREW',
     tint: '#6e3f3a',
@@ -533,7 +521,7 @@ export const chapters: Chapter[] = [
     entries: [
       {
         id: 'crew-roster',
-        code: 'VI-1',
+        code: 'V-1',
         title: 'Who Is Aboard',
         symptoms: [
           '*Lt. Imani Okafor*, pilot, *FLIGHT DECK*. Cocky and fast. On watch she clears faults quickly but *slips* now and then, more often when tired.',
@@ -544,7 +532,7 @@ export const chapters: Chapter[] = [
       },
       {
         id: 'crew-watch',
-        code: 'VI-2',
+        code: 'V-2',
         title: 'Crew Watches',
         symptoms: [
           'Off shift, with the cabin dark, one officer has the console for *5 minutes*, then hands over to the next: Okafor, Holt, Ríos, and round again.',
@@ -558,7 +546,7 @@ export const chapters: Chapter[] = [
       },
       {
         id: 'crew-cheer',
-        code: 'VI-3',
+        code: 'V-3',
         title: 'Cheering Them On',
         symptoms: [
           'While an officer works a situation, press *📣 CHEER* on the glow over the module or in the CREW drawer.',
@@ -569,7 +557,7 @@ export const chapters: Chapter[] = [
       },
       {
         id: 'crew-trust',
-        code: 'VI-4',
+        code: 'V-4',
         title: 'Trust, Rest & Stations',
         symptoms: [
           '*Trust* runs from *COLD* through *WARY* and *FRIENDLY* to *TRUSTED* (60 and up). Cold officers are curt and never help.',
@@ -585,7 +573,7 @@ export const chapters: Chapter[] = [
       },
       {
         id: 'crew-help',
-        code: 'VI-5',
+        code: 'V-5',
         title: 'What Trusted Crew Do for You',
         symptoms: [
           '*Okafor* banks the ship clear of the first critical *mistake* hit of a shift. Her flight deck takes the knock instead.',
@@ -597,7 +585,7 @@ export const chapters: Chapter[] = [
       },
       {
         id: 'crew-ask',
-        code: 'VI-6',
+        code: 'V-6',
         title: 'Asking for Help',
         symptoms: [
           '*On shift*, each officer\'s card in the CREW drawer shows *ASK FOR HELP* in place of their requests.',
@@ -614,7 +602,7 @@ export const chapters: Chapter[] = [
   },
   {
     id: 'directorate',
-    numeral: 'VII',
+    numeral: 'VI',
     title: 'The Directorate',
     tab: 'REGIME',
     tint: '#7a2a24',
@@ -622,7 +610,7 @@ export const chapters: Chapter[] = [
     entries: [
       {
         id: 'regime-rivals',
-        code: 'VII-1',
+        code: 'VI-1',
         title: 'The Regimes',
         symptoms: [
           '*The Directorate* (red): Director Ilse Varga. Order. Supply. Unity. Its planets trade with you about *5 %* in your favour.',
@@ -635,7 +623,7 @@ export const chapters: Chapter[] = [
       },
       {
         id: 'regime-sailing',
-        code: 'VII-2',
+        code: 'VI-2',
         title: 'Plotting a Course',
         symptoms: [
           'In port, click a neighbouring planet on the chart (or pick a lane under *LANES OUT*) to plot the next lane. The number on a lane is how many watches it takes.',
@@ -647,7 +635,7 @@ export const chapters: Chapter[] = [
       },
       {
         id: 'regime-regions',
-        code: 'VII-2a',
+        code: 'VI-2a',
         title: 'Know Your Waters',
         symptoms: [
           'Most watches are calm. When trouble comes, it is often the *place* that brings it.',
@@ -660,7 +648,7 @@ export const chapters: Chapter[] = [
       },
       {
         id: 'regime-contested',
-        code: 'VII-3',
+        code: 'VI-3',
         title: 'Contested Space',
         severity: 'caution',
         symptoms: [
@@ -672,7 +660,7 @@ export const chapters: Chapter[] = [
       },
       {
         id: 'regime-trade',
-        code: 'VII-4',
+        code: 'VI-4',
         title: 'Trade',
         symptoms: [
           'Each planet sells some goods cheaply (▼) and pays well for others (▲). Buy where it is cheap, sell where it is wanted.',
@@ -685,7 +673,7 @@ export const chapters: Chapter[] = [
       },
       {
         id: 'regime-contraband',
-        code: 'VII-5',
+        code: 'VI-5',
         title: 'Contraband',
         severity: 'caution',
         symptoms: [
@@ -696,7 +684,7 @@ export const chapters: Chapter[] = [
       },
       {
         id: 'regime-contact',
-        code: 'VII-5a',
+        code: 'VI-5a',
         title: 'Ships in the Lane',
         symptoms: [
           'Sailing a lane, you may come within hailing range of another ship on it. The pilot calls it out and a *CONTACT* tab lights up on the right edge.',
@@ -708,7 +696,7 @@ export const chapters: Chapter[] = [
       },
       {
         id: 'regime-colonize',
-        code: 'VII-6',
+        code: 'VI-6',
         title: 'Planting the Flag',
         symptoms: [
           'Docked at a planet that is not the Directorate’s, *PLANT THE FLAG* wins it over.',
@@ -720,7 +708,7 @@ export const chapters: Chapter[] = [
       },
       {
         id: 'regime-holding',
-        code: 'VII-7',
+        code: 'VI-7',
         title: 'Holding Planets',
         symptoms: [
           'Every *3* watches, the Directorate’s planets pay *tribute*: credits, and parts that patch a little hull.',
@@ -734,7 +722,7 @@ export const chapters: Chapter[] = [
   },
   {
     id: 'controls',
-    numeral: 'VIII',
+    numeral: 'VII',
     title: 'Control Reference',
     tab: 'CONTROLS',
     tint: '#33506e',
@@ -780,7 +768,6 @@ export const locations: Record<string, string> = {
   ...at('PLANETARY VIEW › header', ['GLOBE PWR']),
   ...at('SUBSYSTEMS', ['LIFE SUPP', 'SHIELDS', 'CLOAK', 'GRAV GEN', 'NAV LIGHT']),
   ...at('KEYPAD', ['KEYPAD', 'SEND']),
-  ...at('AUX LINK', ['ROUTE']),
   ...at('STATUS lamps', ['HULL', 'TEMP', 'RAD']),
   ...at('SIGNAL TRACE', ['SIGNAL TRACE']),
 };

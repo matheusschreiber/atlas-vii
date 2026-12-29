@@ -13,7 +13,7 @@
  * than cautions); at 0% the shift fails with a console blackout. Finished
  * shifts buy routine repairs, clean shifts a lot more.
  *
- * The TRACES / FAILURES menus stay as a separate training mode and are
+ * The TASKS triggers stay as a separate training mode and are
  * locked while a shift runs.
  */
 import { bus, el } from './utils';
@@ -65,17 +65,17 @@ export const CATALOG: FaultInfo[] = [
     controls.get('ign:IGNITION')?.(2);      // ON
     controls.get('ign:AUX IGNITION')?.(0);  // OFF: must be turned through to START
   } },
-  { name: 'overheat', label: 'OVERHEAT', code: 'III-1', severity: 'critical', scramble: () => {
+  { name: 'overheat', label: 'OVERHEAT', code: 'II-6', severity: 'critical', scramble: () => {
     controls.get('lever:MAIN')?.(70);
     controls.get('lever:MIX')?.(70);
     controls.get(`tog:${orders.coolant()}`)?.(true); // this shift's coolant loop (watch orders)
   } },
-  { name: 'radiation', label: 'RADIATION', code: 'III-2', severity: 'critical', scramble: () => {
+  { name: 'radiation', label: 'RADIATION', code: 'II-7', severity: 'critical', scramble: () => {
     controls.get('tog:LIFE SUPP')?.(false);
     controls.get('btn:ABORT')?.(false);
     controls.get('knob:RF GAIN')?.(80);
   } },
-  { name: 'collision', label: 'COLLISION', code: 'III-3', severity: 'critical', scramble: () => {
+  { name: 'collision', label: 'COLLISION', code: 'II-8', severity: 'critical', scramble: () => {
     // the radar is left as it is: a dark radar has to be switched on, a running one just carries on
     controls.get('btn:SCAN')?.(false);
     controls.get('btn:AUTOPILOT')?.(true);

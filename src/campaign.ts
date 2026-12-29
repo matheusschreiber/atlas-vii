@@ -1158,7 +1158,7 @@ export function initCampaign() {
       'The Junta, the Synod and the Cartel are carving up this sector. Plant our flag where you land, by aid or by force, and hold what you take.',
       `Your orders are on the NAV chart. Order. Supply. Unity.`,
     ];
-    lines.forEach((t, i) => window.setTimeout(() => crewRadio('DIRECTORATE COMMAND', regime(OURS).voice, t, 'info', { portrait: leaderSvg(OURS, 'cr-portrait', true), color: regime(OURS).color, role: `${regime(OURS).leader} · the Director`, to: 'ATLAS-VII', channel: 'command' }), 2500 + i * 200));
+    lines.forEach((t, i) => window.setTimeout(() => crewRadio('DIRECTORATE COMMAND', regime(OURS).voice, t, 'info', { portrait: leaderSvg(OURS, 'cr-portrait', true), color: regime(OURS).color, role: `${regime(OURS).leader} · the Director`, to: 'ATLAS-VII', channel: 'command', series: 'briefing' }), 2500 + i * 200));
   }
   save();
 }

@@ -1,7 +1,7 @@
 /**
  * Clearance levels (progression). Service points (every shift's score)
  * raise the operator's rank; each rank clears more fault types for shifts:
- * chapter II cautions first, then the criticals and chapter III.
+ * the manual's chapter II (Tasks), cautions first, then the criticals.
  * A Cadet works sawtooth alone: every console tile it does not need stays
  * bolted shut (RESTRICTED) until the rank that needs it.
  *
@@ -74,7 +74,7 @@ export const FAULT_TILES: Record<Pattern, string[]> = {
 };
 
 /** Tiles opened at a rank of their own, whether or not a later fault needs them. */
-const GENERAL_TILES: Record<string, number> = { 'RADIO LOG': 1, 'PLANETARY VIEW': 1, HORIZON: 1, GAUGES: 2, 'AUX LINK': 2 };
+const GENERAL_TILES: Record<string, number> = { 'RADIO LOG': 1, 'PLANETARY VIEW': 1, HORIZON: 1, GAUGES: 2 };
 const GENERAL_RANK = 1;
 
 /** The rank index at which a tile is unbolted. */

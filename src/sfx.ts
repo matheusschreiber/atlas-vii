@@ -79,12 +79,16 @@ function noise(duration = 0.06, gain = 0.05, filterHz = 1200) {
 /** Vowel formants (F1, F2) used to make radio babble sound vaguely like speech. */
 const VOWELS: [number, number][] = [[730, 1090], [530, 1840], [270, 2290], [570, 840], [300, 870], [660, 1720], [440, 1020]];
 
+/** Cut the radio voice that is playing, if any. */
+let hush: () => void = () => {};
+
 /**
  * Radio gibberish: syllables of a buzzy voice pushed through random vowel
  * formants and a narrow "radio" band, over a bed of static, with a squelch
  * click at each end. `pitch` sets the speaker's voice (Hz), `seconds` the length.
  */
 function babble(seconds: number, pitch: number) {
+  hush();   // one radio, one voice at a time
   if (muted) return;
   const a = ac();
   const t0 = a.currentTime + 0.02;
@@ -98,6 +102,11 @@ function babble(seconds: number, pitch: number) {
   for (let i = 0; i < 256; i++) { const x = (i / 128) - 1; curve[i] = Math.tanh(x * 2.2); }
   drive.curve = curve;
   hp.connect(lp).connect(drive).connect(out).connect(a.destination);
+  hush = () => {
+    hush = () => {};
+    out.gain.setTargetAtTime(0, a.currentTime, 0.015);
+    window.setTimeout(() => out.disconnect(), 120);
+  };
 
   // static bed + squelch clicks
   const len = seconds + 0.25;
@@ -150,6 +159,10 @@ export const sfx = {
   /** Crew radio transmission: gibberish speech for `seconds`, in a voice at `pitch` Hz. */
   babble(seconds: number, pitch = 140) {
     babble(seconds, pitch);
+  },
+  /** Cut the crew radio voice short. */
+  babbleStop() {
+    hush();
   },
   buttonDown() {
     tone({ freq: 320, type: 'square', duration: 0.03, gain: 0.06 });

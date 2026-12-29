@@ -76,21 +76,19 @@ function makeConsole() {
   ]);
   clockEl = topBar.querySelector('#clock') as HTMLElement;
   const actions = topBar.querySelector('.top-actions') as HTMLElement;
-  // Training triggers (manual chapters II and III). Each one flashes the
+  // Training triggers (manual chapter II, Tasks). Each one flashes the
   // screen and knocks its procedure's controls out of position, so the
   // operator has to work through the manual entry to clear it. Locked while
   // a shift is running.
   const trigger = (f: FaultInfo) => faultTrigger(f.name, f.label, f.code, f.severity, f.scramble);
-  const traces = CATALOG.filter((f) => f.code.startsWith('II-')).map(trigger);
-  const failures = CATALOG.filter((f) => f.code.startsWith('III-')).map(trigger);
+  const tasks = CATALOG.map(trigger);
   actions.append(
     createHullMeter(),
     createWalletChip(),
     createShiftButton(),
   );
   triggersDrawer = createTriggersDrawer([
-    { title: 'TRACES', caption: 'Manual ch. II · Signal trace patterns', items: traces },
-    { title: 'FAILURES', caption: 'Manual ch. III · Failure procedures', items: failures },
+    { title: 'TASKS', caption: 'Manual ch. II · Faults and their procedures', items: tasks },
     { title: 'ATTITUDE', caption: 'Manual I-2 · Artificial horizon', items: [horizonTrigger()] },
   ]);
   statsDrawer = createStatsBoard();
@@ -153,26 +151,31 @@ function leftPanel(): HTMLElement {
 
   // Segment display for frequency + LEDs
   panel.append(divider('SIGNAL'));
-  const sigRow = el('div', { class: 'row seg-row' });
-  const signalStack = el('div', { class: 'signal-stack' });
+  // one receiver faceplate: frequency, signal strength with its bars, and the lamps. It lays itself
+  // out for the shape of its tile (style.css)
   const freq = segmentDisplay('118.500', 'FREQUENCY MHz');
+  freq.classList.add('rx-freq');
   const signalQuality = segmentDisplay('82', 'SIGNAL %') as HTMLElement & { setText?: (s: string) => void };
+  signalQuality.classList.add('rx-signal');
+  const bars = Array.from({ length: 10 }, () => el('i'));
+  signalQuality.querySelector('.seg-screen')!.append(el('span', { class: 'rx-bars', ariaHidden: 'true' } as any, bars));
+  const showSignal = (v: number) => {
+    signalQuality.setText?.(String(v).padStart(2, '0'));
+    bars.forEach((bar, i) => bar.classList.toggle('on', i < Math.round(v / 10)));
+  };
+  showSignal(82);
   bus.on((e) => {
     if (e.type !== 'signal') return;
-    signalQuality.setText?.(e.value == null ? '82' : String(e.value).padStart(2, '0'));
+    showSignal(e.value == null ? 82 : Number(e.value));
     signalQuality.classList.toggle('fault-msg', e.value != null);
   });
-  signalStack.append(freq, signalQuality);
-  sigRow.append(signalStack);
-  const ledCol = el('div', { class: 'led-col' });
-  ledCol.append(
+  const lamps = el('div', { class: 'rx-lamps' }, [
     led({ label: 'TX', color: 'red', blink: 'fast', on: false }),
     led({ label: 'RX', color: 'green', blink: 'pulse' }),
     led({ label: 'LOCK', color: 'amber' }),
     led({ label: 'ENC', color: 'blue', blink: 'slow' }),
-  );
-  sigRow.append(ledCol);
-  panel.append(sigRow);
+  ]);
+  panel.append(el('div', { class: 'rx-panel fill-tile' }, [el('div', { class: 'rx-face' }, [freq, signalQuality, lamps])]));
 
   // Push buttons
   panel.append(divider('MODES'));
@@ -374,19 +377,6 @@ function rightPanel(): HTMLElement {
   keypadBay.append(keypadDisplay, grid, el('span', { class: 'kp-stripes' }));
   panel.append(keypadBay);
 
-  // Aux link: its own module
-  panel.append(divider('AUX LINK'));
-  const auxBay = el('div', { class: 'aux-bay' });
-  auxBay.append(
-    radioGroup({
-      label: 'ROUTE',
-      options: ['LOCAL', 'REMOTE', 'AUTO'],
-      initial: 2,
-    }),
-    led({ label: 'LINK READY', color: 'green', blink: 'pulse' }),
-  );
-  panel.append(auxBay);
-
   // Status LEDs
   panel.append(divider('STATUS'));
   const ledStrip = el('div', { class: 'status-lamps', dataset: { balance: '', aspect: '2.4' } });
@@ -451,7 +441,7 @@ function radarDisplay(): HTMLElement {
   const threatVector = svg.querySelector('.threat-vector') as SVGLineElement;
   let threatShown = false;
   let threatLabel = '';
-  /** Collision contact (III-3): drawn every frame from the fault controller. */
+  /** Collision contact (II-8): drawn every frame from the fault controller. */
   const drawThreat = () => {
     const show = radarOn && radarThreat.active;
     if (show !== threatShown) {
@@ -493,7 +483,7 @@ function radarDisplay(): HTMLElement {
     bus.emit({ type: 'radar', source: 'radar', value: radarOn });
   });
   applyPower();
-  // Only the collision contact (III-3) needs drawing per frame; it returns
+  // Only the collision contact (II-8) needs drawing per frame; it returns
   // straight away while there is none.
   const scan = () => {
     drawThreat();

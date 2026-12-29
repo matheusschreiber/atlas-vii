@@ -4,7 +4,7 @@
  * and typed on the orders slip at the front of the manual.
  *
  *   code     the relink code keyed on the KEYPAD when a flatline will not relink (II-2)
- *   coolant  the subsystem whose coolant loop is shared with the core (III-1)
+ *   coolant  the subsystem whose coolant loop is shared with the core (II-6)
  */
 import { bus } from './utils';
 import { persist } from './persist';

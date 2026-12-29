@@ -33,8 +33,7 @@ const DEFAULTS: Item[] = [
   { id: 'FLIGHT MODE', x: 10, y: 19, w: 3, h: 8 },
   { id: 'RADAR', x: 13, y: 19, w: 4, h: 8 },
   { id: 'SUBSYSTEMS', x: 17, y: 0, w: 7, h: 6 },
-  { id: 'KEYPAD', x: 17, y: 6, w: 4, h: 10 },
-  { id: 'AUX LINK', x: 21, y: 6, w: 3, h: 10 },
+  { id: 'KEYPAD', x: 17, y: 6, w: 7, h: 10 },
   { id: 'STATUS', x: 17, y: 16, w: 7, h: 3 },
   { id: 'SIGNAL TRACE', x: 17, y: 19, w: 7, h: 8 },
   { id: 'RADIO LOG', x: 0, y: 27, w: 10, h: 11 },
@@ -216,12 +215,11 @@ function restore(saved: unknown): Item[] {
     known.set('FLIGHT MODE', { id: 'FLIGHT MODE', x: nav.x + third, y: nav.y, w: nav.w - 2 * third, h: nav.h });
     known.set('RADAR', { id: 'RADAR', x: nav.x + nav.w - third, y: nav.y, w: third, h: nav.h });
   }
-  // Layouts saved before KEYPAD was split: AUX LINK takes the right part of its spot.
+  // AUX LINK is gone: a KEYPAD standing right beside it takes its spot.
   const kp = known.get('KEYPAD');
-  if (kp && !known.has('AUX LINK')) {
-    const left = Math.max(MIN_W, Math.round(kp.w * 0.57));
-    known.set('KEYPAD', { ...kp, w: left });
-    known.set('AUX LINK', { id: 'AUX LINK', x: kp.x + left, y: kp.y, w: Math.max(MIN_W, kp.w - left), h: kp.h });
+  const aux = known.get('AUX LINK');
+  if (kp && aux && aux.y === kp.y && aux.h === kp.h && (aux.x === kp.x + kp.w || kp.x === aux.x + aux.w)) {
+    known.set('KEYPAD', { ...kp, x: Math.min(kp.x, aux.x), w: kp.w + aux.w });
   }
   // CHANNEL SELECT became the CREW WATCH screen: it keeps the same spot.
   const chan = known.get('CHANNEL SELECT');

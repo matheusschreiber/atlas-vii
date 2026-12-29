@@ -780,7 +780,7 @@ const drift: Fault = (() => {
   };
 })();
 
-/* ---- III-1 core overheat (critical emergency) ---------------------------- */
+/* ---- II-6 core overheat (critical emergency) ---------------------------- */
 
 const overheat: Fault = (() => {
   const ctx = ctxFor('overheat');
@@ -893,7 +893,7 @@ const overheat: Fault = (() => {
   };
 })();
 
-/* ---- III-2 radiation alarm (critical emergency) ------------------------- */
+/* ---- II-7 radiation alarm (critical emergency) ------------------------- */
 
 const radiation: Fault = (() => {
   const ctx = ctxFor('radiation');
@@ -991,7 +991,7 @@ const radiation: Fault = (() => {
   };
 })();
 
-/* ---- III-3 collision course (critical failure) --------------------------- */
+/* ---- II-8 collision course (critical failure) --------------------------- */
 
 const collision: Fault = (() => {
   const ctx = ctxFor('collision');

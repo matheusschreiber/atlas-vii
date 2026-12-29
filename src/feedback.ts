@@ -120,23 +120,45 @@ function radio(who: Who, text: string, tone: 'good' | 'warn' | 'bad' | 'info') {
 
 type Tone = 'good' | 'warn' | 'bad' | 'info';
 /** Who is talking: a face for the header, their colour, and who they are talking to. */
-export interface RadioOpts { portrait?: string; color?: string; to?: string; role?: string; channel?: RadioChannel; noLog?: boolean }
+export interface RadioOpts { portrait?: string; color?: string; to?: string; role?: string; channel?: RadioChannel; noLog?: boolean; /** Calls of one series are read out in full, however fast they come. */ series?: string }
 interface RadioCall { name: string; pitch: number; text: string; tone: Tone; opts: RadioOpts }
 const radioQueue: RadioCall[] = [];
 let radioBusy = false;
+/** A pile-up is cutting to its newest call: the short wait gathers the rest of the burst. */
+let radioCutting = false;
+const CUT_MS = 250;
 
 /**
  * A radio call from anyone: `name` in the header, `pitch` (Hz) for the voice.
- * Calls queue up and play one after another, so a reply never cuts off the line it answers.
+ * One call may wait for the current one, so a reply never cuts off the line it answers. When more
+ * pile up, the radio cuts to the newest and skips the rest (they are all in the RADIO LOG).
  */
 export function crewRadio(name: string, pitch: number, text: string, tone: Tone, opts: RadioOpts = {}) {
   if (!opts.noLog) logRadio({ name, text, tone, channel: opts.channel ?? 'general', color: opts.color, to: opts.to });
+  const waiting = radioQueue[radioQueue.length - 1];
+  const pileUp = waiting !== undefined && !(opts.series && waiting.opts.series === opts.series);
+  if (pileUp) radioQueue.length = 0;
   radioQueue.push({ name, pitch, text, tone, opts });
-  while (radioQueue.length > 4) radioQueue.shift();   // a backlog drops its oldest chatter
   if (!radioBusy) nextCall();
+  else if (pileUp && !radioCutting) {
+    radioCutting = true;
+    window.clearTimeout(radioTimer);
+    radioTimer = window.setTimeout(nextCall, CUT_MS);
+  }
+}
+
+/** Close the call on screen (a click on it); one that was waiting comes up next. */
+function dismissCall() {
+  if (!radioBox?.classList.contains('show')) return;
+  radioBox.classList.remove('show');
+  window.clearTimeout(radioTimer);
+  window.clearInterval(typeTimer);
+  sfx.babbleStop();
+  radioTimer = window.setTimeout(nextCall, CUT_MS);   // once it has faded
 }
 
 function nextCall() {
+  radioCutting = false;
   const call = radioQueue.shift();
   if (!call) { radioBusy = false; return; }
   radioBusy = true;
@@ -145,7 +167,8 @@ function nextCall() {
 
 function playCall({ name, pitch, text, tone, opts }: RadioCall) {
   if (!radioBox) {
-    radioBox = el('div', { class: 'crew-radio', role: 'status', ariaLive: 'polite' } as any);
+    radioBox = el('div', { class: 'crew-radio', role: 'status', ariaLive: 'polite', title: 'Click to close' } as any);
+    radioBox.addEventListener('click', dismissCall);
     document.body.append(radioBox);
   }
   const box = radioBox;
