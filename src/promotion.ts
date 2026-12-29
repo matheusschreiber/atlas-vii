@@ -22,9 +22,14 @@ export const CAPTAIN = 'CAPT. A. MAREN';
 const CAPTAIN_LINES: Record<number, string> = {
   1: 'Operator. You have kept my ship in one piece long enough. You are an Operator now: your commission is on your desk.',
   2: 'Good work at that console. Senior Operator, effective now. Sign for it and file it.',
-  3: 'Flight Engineer. The crew trusts your hands on that panel, and so do I. Your papers are on the desk.',
+  3: 'Engineer. The crew trusts your hands on that panel, and so do I. Your papers are on the desk.',
   4: 'Chief. Not many make it this far on the ATLAS-VII. The commission is yours: wear it well.',
-  5: 'Commander. There is nothing more I can teach you. It has been an honour. Your commission is on the desk.',
+  5: 'Bosun. You know every bolt on this ship, and which ones lie. Your papers are on the desk.',
+  6: 'Quartermaster. When the crew is in doubt, they look at you now. Your commission is on the desk.',
+  7: 'Officer. The Director signed this one personally. Your commission is on the desk.',
+  8: 'Lieutenant. The crew salutes you now, so stand up straight. The bridge is yours when I am off it.',
+  9: 'Captain. That makes two of us aboard, so mind whose chair you sit in. One step left, and you know which.',
+  10: 'Commander. There is nothing more I can teach you. It has been an honour. Your commission is on the desk.',
 };
 
 const dateText = (at: number | null) => at == null ? 'on record' : new Date(at).toLocaleDateString('en-GB', { day: 'numeric', month: 'long', year: 'numeric' });

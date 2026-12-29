@@ -836,24 +836,101 @@
 .g-radar-hostile path { fill: none; stroke: #ffd27a; stroke-width: 1.2; }
 
 /* ---- chapter IV: the rank ladder ------------------------------------------ */
-.g-ranks-card { padding: 8px 10px; text-align: left; }
-.g-ranks { list-style: none; margin: 0; padding: 0; }
-.g-rank {
-  display: grid;
-  grid-template-columns: 30px 1fr;
-  grid-template-areas: 'ins title' 'ins clears';
-  column-gap: 10px;
-  align-items: center;
-  padding: 6px 0;
-  border-bottom: 1px dashed rgba(43, 29, 18, 0.3);
+/* a printed chart: insignia patches strung on a rail. The rail and patches are coloured in up to
+   the operator's rank (.held, .mine) and only outlined beyond it. Marks never change the height */
+.g-ladder {
+  padding: 5px;
+  text-align: left;
+  background: #f3ead0;
+  border: 1px solid #8a6a34;
+  border-radius: 3px;
+  box-shadow: 0 2px 6px rgba(43, 29, 18, 0.35);
 }
-.g-rank:last-child { border-bottom: 0; }
-.g-rank-ins { grid-area: ins; width: 30px; height: 30px; display: grid; place-items: center; border-radius: 50%; background: #3b2a1a; box-shadow: inset 0 0 0 2px #a9864a, 0 1px 2px rgba(0, 0, 0, 0.4); }
-.g-rank-ins svg { width: 20px; height: 20px; fill: none; stroke: #e8c77a; stroke-width: 2.2; stroke-linecap: round; stroke-linejoin: round; }
-.g-rank-ins svg .ins-star { fill: #e8c77a; stroke-width: 1; }
-.g-rank-title { grid-area: title; font-family: var(--font-display); font-size: 14px; font-weight: 700; letter-spacing: 1px; color: var(--ink); }
-.g-rank-title em { margin-left: 8px; text-decoration: none; background: none; padding: 0; font-family: 'Caveat', cursive; font-size: 17px; font-weight: 400; font-style: normal; letter-spacing: 0; color: #23407a; }
-.g-rank-clears { grid-area: clears; display: flex; flex-wrap: wrap; gap: 2px 10px; }
+.g-ladder-head {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 6px 12px;
+  font-family: var(--font-display);
+  font-size: 13px;
+  font-weight: 700;
+  letter-spacing: 3px;
+  text-transform: uppercase;
+  color: #f0d797;
+  background: linear-gradient(180deg, #3d2c1b, #2b1d12);
+}
+.g-ladder-head::before, .g-ladder-head::after { content: ''; flex: 1; height: 3px; border: solid #a9864a; border-width: 1px 0; }
+.g-ranks { list-style: none; margin: 0; padding: 4px 12px 4px 10px; border: 1px solid rgba(138, 106, 52, 0.55); border-top: 0; }
+.g-rank {
+  --patch: #7a4a22;
+  position: relative;
+  display: grid;
+  grid-template: 'ins title pts' auto 'ins clears you' 18px / 36px 1fr auto;
+  column-gap: 12px;
+  align-items: center;
+  padding: 4px 0;
+}
+.g-rank.petty { --patch: #2f5a46; }
+.g-rank.officer { --patch: #24466e; }
+.g-rank.command { --patch: #96231a; }
+.g-rank + .g-rank .g-rank-title::before {   /* hairline between ranks, clear of the rail */
+  content: '';
+  position: absolute;
+  top: 0;
+  left: 48px;
+  right: 0;
+  height: 1px;
+  background: rgba(138, 106, 52, 0.35);
+}
+/* the rail: each rank draws the stretch down to the next one */
+.g-rank:not(:last-child)::after {
+  content: '';
+  position: absolute;
+  top: 50%;
+  left: 16px;
+  width: 4px;
+  height: 100%;
+  background: #d5c49a;
+}
+.g-rank.held::after { background: linear-gradient(90deg, #8a6424, #dcb562 45%, #8a6424); }
+.g-rank-ins {
+  grid-area: ins;
+  position: relative;
+  z-index: 1;
+  display: grid;
+  place-items: center;
+  width: 36px;
+  height: 36px;
+  border-radius: 50%;
+  background: #eadfbd;
+  box-shadow: inset 0 0 0 1.5px #b39c68, inset 0 0 0 3px #f3ead0;
+}
+.g-rank-ins svg { width: 22px; height: 22px; fill: none; stroke: #a08a5a; stroke-width: 2.2; stroke-linecap: round; stroke-linejoin: round; }
+.g-rank-ins svg .ins-star { fill: #a08a5a; stroke-width: 1; }
+.g-rank:is(.held, .mine) .g-rank-ins {
+  background: radial-gradient(circle at 35% 28%, rgba(255, 255, 255, 0.28), transparent 55%), var(--patch);
+  box-shadow: inset 0 0 0 2px #d2a956, inset 0 0 0 3px rgba(0, 0, 0, 0.35), 0 1px 3px rgba(0, 0, 0, 0.45);
+}
+.g-rank:is(.held, .mine) .g-rank-ins svg { stroke: #ffe6a6; }
+.g-rank:is(.held, .mine) .g-rank-ins svg .ins-star { fill: #ffe6a6; }
+.g-rank-title { grid-area: title; font-family: var(--font-display); font-size: 15px; font-weight: 700; letter-spacing: 0.8px; line-height: 1.3; color: var(--ink); }
+.g-rank-pts { grid-area: pts; font-family: var(--font-display); font-size: 15px; font-weight: 700; line-height: 1.3; text-align: right; font-variant-numeric: tabular-nums lining-nums; color: var(--ink); }
+.g-rank-pts i { margin-left: 4px; font-family: 'IM Fell English', Georgia, serif; font-size: 12px; font-weight: 400; color: var(--ink-soft); }
+.g-rank:not(.held, .mine) :is(.g-rank-title, .g-rank-pts) { color: #7d6847; }
+.g-rank-clears { grid-area: clears; line-height: 1; }
+/* the operator's own rank */
+.g-rank.mine::before {
+  content: '';
+  position: absolute;
+  inset: 1px -7px 1px -5px;
+  border-radius: 22px 4px 4px 22px;
+  background: linear-gradient(90deg, rgba(240, 196, 60, 0.55), rgba(240, 196, 60, 0.25));
+  box-shadow: inset 0 0 0 1.5px #a3261b;
+}
+.g-rank-title, .g-rank-pts, .g-rank-clears, .g-rank-you { z-index: 1; }
+.g-rank-you { grid-area: you; visibility: hidden; font-family: 'Caveat', 'Segoe Print', cursive; font-size: 18px; font-weight: 700; line-height: 1; color: #a3261b; transform: rotate(-2deg); }
+.g-rank-you::before { content: '← '; }
+.g-rank.mine .g-rank-you { visibility: visible; }
 .g-rank-fault {
   padding: 0;
   border: 0;
@@ -861,11 +938,12 @@
   font-family: 'IM Fell English', Georgia, serif;
   font-size: 13px;
   font-style: italic;
+  line-height: 1;
   color: var(--ink-soft, #5b4630);
   cursor: pointer;
 }
 .g-rank-fault:hover { color: var(--ink-red, #a3261b); text-decoration: underline; }
-.g-rank-fault .g-code { font-style: normal; font-size: 11px; }
+.g-rank-fault .g-code { padding: 1px 4px; font-style: normal; font-size: 10px; }
 .g-rank-none { font-family: 'IM Fell English', Georgia, serif; font-style: italic; font-size: 13px; color: var(--ink-soft, #5b4630); }
 
 /* ---- mastery ---------------------------------------------------------------- */

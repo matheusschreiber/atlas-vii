@@ -3,7 +3,7 @@ import { sfx } from './sfx';
 import { createPageTurner } from './pageturn';
 import { RANKS, insigniaSvg, titleCase } from './ranks';
 import { orders } from './orders';
-import { stats } from './shift';
+import { service, stats } from './shift';
 import type { Pattern } from './faults';
 import { bus, el } from './utils';
 import { isEditingLayout } from './layout';
@@ -43,6 +43,17 @@ function rich(text: string, locate = false): string {
 function fillOrders(root: ParentNode) {
   root.querySelectorAll<HTMLElement>('[data-order]').forEach((n) => { n.textContent = n.dataset.order === 'code' ? orders.code() : orders.coolant(); });
   root.querySelectorAll<HTMLElement>('[data-order-locate]').forEach((n) => { n.dataset.locate = orders.coolant(); });
+}
+
+/** Mark the rank the operator wears on the ladder (IV-1), and colour in the ones below it. */
+function fillRank(root: ParentNode) {
+  const mine = service.filedRank();
+  root.querySelectorAll<HTMLElement>('.g-rank[data-rank]').forEach((n) => {
+    const i = Number(n.dataset.rank);
+    n.classList.toggle('mine', i === mine);
+    n.classList.toggle('held', i < mine);
+    if (i === mine) n.setAttribute('aria-current', 'true'); else n.removeAttribute('aria-current');
+  });
 }
 
 /** Personal best for a fault, as written into its manual entry. */
@@ -269,14 +280,21 @@ function ranksFigure(): string {
   const rows = RANKS.map((r, i) => {
     const clears = r.unlocks.length
       ? r.unlocks.map((p) => `<button type="button" class="g-rank-fault" data-entry-goto="${FAULT_ENTRY[p].id}"><span class="g-code">${FAULT_ENTRY[p].code}</span> ${esc(FAULT_ENTRY[p].title)}</button>`).join('')
-      : '<span class="g-rank-none">no new faults · the top of the ladder</span>';
-    return `<li class="g-rank">
+      : `<span class="g-rank-none">${i === RANKS.length - 1 ? 'the top of the ladder' : 'no new fault'}</span>`;
+    // crew, petty officers, officers, command: each has its own colour of patch
+    const branch = i < 4 ? 'crew' : i < 7 ? 'petty' : i < RANKS.length - 1 ? 'officer' : 'command';
+    return `<li class="g-rank ${branch}" data-rank="${i}">
       <span class="g-rank-ins">${insigniaSvg(i)}</span>
-      <span class="g-rank-title">${esc(titleCase(r.title))}<em>${r.xp ? `${r.xp.toLocaleString('en-US')} pts` : 'on enlistment'}</em></span>
+      <span class="g-rank-title">${esc(titleCase(r.title))}</span>
       <span class="g-rank-clears">${clears}</span>
+      <span class="g-rank-pts">${r.xp.toLocaleString('en-US')}<i>pts</i></span>
+      <span class="g-rank-you">you are here</span>
     </li>`;
   }).join('');
-  return `<div class="g-photo g-ranks-card"><ol class="g-ranks">${rows}</ol></div>`;
+  return `<div class="g-ladder">
+    <div class="g-ladder-head"><span>Order of Rank</span></div>
+    <ol class="g-ranks">${rows}</ol>
+  </div>`;
 }
 
 function renderFigure(f: Figure): string {
@@ -472,9 +490,9 @@ export function createGuidebook(): Guidebook {
   }));
   // live text: this shift's watch orders and the operator's personal bests
   const allNodes = groupNodes.flat();
-  const refreshLive = () => allNodes.forEach((n) => { fillOrders(n); fillBests(n); });
+  const refreshLive = () => allNodes.forEach((n) => { fillOrders(n); fillBests(n); fillRank(n); });
   refreshLive();
-  bus.on((e) => { if (e.type === 'orders' || e.type === 'stats') refreshLive(); });
+  bus.on((e) => { if (e.type === 'orders' || e.type === 'stats' || e.type === 'rank-filed') refreshLive(); });
 
   /* ---- static structure ----------------------------------------------- */
   const root = el('aside', { class: 'guide-drawer', ariaLabel: "Operator's manual" } as any);

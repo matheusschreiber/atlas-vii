@@ -26,7 +26,7 @@ You are the operator at the console of a brass-and-steel starship: switches, lev
 | 🎛 **A console you operate** | Throttles, guarded switches, knobs, an ignition key and a keypad, each with weight and sound. Rearrange the modules to make the deck your own, and keep up to three workspaces. |
 | 📕 **The field manual** | An illustrated guidebook with turning pages and index tabs. Your best friend at 2 a.m. |
 | 🚨 **Nine ways to go wrong** | Sawtooth pressure, flatline, slow pressure drift, hull strikes, resonance, core overheat, radiation, collision and a slipping radio carrier, each with its own tell and procedure. |
-| 🎖 **Cadet to Commander** | Earn service points across six ranks; each promotion unlocks panels, harder faults and better pay. |
+| 🎖 **Cadet to Commander** | Earn service points across eleven ranks; promotions unlock panels, harder faults and better pay. |
 | 🔧 **Hands-on repairs** | Torque bolts in order and run a clean weld bead between shifts. |
 | 🗺 **A sector at stake** | Plot lanes, trade eight goods, meet ships on the lane, and win planets for the Directorate by aid or by force. |
 

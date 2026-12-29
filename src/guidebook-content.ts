@@ -464,7 +464,7 @@ export const chapters: Chapter[] = [
         severity: 'critical',
         symptoms: [
           'At *0 %* the klaxon sounds, the console browns out and goes dark, and the shift *fails* on the spot.',
-          'A failed shift banks only *half* its service points (see *IV-1*).',
+          'A failed shift banks only *half* its service points (see *IV-2*).',
           'Before the next watch the yard makes an *emergency patch*: the hull goes back to *50 %*, no more.',
         ],
         never: 'Do not start a shift below *35 %* and play loose. One critical left too long can finish the hull.',
@@ -480,8 +480,17 @@ export const chapters: Chapter[] = [
     intro: 'Every operator starts as a *Cadet*. Good shifts earn *service points*; enough points earn a promotion, and each rank is cleared for more of the faults in this manual. Your current rank is the label bolted under the ATLAS-VII nameplate.',
     entries: [
       {
-        id: 'rank-points',
+        id: 'rank-ladder',
         code: 'IV-1',
+        title: 'The Ranks',
+        symptoms: [
+          'Eleven ranks, from *Cadet* to *Commander*. Each shows the points it needs and the fault it clears. The ranks you have held are in colour, and yours is marked in red.',
+        ],
+        figure: { kind: 'ranks', caption: 'Fig. 14: The order of rank. Click a fault to read its entry.' },
+      },
+      {
+        id: 'rank-points',
+        code: 'IV-2',
         title: 'Service Points',
         symptoms: [
           'Every fault you clear on shift scores points: about *160* for a caution and *320* for a critical.',
@@ -495,7 +504,7 @@ export const chapters: Chapter[] = [
       },
       {
         id: 'rank-clearance',
-        code: 'IV-2',
+        code: 'IV-3',
         title: 'Clearance',
         symptoms: [
           'Only faults your rank is cleared for can break out during a shift.',
@@ -507,21 +516,12 @@ export const chapters: Chapter[] = [
         never: 'Do not study only the faults you have already met. Read the entries for your next rank *before* the promotion.',
       },
       {
-        id: 'rank-ladder',
-        code: 'IV-3',
-        title: 'The Ranks',
-        symptoms: [
-          'From Cadet to Commander. Each rank lists the points it needs and the faults it clears.',
-        ],
-        figure: { kind: 'ranks', caption: 'Fig. 14: Sleeve insignia and clearances. Click a fault to read its entry.' },
-      },
-      {
         id: 'rank-pay',
         code: 'IV-4',
         title: 'Promotions & Pay',
         symptoms: [
-          'Watches draw *no pay* in Directorate service: money comes from trade (chapter VI). Every rank has a *pay grade* that multiplies your planets’ *tribute* and Command’s *order rewards*, from *×1.00* as a Cadet to *×1.80* as a Commander.',
-          'A promotion pays a one-off *commission bounty*, from *$150* for Operator to *$1,200* for Commander.',
+          'Watches draw *no pay* in Directorate service: money comes from trade (chapter VI). Every rank has a *pay grade* that multiplies your planets’ *tribute* and Command’s *order rewards*, from *×1.00* as a Cadet to *×2.00* as a Commander.',
+          'A promotion pays a one-off *commission bounty*, from *$150* for Operator to *$4,000* for Commander.',
           'After the report, the *Captain* calls you on the radio and lays your *commission* on the desk. *FILE IN LOGBOOK* to wear the new insignia and unbolt the newly cleared panels.',
           'On the way to each rank you earn a *ribbon* at every quarter: *25 %*, *50 %* and *75 %*. Each pays a small bonus and inks a tick on your rank label.',
           'Your ribbons and filed commissions are kept on the first page of the Stats book.',

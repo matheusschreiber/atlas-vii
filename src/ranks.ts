@@ -1,7 +1,7 @@
 /**
  * Clearance levels (progression). Service points (every shift's score)
- * raise the operator's rank; each rank clears more fault types for shifts:
- * the manual's chapter II (Tasks), cautions first, then the criticals.
+ * raise the operator's rank; each rank clears one more fault type for shifts
+ * (the manual's chapter II, Tasks), the easier ones first.
  * A Cadet works sawtooth alone: every console tile it does not need stays
  * bolted shut (RESTRICTED) until the rank that needs it.
  *
@@ -24,11 +24,18 @@ export interface Rank {
 
 export const RANKS: Rank[] = [
   { title: 'CADET', xp: 0, unlocks: ['sawtooth'], pay: 1, bounty: 0 },
-  { title: 'OPERATOR', xp: 800, unlocks: ['flatline', 'spikes'], pay: 1.1, bounty: 150 },
-  { title: 'SENIOR OPERATOR', xp: 2200, unlocks: ['drift', 'oscillation', 'carrier'], pay: 1.25, bounty: 300 },
-  { title: 'FLIGHT ENGINEER', xp: 4500, unlocks: ['overheat', 'radiation'], pay: 1.4, bounty: 500 },
-  { title: 'CHIEF', xp: 8000, unlocks: ['collision'], pay: 1.6, bounty: 800 },
-  { title: 'COMMANDER', xp: 14000, unlocks: [], pay: 1.8, bounty: 1200 },
+  { title: 'OPERATOR', xp: 800, unlocks: ['flatline'], pay: 1.1, bounty: 150 },
+  { title: 'SENIOR OPERATOR', xp: 2200, unlocks: ['drift'], pay: 1.25, bounty: 300 },
+  { title: 'ENGINEER', xp: 4500, unlocks: ['spikes'], pay: 1.4, bounty: 500 },
+  { title: 'CHIEF', xp: 8000, unlocks: ['carrier'], pay: 1.6, bounty: 800 },
+  // from here on each step is about half as far again
+  { title: 'BOSUN', xp: 12000, unlocks: ['oscillation'], pay: 1.65, bounty: 1000 },
+  { title: 'QUARTERMASTER', xp: 18000, unlocks: ['overheat'], pay: 1.7, bounty: 1250 },
+  { title: 'OFFICER', xp: 28000, unlocks: ['radiation'], pay: 1.75, bounty: 1500 },
+  { title: 'LIEUTENANT', xp: 43000, unlocks: ['collision'], pay: 1.8, bounty: 2000 },
+  // no faults left for the last two yet: pay, bounty and honour
+  { title: 'CAPTAIN', xp: 65000, unlocks: [], pay: 1.9, bounty: 2500 },
+  { title: 'COMMANDER', xp: 100000, unlocks: [], pay: 2, bounty: 4000 },
 ];
 
 /* ---- milestone ribbons ------------------------------------------------------ */
@@ -75,7 +82,7 @@ export const FAULT_TILES: Record<Pattern, string[]> = {
 };
 
 /** Tiles opened at a rank of their own, whether or not a later fault needs them. */
-const GENERAL_TILES: Record<string, number> = { 'RADIO LOG': 1, 'PLANETARY VIEW': 1, HORIZON: 1, GAUGES: 2 };
+const GENERAL_TILES: Record<string, number> = { 'RADIO LOG': 1, 'PLANETARY VIEW': 1, HORIZON: 1, STATUS: 1, GAUGES: 2 };
 const GENERAL_RANK = 1;
 
 /** The rank index at which a tile is unbolted. */
@@ -96,13 +103,27 @@ export const listTiles = (tiles: string[]) => (tiles.length > 1 ? `${tiles.slice
 
 /* ---- insignia -------------------------------------------------------------- */
 
-/** Sleeve insignia: a bar for cadets, then chevrons, a rocker for chiefs, a star for commanders. */
+/** Sleeve insignia: a bar for cadets, then chevrons, a rocker for chiefs (with a star for the bosun,
+    two for the quartermaster), upright bars for officers, and one big star for commanders. */
 export function insigniaSvg(i: number): string {
   const chevron = (y: number) => `<path d="M5 ${y + 5} L12 ${y} L19 ${y + 5}"/>`;
+  /** A small five-pointed star around (x, y). */
+  const star = (x: number, y: number, r: number) => {
+    const pts = Array.from({ length: 10 }, (_, k) => {
+      const a = (k * Math.PI) / 5 - Math.PI / 2, d = k % 2 ? r * 0.45 : r;
+      return `${(x + Math.cos(a) * d).toFixed(1)} ${(y + Math.sin(a) * d).toFixed(1)}`;
+    });
+    return `<path class="ins-star" d="M${pts.join('L')}z"/>`;
+  };
+  const bar = (x: number, y: number, h: number) => `<rect class="ins-star" x="${x - 1.8}" y="${y}" width="3.6" height="${h}" rx="0.6"/>`;
   let body = '';
   if (i === 0) body = '<path d="M6 12h12"/>';
   else if (i <= 3) for (let k = 0; k < i; k++) body += chevron(5 + k * 5 + (3 - i) * 2.5);
   else if (i === 4) body = chevron(3) + chevron(8) + chevron(13) + '<path d="M5 18 Q12 23 19 18"/>';
+  else if (i <= 6) body = (i === 5 ? star(12, 4.6, 3.6) : star(7.2, 4.6, 3.6) + star(16.8, 4.6, 3.6)) + chevron(9.5) + chevron(14) + '<path d="M5 19.5 Q12 24 19 19.5"/>';
+  else if (i === 7) body = bar(12, 4, 16);
+  else if (i === 8) body = bar(8, 4, 16) + bar(16, 4, 16);
+  else if (i === 9) body = star(12, 5.6, 4.6) + bar(8, 12, 9) + bar(16, 12, 9);
   else body = '<path class="ins-star" d="M12 3.5l2.5 5.3 5.8.7-4.3 4 1.1 5.7L12 16.4l-5.1 2.8 1.1-5.7-4.3-4 5.8-.7z"/>';
   return `<svg viewBox="0 0 24 24" aria-hidden="true">${body}</svg>`;
 }

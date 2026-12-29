@@ -4946,6 +4946,8 @@ body.blackout #app { animation: bo-die 3.6s ease-in forwards; }
 .cm-perks { margin: 4px 0 0; padding: 0; list-style: none; display: flex; flex-direction: column; gap: 2px; font-family: 'IM Fell English', Georgia, serif; font-size: 13px; color: #3d2d1d; }
 .cm-perks li::before { content: '✦ '; color: #8e1d14; }
 .cm-foot { align-self: stretch; display: flex; align-items: flex-end; justify-content: space-between; gap: 12px; margin-top: 10px; }
+/* no faults or panels to list: leave the signature room above its line */
+.cm-perks:not(:has(li:nth-child(3))) { padding-bottom: 26px; }
 .cm-given { font-family: 'Special Elite', 'Courier New', monospace; font-size: 10px; color: #6b5538; text-align: left; }
 .cm-sign { display: flex; flex-direction: column; align-items: center; min-width: 120px; border-top: 1px solid rgba(43, 29, 18, 0.6); padding-top: 1px; position: relative; }
 .cm-sig { position: absolute; bottom: 14px; font-family: 'Caveat', 'Segoe Print', cursive; font-size: 28px; color: #23407a; transform: rotate(-6deg); }

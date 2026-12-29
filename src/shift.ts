@@ -160,6 +160,15 @@ const career: Career = (() => {
       c.commissions = Array.from({ length: r }, (_, k) => ({ rank: k + 1, at: null, shiftNo: null }));
       c.filedRank = r;
     }
+    // ranks added to the ladder below a career's points: on record, undated, already filed
+    const held = rankIndex(c.xp);
+    for (let k = 1; k <= held; k++) {
+      if (c.commissions.some((x) => x.rank === k)) continue;
+      c.commissions.push({ rank: k, at: null, shiftNo: null });
+      c.filedRank = Math.max(c.filedRank, k);
+    }
+    c.commissions = c.commissions.filter((x) => x.rank <= held).sort((a, b) => a.rank - b.rank);
+    c.filedRank = Math.min(c.filedRank, held);
     return c;
   } catch {
     return fresh();
