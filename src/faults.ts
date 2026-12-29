@@ -29,6 +29,12 @@
  *   FINE TUNE until FREQUENCY is back on 118.500 → RF GAIN until SIGNAL % is
  *   80 or more (too much gain drowns it again) → TRACK, LOCK 3…0.
  *   TRACK too early, or losing the signal while it locks = mistake.
+ *
+ * Gravity well (manual II-10, critical, flown on the PLANETARY VIEW):
+ *   page the planets until the sinking orbit shows → FLIGHT MODE = ORBIT →
+ *   MAIN ≥ 50 → BOOST three times, each while the ship crosses the burn window
+ *   (it swaps sides after every good burn) → FLIGHT MODE = CRUISE.
+ *   A burn off the window or unseen, REENTRY, LAND, or sinking into the air = mistake.
  */
 import { bus } from './utils';
 import { persist } from './persist';
@@ -36,7 +42,7 @@ import { sfx } from './sfx';
 import { controlValues, controls } from './widgets';
 import { orders } from './orders';
 
-export type Pattern = 'sawtooth' | 'flatline' | 'spikes' | 'oscillation' | 'drift' | 'overheat' | 'radiation' | 'collision' | 'carrier';
+export type Pattern = 'sawtooth' | 'flatline' | 'spikes' | 'oscillation' | 'drift' | 'overheat' | 'radiation' | 'collision' | 'carrier' | 'gravity';
 
 /** Read by the signal trace every sample. */
 export const traceFault = {
@@ -56,6 +62,23 @@ export const core = {
 
 /** Collision contact drawn by the radar (bearing in degrees clockwise from the top, range 0..1). */
 export const radarThreat = { active: false, bearing: 0, range: 1, locked: false, label: '' };
+
+/** The planets of the PLANETARY VIEW, in the order its ‹ › keys page through them. */
+export const GLOBE_PLANETS = ['EARTH', 'MARS', 'LUNA', 'JUPITER'] as const;
+/** The ship caught in a planet's gravity, drawn by the PLANETARY VIEW (II-10). Angles in degrees: 0 right, 90 front, 180 left. */
+export const gravityWell = {
+  active: false,
+  planet: 0,       // the one holding her (index into GLOBE_PLANETS)
+  alt: 1,          // 1 = a safe orbit, 0 = in the atmosphere
+  window: 0,       // middle of the burn window
+  half: 28,        // and how far it reaches either side
+  free: false,     // burns done: she can break away
+  phase: 0,        // where the ship was at `at` (performance.now()), and how fast she goes round
+  at: 0,
+  speed: 0,        // degrees per ms
+};
+/** Where the ship is on her orbit right now. */
+export const wellAngle = (now: number) => (((gravityWell.phase + (now - gravityWell.at) * gravityWell.speed) % 360) + 360) % 360;
 
 /** True while any fault or emergency is running. */
 export const isFaultActive = () => active.size > 0;
@@ -102,6 +125,8 @@ const inputs = {
   radar: persist.get('radar:on', true),
   scan: persist.get('btn:SCAN', false),
   autopilot: persist.get('btn:AUTOPILOT', false),
+  globe: persist.get('globe:on', true),
+  planet: persist.get('globe:planet', 0),
   flight: ['LAUNCH', 'ORBIT', 'CRUISE', 'REENTRY', 'DOCK'][persist.get('radio:FLIGHT MODE', 2)] ?? 'CRUISE',
 };
 
@@ -1240,7 +1265,114 @@ const carrier: Fault = (() => {
   };
 })();
 
-const faults: Record<Pattern, Fault> = { sawtooth, flatline, spikes, oscillation, drift, overheat, radiation, collision, carrier };
+/* ---- II-10 gravity well (critical) -------------------------------------- */
+
+const gravity: Fault = (() => {
+  const ctx = ctxFor('gravity');
+  const BURNS = 3;
+  const THRUST = 50;            // MAIN needed behind every burn
+  const LAP_MS = 6000;          // once round the planet
+  const SINK_MS = 45000;        // from a safe orbit down to the air
+  const GRACE = 5;              // degrees either side of the drawn window that still count
+
+  let burns = 0;
+  let lastTick = 0;
+  let shown = '';
+  let tickTimer: number | undefined;
+  const well = gravityWell;
+
+  const inView = () => inputs.globe && inputs.planet === well.planet;
+  /** 0 = not found, 1 = found, 2 = in ORBIT, 3 = thrust up, 4 = burns done. The first three are read live. */
+  const step = () => {
+    if (burns >= BURNS) return 4;
+    if (!inView()) return 0;
+    if (inputs.flight !== 'ORBIT') return 1;
+    return inputs.main < THRUST ? 2 : 3;
+  };
+  const show = () => {
+    const label = ctx.label() ?? '';
+    if (label !== shown) { shown = label; status(label); }
+  };
+  const pace = () => {
+    const now = performance.now();
+    well.phase = wellAngle(now);
+    well.at = now;
+    well.speed = (360 / LAP_MS) * (1 + ctx.lvl() * 0.12);
+  };
+  const slip = (reason: string, drop = 0.12) => {
+    well.alt = Math.max(0.12, well.alt - drop);
+    ctx.escalate(reason);
+  };
+  const burn = () => {
+    const s = step();
+    if (s === 4) return;
+    if (s === 0) { slip('BLIND BURN'); return; }
+    if (s < 3) { slip('ORDER', 0); return; }
+    const off = Math.abs(((wellAngle(performance.now()) - well.window + 540) % 360) - 180);
+    if (off > well.half + GRACE) { slip('OFF WINDOW'); return; }
+    burns++;
+    well.alt = Math.min(1, well.alt + 0.25);
+    well.window = (well.window + 180) % 360;   // the next one is due on the far side
+    well.free = burns >= BURNS;
+    sfx.beep();
+    show();
+  };
+
+  const tick = () => {
+    const now = performance.now();
+    const dt = now - (lastTick || now);
+    lastTick = now;
+    well.alt -= (dt / SINK_MS) * (1 + ctx.lvl() * 0.25);
+    if (well.alt > 0) return;
+    bus.emit({ type: 'impact', source: 'gravity', value: 0.8 });
+    well.alt = 0.5;            // she skips off the top of the air
+    ctx.escalate('ATMOSPHERE');
+  };
+
+  return {
+    name: 'gravity',
+    start() {
+      // never the planet already on the screen: she has to be found
+      well.planet = (inputs.planet + 1 + Math.floor(Math.random() * (GLOBE_PLANETS.length - 1))) % GLOBE_PLANETS.length;
+      well.alt = 0.75;
+      well.window = Math.random() < 0.5 ? 0 : 180;
+      well.free = false;
+      well.phase = Math.random() * 360;
+      well.at = performance.now();
+      well.active = true;
+      burns = 0;
+      lastTick = 0;
+      shown = '';
+      pace();
+      window.clearInterval(tickTimer);
+      tickTimer = window.setInterval(tick, 100);
+      show();
+    },
+    stop() {
+      window.clearInterval(tickTimer);
+      well.active = false;
+    },
+    label: () => ['GRAVITY', 'CAUGHT', 'THRUST', `BURN ${burns + 1}/${BURNS}`, 'ESCAPE'][step()],
+    onEscalate: pace,
+    onEvent(e) {
+      if (e.type === 'globe' || e.type === 'globe-planet') {
+        if (inView() && burns < BURNS) sfx.beep();
+        show();
+      }
+      if (e.type === 'lever' && e.source === 'MAIN') show();
+      if (e.type === 'radio' && e.source === 'FLIGHT MODE') {
+        if (inputs.flight === 'CRUISE' && burns >= BURNS) { ctx.end('resolved'); return; }
+        show();
+        if (inputs.flight === 'REENTRY') slip('REENTRY');
+        else if (burns > 0 && burns < BURNS && inputs.flight !== 'ORBIT') slip('ORBIT LOST', 0);
+      }
+      if (e.type === 'button' && e.value && e.source === 'BOOST') burn();
+      if (e.type === 'button' && e.value && e.source === 'LAND') slip('LAND');   // the manual's "never"
+    },
+  };
+})();
+
+const faults: Record<Pattern, Fault> = { sawtooth, flatline, spikes, oscillation, drift, overheat, radiation, collision, carrier, gravity };
 
 /* ---- wiring ------------------------------------------------------------ */
 
@@ -1261,6 +1393,8 @@ bus.on((e) => {
   if (e.type === 'radio' && e.source === 'FLIGHT MODE') inputs.flight = String(e.value);
   if (e.type === 'toggle' && e.source === 'LIFE SUPP') inputs.lifeSupp = Boolean(e.value);
   if (e.type === 'radar') inputs.radar = Boolean(e.value);
+  if (e.type === 'globe') inputs.globe = Boolean(e.value);
+  if (e.type === 'globe-planet') inputs.planet = Number(e.value);
   if (e.type === 'button' && e.source === 'SCAN') inputs.scan = Boolean(e.value);
   if (e.type === 'button' && e.source === 'AUTOPILOT') inputs.autopilot = Boolean(e.value);
   if (e.type === 'button' && e.source === 'ABORT') inputs.abort = Boolean(e.value);

@@ -245,14 +245,14 @@ export type RegionId = Kind | 'deep';
 export interface Region {
   label: string;           // "THE SHOALS" style heading uses the planet; this is the kind of place
   hazards: string;         // in words, for the NAV and the radio
-  faults: Partial<Record<'sawtooth' | 'flatline' | 'spikes' | 'oscillation' | 'drift' | 'overheat' | 'radiation' | 'collision' | 'carrier', number>>;
+  faults: Partial<Record<'sawtooth' | 'flatline' | 'spikes' | 'oscillation' | 'drift' | 'overheat' | 'radiation' | 'collision' | 'carrier' | 'gravity', number>>;
   pace: number;
   warn: string;            // the radio line on entering it ({name}: the place)
 }
 export const REGIONS: Record<RegionId, Region> = {
   belt: { label: 'Asteroid belt', hazards: 'Debris strikes and collisions', faults: { collision: 4, spikes: 4 }, pace: 0.85,
     warn: 'Rocks all over the scope: we are in {name}. Shields up, watch for strikes and anything on a collision course.' },
-  giant: { label: 'Gas giant', hazards: 'Radiation storms, core heat', faults: { radiation: 4, overheat: 2 }, pace: 0.95,
+  giant: { label: 'Gas giant', hazards: 'Radiation storms, core heat, a deep gravity well', faults: { radiation: 4, gravity: 4, overheat: 2 }, pace: 0.95,
     warn: '{name}’s magnetosphere is lighting up the counters. Expect radiation alarms, and keep an eye on the core.' },
   nebula: { label: 'Nebula', hazards: 'Sensor drift, resonance', faults: { drift: 4, oscillation: 3.5, flatline: 1.5 }, pace: 0.9,
     warn: 'Into {name}. The gas plays tricks on the instruments: drift and resonance, mostly.' },

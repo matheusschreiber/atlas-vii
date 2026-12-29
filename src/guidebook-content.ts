@@ -29,6 +29,7 @@ export type Figure =
   | { kind: 'leds'; leds: { label: string; color: 'red' | 'amber' | 'green' | 'blue'; blink?: 'slow' | 'fast' }[]; caption: string }
   | { kind: 'horizon'; views: { label: string; pitch: number; bank: number }[]; caption: string }
   | { kind: 'receiver'; mhz: string; signal: number; caption: string }
+  | { kind: 'orbit'; caption: string }
   | { kind: 'ranks'; caption: string }
   | { kind: 'crew'; caption: string }
   | { kind: 'grime'; caption: string };
@@ -194,7 +195,7 @@ export const chapters: Chapter[] = [
     pagePerEntry: true,
     tint: '#2f5a46',
     intro:
-      'The {SIGNAL TRACE} screen draws the ship\'s heartbeat. Most faults announce themselves here *before* any gauge moves: match the shape, then follow the procedure. The last four (II-6 to II-9) show on the *gauges, lamps and displays* instead. When a red lamp lights, do not think: *act*. Work each procedure in order. Skipping steps is the most common cause of console loss.',
+      'The {SIGNAL TRACE} screen draws the ship\'s heartbeat. Most faults announce themselves here *before* any gauge moves: match the shape, then follow the procedure. The last five (II-6 to II-10) show on the *gauges, lamps and displays* instead. When a red lamp lights, do not think: *act*. Work each procedure in order. Skipping steps is the most common cause of console loss.',
     entries: [
       {
         id: 'trace-nominal',
@@ -397,6 +398,25 @@ export const chapters: Chapter[] = [
         never: 'Never engage [TRACK] before {STATUS} reads *CARRIER*.',
         note: 'Too much gain drowns the carrier in noise: if the signal falls, turn back. 25 seconds without progress is a mistake.',
       },
+      {
+        id: 'gravity-well',
+        code: 'II-10',
+        title: 'Gravity Well',
+        severity: 'critical',
+        symptoms: [
+          '{STATUS} reads *GRAVITY*: a planet has caught her.',
+          'Only that planet shows a sinking *red orbit* in the {PLANETARY VIEW}.',
+        ],
+        figure: { kind: 'orbit', caption: 'Fig. 13: The ship nearing her burn window.' },
+        steps: [
+          'Page [PLANET] until the red orbit shows. View dark? Switch [GLOBE PWR] on.',
+          'Set [FLIGHT MODE] to *ORBIT*, then raise [MAIN] to *50* or above.',
+          'Press [BOOST] while the *burn window* is green. *Three* burns: it swaps sides after each.',
+          'When {STATUS} reads *ESCAPE*, set [FLIGHT MODE] to *CRUISE*.',
+        ],
+        never: 'Never set *REENTRY* or press [LAND] in a well.',
+        note: 'Watch ALT: at 0 % she hits the air! A burn off the window costs height.',
+      },
     ],
   },
   {
@@ -423,7 +443,7 @@ export const chapters: Chapter[] = [
             { label: '< 70%', color: 'amber', blink: 'slow' },
             { label: '< 35%', color: 'red', blink: 'fast' },
           ],
-          caption: 'Fig. 13: The HULL lamp at each band.',
+          caption: 'Fig. 14: The HULL lamp at each band.',
         },
         note: 'The meter jolts on every real hit. Watch it during a fault: it tells you how much your hesitation costs.',
       },
@@ -486,7 +506,7 @@ export const chapters: Chapter[] = [
         symptoms: [
           'Eleven ranks, from *Cadet* to *Commander*. Each shows the points it needs and the fault it clears. The ranks you have held are in colour, and yours is marked in red.',
         ],
-        figure: { kind: 'ranks', caption: 'Fig. 14: The order of rank. Click a fault to read its entry.' },
+        figure: { kind: 'ranks', caption: 'Fig. 15: The order of rank. Click a fault to read its entry.' },
       },
       {
         id: 'rank-points',
@@ -547,7 +567,7 @@ export const chapters: Chapter[] = [
           '*Chief Bram Holt*, chief engineer, *ENGINE ROOM*. Gruff and practical. Slow and steady on watch: patches the hull between faults and spends parts doing it. Tired, he can *doze off* mid-job.',
           '*Dr. Sefa Ríos*, science officer, *SENSOR BAY*. Curious and nervous. Careful with cautions and logs survey data that pays, but often *freezes* on a critical and leaves it for you.',
         ],
-        figure: { kind: 'crew', caption: 'Fig. 15: The officers of the ATLAS-VII.' },
+        figure: { kind: 'crew', caption: 'Fig. 16: The officers of the ATLAS-VII.' },
       },
       {
         id: 'crew-watch',
@@ -658,7 +678,7 @@ export const chapters: Chapter[] = [
         title: 'Know Your Waters',
         symptoms: [
           'Most watches are calm. When trouble comes, it is often the *place* that brings it.',
-          '*Asteroid belts*: hull strikes and collisions. *Gas giants*: radiation, and heat in the core. *Nebulae*: drift and resonance.',
+          '*Asteroid belts*: hull strikes and collisions. *Gas giants*: radiation, heat in the core and gravity wells. *Nebulae*: drift and resonance.',
           '*Relays* and *fortified moons* flood the bands: dropouts and carrier slips. *Frontier moons* bring pressure swings. *Foundry worlds* overheat the core.',
           'Busy *stations* and *yards* bring traffic. *Settled worlds* are calm, and the middle of a long lane (1½ watches or more), *deep space*, is the quietest place there is.',
           'The crew calls out the place as you enter it, and again when its trouble breaks out. The shift report lists the waters you crossed.',
@@ -784,6 +804,7 @@ export const locations: Record<string, string> = {
   ...at('HORIZON', ['HORIZON']),
   ...at('RADAR', ['RADAR']),
   ...at('RADAR › header', ['RADAR PWR', 'RADAR STATUS']),
+  ...at('PLANETARY VIEW', ['PLANETARY VIEW', 'PLANET']),
   ...at('PLANETARY VIEW › header', ['GLOBE PWR']),
   ...at('SUBSYSTEMS', ['LIFE SUPP', 'SHIELDS', 'CLOAK', 'GRAV GEN', 'NAV LIGHT']),
   ...at('KEYPAD', ['KEYPAD', 'SEND']),

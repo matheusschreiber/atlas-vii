@@ -205,6 +205,30 @@ function receiverFigure(mhz: string, signal: number): string {
     </div>`;
 }
 
+/** The PLANETARY VIEW with the ship caught in a well: her orbit, the burn window, and the ship about to reach it. */
+function orbitFigure(): string {
+  const cx = 130, cy = 54, rx = 82, ry = 24, r = 36;
+  const at = (deg: number) => { const a = (deg * Math.PI) / 180; return `${(cx + rx * Math.cos(a)).toFixed(1)} ${(cy + ry * Math.sin(a)).toFixed(1)}`; };
+  const [sx, sy] = at(-52).split(' ');
+  return `
+    <div class="g-photo">
+      <span class="g-corner tl"></span><span class="g-corner tr"></span>
+      <span class="g-corner bl"></span><span class="g-corner br"></span>
+      <svg viewBox="0 0 260 120" class="g-radar" aria-hidden="true">
+        <rect width="260" height="120" rx="4" fill="#0a1a15"/>
+        <g transform="rotate(-14 ${cx} ${cy})" fill="none">
+          <path d="M${at(180)}A${rx} ${ry} 0 0 1 ${at(0)}" stroke="#ff6a4a" stroke-width="1.4" stroke-dasharray="2 3" opacity="0.7"/>
+          <g stroke="#83d7a2"><circle cx="${cx}" cy="${cy}" r="${r}" fill="#17443f"/><ellipse cx="${cx}" cy="${cy}" rx="${r}" ry="11" opacity="0.5"/><ellipse cx="${cx}" cy="${cy}" rx="14" ry="${r}" opacity="0.5"/></g>
+          <path d="M${at(0)}A${rx} ${ry} 0 0 1 ${at(180)}" stroke="#ff6a4a" stroke-width="1.6"/>
+          <path d="M${at(-28)}A${rx} ${ry} 0 0 1 ${at(28)}" stroke="#ffc44d" stroke-opacity="0.65" stroke-width="6" stroke-linecap="round"/>
+          <circle cx="${sx}" cy="${sy}" r="3.6" fill="#fff" stroke="#ff6a4a" stroke-width="1.4"/>
+        </g>
+        <text x="12" y="16" fill="#ff8a6a" font-size="9" font-weight="700" letter-spacing="1">ALT 63 %</text>
+        <text x="250" y="16" text-anchor="end" fill="#ffc44d" font-size="8" font-weight="700" letter-spacing="1">BURN WINDOW</text>
+      </svg>
+    </div>`;
+}
+
 /** Radar screen "photographed" for the manual: rings, sweep wedge, contacts. */
 let radarFigs = 0;
 function radarFigure(contacts: Extract<Figure, { kind: 'radar' }>['contacts']): string {
@@ -271,6 +295,7 @@ const FAULT_ENTRY: Record<Pattern, { code: string; title: string; id: string }> 
   radiation: { code: 'II-7', title: 'Radiation', id: 'radiation' },
   collision: { code: 'II-8', title: 'Collision', id: 'collision' },
   carrier: { code: 'II-9', title: 'Carrier Slip', id: 'carrier-slip' },
+  gravity: { code: 'II-10', title: 'Gravity Well', id: 'gravity-well' },
 };
 
 /** The other way round: manual entry id → fault type. */
@@ -304,6 +329,7 @@ function renderFigure(f: Figure): string {
   else if (f.kind === 'radar') art = radarFigure(f.contacts);
   else if (f.kind === 'horizon') art = `<div class="g-photo g-horizon-card">${f.views.map((v) => `<span class="g-horizon">${horizonSvg(v.pitch, v.bank)}<b>${esc(v.label)}</b></span>`).join('')}</div>`;
   else if (f.kind === 'receiver') art = receiverFigure(f.mhz, f.signal);
+  else if (f.kind === 'orbit') art = orbitFigure();
   else if (f.kind === 'ranks') art = ranksFigure();
   else if (f.kind === 'crew') art = `<div class="g-photo g-crew-card">${[['okafor', 'Lt. Okafor', 'Pilot'], ['holt', 'Chief Holt', 'Engineer'], ['rios', 'Dr. Ríos', 'Science']]
     .map(([id, n, r]) => `<span class="g-crew">${portraitSvg(id as any, 'g-crew-face')}<b>${n}</b><em>${r}</em></span>`).join('')}</div>`;

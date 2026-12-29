@@ -14,6 +14,7 @@
  *   collision    the beacon bulb by the gauges lights up and sweeps red light
  *                around the room from where it sits; a proximity beeper
  *   carrier      a faint hiss of static over the console
+ *   gravity      the console sags, as if something heavy pulled at it
  *
  * Motion effects are skipped for people who ask for reduced motion.
  */
@@ -139,6 +140,9 @@ export function initFaultFx() {
       }
       case 'drift':
         // the list itself is a CSS animation (.ffx-drift .console)
+        break;
+      case 'gravity':
+        // so is the sag (.ffx-gravity .console)
         break;
       case 'overheat': {
         scene.append(el('div', { class: 'ffx-haze' }));

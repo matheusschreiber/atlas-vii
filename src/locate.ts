@@ -11,6 +11,8 @@ const ALIASES: Record<string, string> = {
   'GLOBE PWR': '.globe-power',
   'RADAR STATUS': '.radar-status',
   RADAR: '.radar-display',
+  'PLANETARY VIEW': '.globe-display',
+  PLANET: '.globe-selector',
   HORIZON: '.horizon-display',
   STATUS: '.ws-status',
 };

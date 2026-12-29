@@ -6,7 +6,7 @@ import { initLayout, isEditingLayout, setEditingLayout } from './layout';
 import { createWorkspaceTab } from './workspaces';
 import { el, bus, cabinPower } from './utils';
 import { persist } from './persist';
-import { CARRIER, cancelAllFaults, core, isFaultActive, radarThreat, traceFault } from './faults';
+import { CARRIER, GLOBE_PLANETS, gravityWell, wellAngle, cancelAllFaults, core, isFaultActive, radarThreat, traceFault } from './faults';
 import {
   pushButton, toggle, knob, lever, radioGroup, gauge, led, segmentDisplay, ignitionKey,
   controls, controlValues,
@@ -258,7 +258,7 @@ function centerPanel(): HTMLElement {
   panel.append(throttleBay);
 
   // Big action row: ignition + master buttons
-  const masterBay = el('div', { class: 'control-bay master-bay', dataset: { section: 'MASTER' } });
+  const masterBay = el('div', { class: 'control-bay master-bay fill-tile', dataset: { section: 'MASTER' } });
   masterBay.append(divider('MASTER'));
   const masterRow = el('div', { class: 'row master-row' });
   masterRow.append(
@@ -562,14 +562,59 @@ function globeDisplay(): HTMLElement {
     meridians.append(ellipse);
   });
   meridianSvg.append(meridians);
-  screen.append(svg, meridianSvg);
+  // II-10: the ship caught in a planet's gravity. The view zooms out (.well) and her orbit is drawn
+  // around the planet that holds her; the far side of it passes behind the globe.
+  const R = 40.6;   // the globe's radius while zoomed out (58 × 0.7, see .well in style.css)
+  const wellSvg = document.createElementNS('http://www.w3.org/2000/svg', 'svg');
+  wellSvg.setAttribute('viewBox', '0 0 200 150');
+  wellSvg.setAttribute('class', 'globe-well');
+  wellSvg.setAttribute('aria-hidden', 'true');
+  wellSvg.innerHTML = `
+    <defs><clipPath id="globeBehind"><path clip-rule="evenodd" d="M-100 -100H300V250H-100Z M${100 - R} 75a${R} ${R} 0 1 0 ${2 * R} 0a${R} ${R} 0 1 0 ${-2 * R} 0Z"/></clipPath></defs>
+    <g class="gw-orbit" transform="rotate(-18 100 75)">
+      <path class="gw-path" data-back clip-path="url(#globeBehind)"/><path class="gw-path" data-front/>
+      <path class="gw-window"/>
+      <circle class="gw-ship" r="3.4"/>
+    </g>
+    <text class="gw-alt" x="100" y="15"></text>`;
+  const wq = (s: string) => wellSvg.querySelector<SVGElement>(s)!;
+  const [back, front, burnArc, shipDot, altText] = ['[data-back]', '[data-front]', '.gw-window', '.gw-ship', '.gw-alt'].map(wq);
+  let wellShape = '';
+  const drawWell = (now: number) => {
+    root.classList.toggle('well', gravityWell.active);
+    if (!gravityWell.active) { root.classList.remove('held', 'free', 'burn-now'); return; }
+    const held = planetIndex === gravityWell.planet;
+    root.classList.toggle('held', held);
+    root.classList.toggle('free', gravityWell.free);
+    const text = held ? `ALT ${Math.max(0, Math.round(gravityWell.alt * 100))} %` : 'NO TRAJECTORY';
+    if (altText.textContent !== text) altText.textContent = text;
+    if (!held) { root.classList.remove('burn-now'); return; }
+    const rx = Math.round((R + 3 + gravityWell.alt * 41) * 5) / 5, ry = rx * 0.32;
+    const at = (deg: number) => [100 + rx * Math.cos((deg * Math.PI) / 180), 75 + ry * Math.sin((deg * Math.PI) / 180)];
+    const shape = `${rx}|${gravityWell.window}`;
+    if (shape !== wellShape) {
+      wellShape = shape;
+      back.setAttribute('d', `M${100 - rx} 75A${rx} ${ry} 0 0 1 ${100 + rx} 75`);
+      front.setAttribute('d', `M${100 + rx} 75A${rx} ${ry} 0 0 1 ${100 - rx} 75`);
+      const [x1, y1] = at(gravityWell.window - gravityWell.half), [x2, y2] = at(gravityWell.window + gravityWell.half);
+      burnArc.setAttribute('d', `M${x1.toFixed(1)} ${y1.toFixed(1)}A${rx} ${ry} 0 0 1 ${x2.toFixed(1)} ${y2.toFixed(1)}`);
+    }
+    const a = wellAngle(now), [x, y] = at(a);
+    shipDot.setAttribute('cx', x.toFixed(1));
+    shipDot.setAttribute('cy', y.toFixed(1));
+    // behind the globe she is only a ghost
+    shipDot.setAttribute('opacity', a > 180 && Math.hypot(x - 100, y - 75) < R ? '0.2' : '1');
+    const off = Math.abs(((a - gravityWell.window + 540) % 360) - 180);
+    root.classList.toggle('burn-now', !gravityWell.free && off <= gravityWell.half);
+  };
+  screen.append(svg, meridianSvg, wellSvg);
   root.append(header, screen);
 
   const planets = [
-    { name: 'EARTH', colors: ['#285c58', '#123638', '#061313'] },
-    { name: 'MARS', colors: ['#8b4936', '#4f211d', '#170d0d'] },
-    { name: 'LUNA', colors: ['#777c78', '#3c4442', '#101515'] },
-    { name: 'JUPITER', colors: ['#9b7652', '#5d4432', '#1b1512'] },
+    { name: GLOBE_PLANETS[0], colors: ['#285c58', '#123638', '#061313'] },
+    { name: GLOBE_PLANETS[1], colors: ['#8b4936', '#4f211d', '#170d0d'] },
+    { name: GLOBE_PLANETS[2], colors: ['#777c78', '#3c4442', '#101515'] },
+    { name: GLOBE_PLANETS[3], colors: ['#9b7652', '#5d4432', '#1b1512'] },
   ];
   const gradientStops = [...svg.querySelectorAll<SVGStopElement>('#globeSurface stop')];
   let planetIndex = 0;
@@ -579,8 +624,14 @@ function globeDisplay(): HTMLElement {
     planetName.textContent = planet.name;
     gradientStops.forEach((stop, stopIndex) => stop.setAttribute('stop-color', planet.colors[stopIndex]));
   };
-  previous.addEventListener('click', () => { setPlanet(planetIndex - 1); persist.set('globe:planet', planetIndex); });
-  next.addEventListener('click', () => { setPlanet(planetIndex + 1); persist.set('globe:planet', planetIndex); });
+  const page = (step: number) => {
+    setPlanet(planetIndex + step);
+    persist.set('globe:planet', planetIndex);
+    sfx.tick();
+    bus.emit({ type: 'globe-planet', source: 'globe', value: planetIndex });
+  };
+  previous.addEventListener('click', () => page(-1));
+  next.addEventListener('click', () => page(1));
   setPlanet(persist.get('globe:planet', 0));
 
   // Power switch, like the radar's (state is remembered).
@@ -611,6 +662,7 @@ function globeDisplay(): HTMLElement {
     if (((!globeOn || !cabinPower.on) && lastSpin) || now - lastSpin < 32) return;
     lastSpin = now;
     rotation = now * 0.00072;
+    drawWell(performance.now());
     ellipses.forEach(({ e: ellipse, phase }) => {
       const c = Math.abs(Math.cos(rotation + phase));
       ellipse.setAttribute('rx', Math.max(1.5, 58 * c).toFixed(1));
@@ -674,7 +726,7 @@ function timeSeriesChart(): HTMLElement {
   });
   const faultSample = (normal: number) => {
     // failures are read on gauges and lamps, not the trace
-    if (traceFault.pattern === 'overheat' || traceFault.pattern === 'radiation' || traceFault.pattern === 'collision' || traceFault.pattern === 'carrier') return normal;
+    if (traceFault.pattern === 'overheat' || traceFault.pattern === 'radiation' || traceFault.pattern === 'collision' || traceFault.pattern === 'carrier' || traceFault.pattern === 'gravity') return normal;
     faultMix += (traceFault.strength - faultMix) * (traceFault.strength > faultMix ? 0.04 : 0.025);
     if (faultMix < 0.002) return normal;
     let patterned: number;

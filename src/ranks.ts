@@ -33,8 +33,8 @@ export const RANKS: Rank[] = [
   { title: 'QUARTERMASTER', xp: 18000, unlocks: ['overheat'], pay: 1.7, bounty: 1250 },
   { title: 'OFFICER', xp: 28000, unlocks: ['radiation'], pay: 1.75, bounty: 1500 },
   { title: 'LIEUTENANT', xp: 43000, unlocks: ['collision'], pay: 1.8, bounty: 2000 },
-  // no faults left for the last two yet: pay, bounty and honour
-  { title: 'CAPTAIN', xp: 65000, unlocks: [], pay: 1.9, bounty: 2500 },
+  { title: 'CAPTAIN', xp: 65000, unlocks: ['gravity'], pay: 1.9, bounty: 2500 },
+  // no fault left for the last one yet: pay, bounty and honour
   { title: 'COMMANDER', xp: 100000, unlocks: [], pay: 2, bounty: 4000 },
 ];
 
@@ -79,10 +79,11 @@ export const FAULT_TILES: Record<Pattern, string[]> = {
   radiation: ['SUBSYSTEMS', 'MASTER', 'TUNING', 'MODES', 'STATUS'],
   collision: ['RADAR', 'FLIGHT MODE', 'MODES', 'MASTER', 'THROTTLES'],
   carrier: ['SIGNAL', 'TUNING', 'MODES'],
+  gravity: ['PLANETARY VIEW', 'FLIGHT MODE', 'THROTTLES', 'MASTER'],
 };
 
 /** Tiles opened at a rank of their own, whether or not a later fault needs them. */
-const GENERAL_TILES: Record<string, number> = { 'RADIO LOG': 1, 'PLANETARY VIEW': 1, HORIZON: 1, STATUS: 1, GAUGES: 2 };
+const GENERAL_TILES: Record<string, number> = { 'RADIO LOG': 1, HORIZON: 1, STATUS: 1, GAUGES: 2 };
 const GENERAL_RANK = 1;
 
 /** The rank index at which a tile is unbolted. */
