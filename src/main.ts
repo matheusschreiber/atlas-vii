@@ -2,6 +2,7 @@ import './style.css';
 import './analytics';
 import { sfx } from './sfx';
 import { initLayout, isEditingLayout, setEditingLayout } from './layout';
+import { createWorkspaceBar } from './workspaces';
 import { el, bus, cabinPower } from './utils';
 import { persist } from './persist';
 import { cancelAllFaults, core, isFaultActive, radarThreat, traceFault } from './faults';
@@ -104,7 +105,7 @@ function makeConsole() {
   const dash = el('div', { class: 'dash' });
   const sections = [leftPanel(), centerPanel(), rightPanel()].flatMap((p) => [...p.querySelectorAll<HTMLElement>(':scope > .panel-section')]);
   initLayout(dash, sections);
-  console_.append(dash);
+  console_.append(createWorkspaceBar(), dash);
 
   console_.append(bottomStrip());
   console_.append(scanlines());
@@ -322,66 +323,52 @@ function rightPanel(): HTMLElement {
 
   // Small buttons matrix
   panel.append(divider('KEYPAD'));
-  const keypadBay = el('div', { class: 'keypad-bay fill-tile' });   // keys grow to fill the whole tile
-  const keypadDisplay = segmentDisplay('------', 'ENTRY') as HTMLElement & { setText?: (s: string) => void };
+  // A shaped plate (style.css): the visor sits in a notch at the top right and the keys fan out
+  // like a barrel, four rows of three, filling the whole tile. ERASE and SEND flank the 0.
+  const keypadBay = el('div', { class: 'keypad-bay fill-tile' });
+  const keypadDisplay = segmentDisplay('------', 'ENTER CODE') as HTMLElement & { setText?: (s: string) => void };
   keypadDisplay.classList.add('keypad-display');
-  keypadBay.append(keypadDisplay);
   const grid = el('div', { class: 'keypad' });
-  const keys = ['1','2','3','4','5','6','7','8','9','*','0','#'];
+  const KEYPAD_MAX = 6;   // digits the visor holds
   let keypadValue = '';
-  keys.forEach((k) => {
-    grid.append(pushButton({
-      label: k,
-      color: 'white',
-      silent: true,
-      size: 'sm',
-      shape: 'square',
-      onPress: (pressed) => {
-        if (!pressed) return;
-        sfx.dtmf(k);
-        if (k === '*') keypadValue = keypadValue.slice(0, -1);
-        else if (k === '#') keypadValue = '';
-        else keypadValue += k;
-        keypadDisplay.setText?.(keypadValue || '------');
-      },
-    }));
+  const showKeypad = () => keypadDisplay.setText?.(keypadValue || '------');
+  const keypadKey = (label: string, color: 'white' | 'red' | 'green', onPress: (pressed: boolean) => void) => {
+    const key = pushButton({ label, color, silent: true, size: 'sm', shape: 'square', onPress });
+    grid.append(key);
+    return key;
+  };
+  const digitKey = (k: string) => keypadKey(k, 'white', (pressed) => {
+    if (!pressed) return;
+    sfx.dtmf(k);
+    if (keypadValue.length < KEYPAD_MAX) keypadValue += k;
+    showKeypad();
   });
-  const keypadActions = el('div', { class: 'keypad-actions' });
-  const eraseButton = pushButton({
-    label: 'ERASE',
-    color: 'red',
-    silent: true,
-    size: 'sm',
-    shape: 'square',
-    onPress: (pressed) => {
-      if (!pressed) return;
-      sfx.keyErase();
-      keypadValue = '';
-      keypadDisplay.setText?.('------');
-    },
+  ['1', '2', '3', '4', '5', '6', '7', '8', '9'].forEach(digitKey);
+  // ERASE: a tap takes back the last digit, holding it clears the visor
+  let eraseHold: number | undefined;
+  const eraseButton = keypadKey('ERASE', 'red', (pressed) => {
+    window.clearTimeout(eraseHold);
+    if (!pressed) return;
+    sfx.keyErase();
+    keypadValue = keypadValue.slice(0, -1);
+    showKeypad();
+    if (keypadValue) eraseHold = window.setTimeout(() => { sfx.keyErase(); keypadValue = ''; showKeypad(); }, 450);
   });
-  eraseButton.classList.add('keypad-action');
-  const sendButton = pushButton({
-    label: 'SEND',
-    color: 'green',
-    silent: true,
-    size: 'sm',
-    shape: 'square',
-    onPress: (pressed) => {
-      if (!pressed) return;
-      sfx.keySend();
-      const sentValue = keypadValue || '------';
-      bus.emit({ type: 'keypad-send', source: 'keypad', value: keypadValue });
-      keypadDisplay.setText?.('SENT');
-      setTimeout(() => {
-        if (keypadDisplay.textContent?.includes('SENT')) keypadDisplay.setText?.(sentValue);
-      }, 900);
-    },
+  eraseButton.classList.add('kp-erase');
+  eraseButton.title = 'Tap: last digit · Hold: clear all';
+  digitKey('0');
+  const sendButton = keypadKey('SEND', 'green', (pressed) => {
+    if (!pressed) return;
+    sfx.keySend();
+    const sentValue = keypadValue || '------';
+    bus.emit({ type: 'keypad-send', source: 'keypad', value: keypadValue });
+    keypadDisplay.setText?.('SENT');
+    setTimeout(() => {
+      if (keypadDisplay.textContent?.includes('SENT')) keypadDisplay.setText?.(sentValue);
+    }, 900);
   });
-  sendButton.classList.add('keypad-action');
-  keypadActions.append(eraseButton, sendButton);
-  grid.append(keypadActions);
-  keypadBay.append(grid);
+  sendButton.classList.add('kp-send');
+  keypadBay.append(keypadDisplay, grid, el('span', { class: 'kp-stripes' }));
   panel.append(keypadBay);
 
   // Aux link: its own module

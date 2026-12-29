@@ -1424,21 +1424,6 @@ button:focus-visible { outline: 2px solid var(--brass); outline-offset: 3px; }
 }
 
 /* =====================================================================
-   KEYPAD — ivory keys in brass frame
-   ===================================================================== */
-.keypad {
-  display: grid;
-  grid-template-columns: repeat(3, 1fr);
-  gap: 10px;
-  justify-items: center;
-  padding: 10px;
-  background: linear-gradient(180deg, var(--wood-2), var(--wood-0));
-  border-radius: 6px;
-  border: 2px solid var(--brass-lo);
-  box-shadow: inset 0 2px 4px rgba(0, 0, 0, 0.6);
-}
-
-/* =====================================================================
    IGNITION KEY — brass keyhole plate
    ===================================================================== */
 .ignition {
@@ -1950,14 +1935,11 @@ body {
 .led-cell { padding: 4px 7px; border-radius: 1px; border-color: #59645f; background: linear-gradient(#293235, #0b0f10); color: #aeb7ad; font-family: var(--font-mono); font-size: 8px; }
 .led { width: 12px; height: 12px; box-shadow: inset 0 1px #eef2d9, 0 0 0 2px #151919; }
 
-.radio-group, .keypad { border-radius: 1px; border-color: #586361; background: linear-gradient(145deg, #303a3c, #0c1112); box-shadow: inset 0 2px 5px #000, 0 2px 4px #000; }
+.radio-group { border-radius: 1px; border-color: #586361; background: linear-gradient(145deg, #303a3c, #0c1112); box-shadow: inset 0 2px 5px #000, 0 2px 4px #000; }
 .rg-label { color: #bdc6bb; font-family: var(--font-mono); font-size: 9px; }
 .rg-item { border-radius: 1px; color: #89938d; font-family: var(--font-mono); font-size: 10px; }
 .rg-item.selected { color: var(--tube-amber); background: rgba(255,179,61,.1); }
 .rg-led { width: 10px; height: 10px; border-color: #75817b; }
-.keypad { gap: 1px; padding: 3px; }
-.keypad > .push-btn { width: 100%; }
-.keypad > .push-btn .cap { width: 100%; }
 .bottom-strip { margin-top: 8px; padding: 8px 12px; border-radius: 1px; background: linear-gradient(#596467, #1a2224 40%, #0a0e0f); border-color: #080a0a; box-shadow: inset 0 1px #a0aaa5, inset 0 -4px 8px #080a0a, 0 3px 8px #000; }
 .ticker { border-color: #46514f; background: #080d0e; }
 .ticker-inner { color: var(--tube-amber); }
@@ -2034,12 +2016,8 @@ body {
 .toggle .stem { background: linear-gradient(90deg, #101516, #697371 48%, #151b1c); }
 .toggle .bat { background: linear-gradient(90deg, #88928e, #e6e4ca 45%, #4b5653 70%); }
 .knob .dial { background: radial-gradient(circle at 32% 25%, #89928e, #3c4748 48%, #0b0f10 100%); }
-.radio-group, .keypad { background: linear-gradient(145deg, #465153, #151c1e 55%, #090d0e); border-color: #7e8985; }
+.radio-group { background: linear-gradient(145deg, #465153, #151c1e 55%, #090d0e); border-color: #7e8985; }
 .rg-item.selected { color: #f3b44a; background: rgba(255,179,61,.12); }
-.keypad-display { width: 100%; gap: 3px; padding: 0 4px; }
-.keypad-display .seg-screen { width: 100%; min-height: 42px; padding: 9px 12px; }
-.keypad-display .seg-label { align-self: flex-start; color: #c2c9bf; }
-.keypad-display .seg-text, .keypad-display .seg-back { font-size: 20px; letter-spacing: 5px; }
 .signal-stack { display: flex; flex: 1; min-width: 0; flex-direction: column; gap: 5px; }
 .signal-stack .seg-display { width: 100%; min-width: 0; padding: 2px; }
 .signal-stack .seg-screen { width: 100%; }
@@ -2190,7 +2168,7 @@ body {
 .globe-orbit { fill: none; stroke: rgba(131,222,164,.48); stroke-width: 1; stroke-dasharray: 3 3; transform: rotate(-18deg); transform-origin: 100px 75px; }
 .globe-frame { fill: none; stroke: #9aaea0; stroke-width: 1.4; stroke-linecap: square; filter: drop-shadow(0 0 3px rgba(178,255,202,.4)); }
 .globe-pole { fill: #c5ffd0; filter: drop-shadow(0 0 5px #5eff9a); }
-.keypad-bay, .aux-bay {
+.aux-bay {
   min-width: 0;
   padding: 5px;
   border: 1px solid #586361;
@@ -2198,24 +2176,11 @@ body {
   background: linear-gradient(145deg, #465153, #151c1e 55%, #090d0e);
   box-shadow: inset 0 1px rgba(255,255,255,.12), inset 0 -4px 8px rgba(0,0,0,.5), 0 2px 4px #000;
 }
-.keypad-bay .keypad { border: 0; box-shadow: none; padding: 2px; }
-.keypad-bay .keypad-display { padding-inline: 0; }
 .aux-bay { display: flex; flex-direction: column; gap: 6px; }
 .aux-bay .radio-group { flex: 1; padding: 5px; border: 0; box-shadow: none; }
 .aux-bay .rg-label { margin-bottom: 4px; }
 .aux-bay .rg-item { padding: 4px 5px; }
 .aux-bay .led-cell { margin-top: auto; justify-content: center; }
-.keypad-actions {
-  grid-column: 1 / -1;
-  display: grid;
-  grid-template-columns: repeat(2, minmax(0, 1fr));
-  gap: 1px;
-  width: 100%;
-}
-.keypad-actions .keypad-action { padding-top: 0; }
-.keypad-actions .keypad-action .cap { width: 100%; height: 34px; }
-.keypad-actions .keypad-action .face { inset: 8%; }
-.keypad-actions .keypad-action .legend { font-size: 9px; letter-spacing: 1px; }
 .bottom-strip { background: linear-gradient(#697474, #303a3b 40%, #101516); }
 
 .control-bay {
@@ -4118,6 +4083,46 @@ body {
 .lb-btn:hover { filter: brightness(1.15); }
 .lb-done { color: #b9ffd6; background: linear-gradient(#2f4a3c, #15241c 55%, #0c1510); }
 
+/* WORKSPACES: three saved arrangements in miniature, above the tiles in edit mode (workspaces.ts) */
+.workspace-bar { display: none; }
+.edit-layout .console { overflow: clip; } /* hidden would keep the bar from sticking to the window */
+.edit-layout .workspace-bar {
+  position: sticky;
+  z-index: 50; /* over a dragged tile */
+  top: 8px;
+  display: flex;
+  justify-content: center;
+  gap: 12px;
+  width: fit-content;
+  max-width: 100%;
+  margin: 0 auto 8px;
+  padding: 8px 10px;
+  border: 1px solid #070909;
+  border-radius: 3px;
+  background: linear-gradient(180deg, #2d3638, #151b1d 60%, #0d1213);
+  box-shadow: inset 0 1px #6b7675, 0 8px 18px rgba(0, 0, 0, 0.7);
+}
+.wk-slot { flex: 0 1 auto; width: 180px; min-width: 0; display: flex; flex-direction: column; gap: 6px; }
+.wk-thumb {
+  position: relative;
+  height: 84px;
+  padding: 4px;
+  border: 1px solid rgba(143, 199, 232, 0.35);
+  border-radius: 2px;
+  background: #0f1a20;
+}
+.wk-thumb:hover { border-color: #8fc7e8; }
+.wk-thumb svg { display: block; width: 100%; height: 100%; }
+.wk-thumb rect { fill: rgba(143, 199, 232, 0.22); stroke: #8fc7e8; stroke-width: 1; vector-effect: non-scaling-stroke; }
+.wk-slot.empty .wk-thumb { border-style: dashed; color: rgba(143, 199, 232, 0.75); font-size: 10px; letter-spacing: 1.5px; }
+.wk-slot.active .wk-thumb { border-color: var(--tube-amber, #ffb33d); }
+.wk-slot.active .wk-thumb rect { fill: rgba(255, 179, 61, 0.2); stroke: var(--tube-amber, #ffb33d); }
+.wk-foot { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 6px; }
+.wk-name { font-size: 10px; letter-spacing: 1.5px; color: #dce1d7; white-space: nowrap; }
+.wk-foot .lb-btn { padding: 3px 8px; }
+.wk-foot .lb-btn:disabled { opacity: 0.55; cursor: default; filter: none; }
+.wk-foot .lb-btn.confirm { color: #ffd166; }
+
 /* =====================================================================
    PERFORMANCE — keep per-frame work on the compositor
    Moving parts sit in their own layers and move by transform, so the heavy
@@ -5075,7 +5080,8 @@ body.blackout #app { animation: bo-die 3.6s ease-in forwards; }
    (content-visibility skips their layout, paint and animations): each tile
    shows as a light blueprint card with its name. Everything comes back, and
    is fitted once, when edit mode ends. */
-.edit-layout .tile > .panel-section { content-visibility: hidden; }
+.edit-layout .tile > .panel-section,
+.tile.waking > .panel-section { content-visibility: hidden; } /* waking: its turn to come back has not come yet (layout.ts) */
 .edit-layout .tile > .restricted-plate,
 .edit-layout .tile > .tile-power { display: none; }
 .edit-layout .tile {
@@ -5101,8 +5107,6 @@ body.blackout #app { animation: bo-die 3.6s ease-in forwards; }
 .edit-layout .tile.dragging > .tile-tag, .edit-layout .tile.resizing > .tile-tag { color: #ffd166; border-color: rgba(255, 209, 102, 0.6); }
 /* room below the last tile: scroll past the banner, and drop or stretch tiles further down */
 .edit-layout .dash { margin-bottom: 50vh; }
-/* while editing, decorative animations hold still */
-.edit-layout .tile *, .edit-layout .tile *::before, .edit-layout .tile *::after { animation-play-state: paused !important; }
 /* the needle layer turns about the pivot: its rotated corners must not count as overflow
    (layout.ts would shrink the whole GAUGES tile to fit them); the needle stays inside the face */
 .gauge-dial { overflow: clip; }
@@ -5689,13 +5693,139 @@ body:not(.cabin-dark) .crew-ghost.working { display: none; }
 /* it stays lit in the dark: no power cover over it */
 .tile[data-tile-id='CREW WATCH'].powered-off:not(.restricted) .tile-power { opacity: 0; }
 
-/* KEYPAD tile: the keys spread over the whole module, in width and height */
-.keypad-bay.fill-tile { gap: 4px; }
-.keypad-bay.fill-tile .keypad { flex: 1; grid-auto-rows: minmax(0, 1fr); justify-items: stretch; align-items: stretch; }
-.keypad-bay.fill-tile .keypad > .push-btn,
-.keypad-bay.fill-tile .keypad-actions .keypad-action { height: 100%; }
-.keypad-bay.fill-tile .keypad .push-btn .cap { width: 100%; height: 100%; min-height: 30px; }
-.keypad-bay.fill-tile .keypad-actions { height: 100%; }
+/* KEYPAD: a chamfered plate with a notch for the visor, over keys that fan out like a barrel.
+   Outlines are two layers of one clip-path shape: the line colour, and the fill 1px inside it. */
+.keypad-bay {
+  --kp-line: #8d9c9b;
+  --kp-head: 46px;   /* height of the head: name and visor */
+  /* the plate: high on the left, stepping down under the visor, bitten off beside the stripes */
+  --kp-plate: polygon(
+    7px 16px, 21px 2px, 38% 2px, calc(38% + 34px) 36px, 100% 36px,
+    100% calc(100% - 14px), calc(100% - 14px) 100%, 13px 100%,
+    13px calc(100% - 62px), 0 calc(100% - 75px), 0 64px, 7px 57px);
+  position: relative;
+  isolation: isolate;
+  min-width: 190px;
+}
+.keypad-bay::before, .keypad-bay::after {
+  content: '';
+  position: absolute;
+  z-index: -1;
+  inset: 0;
+  clip-path: var(--kp-plate);
+  background: linear-gradient(180deg, #d5dfdc, var(--kp-line) 12% 85%, #d5dfdc);
+}
+.keypad-bay::after {
+  inset: 1px;
+  background:
+    linear-gradient(112deg, transparent 38%, rgba(255, 255, 255, 0.05) 38% 43%, transparent 43% 46%, rgba(255, 255, 255, 0.07) 46% 60%, transparent 60%),
+    radial-gradient(ellipse 60% 18px at 55% 100%, rgba(255, 196, 110, 0.28), transparent),
+    linear-gradient(165deg, #46565a, #222d30 45%, #10171a);
+}
+.kp-stripes {
+  position: absolute;
+  left: 0;
+  bottom: 0;
+  width: 9px;
+  height: 66px;
+  clip-path: polygon(0 0, 100% 9px, 100% 100%, 0 100%);
+  background: repeating-linear-gradient(35deg, #c9a03c 0 4px, transparent 4px 8px);
+  opacity: 0.8;
+}
+
+/* the head: ENTER CODE on the plate, the visor in its notch */
+.keypad-bay > .keypad-display {
+  flex: none;
+  flex-direction: row;
+  align-items: flex-start;
+  gap: 0;
+  height: var(--kp-head);
+  padding: 0;
+}
+.keypad-display .seg-label { flex: none; width: 38%; padding: 12px 0 0 20px; font-size: 9px; font-weight: 700; line-height: 1.25; letter-spacing: 1px; color: #e0e4d7; }
+.keypad-display .seg-screen {
+  --kp-visor: polygon(0 13px, 13px 0, calc(100% - 10px) 0, 100% 10px, 100% 100%, 19px 100%);
+  flex: 1;
+  width: auto;
+  height: 32px;
+  margin-left: 3px;
+  padding: 0;
+  border: 0;
+  border-radius: 0;
+  box-shadow: none;
+  clip-path: var(--kp-visor);
+  background: linear-gradient(180deg, #c3cdca 0 3px, var(--kp-line) 3px);
+}
+.keypad-display .seg-screen::before {
+  content: '';
+  position: absolute;
+  inset: 3px 1px 1px;
+  clip-path: polygon(0 11px, 11px 0, calc(100% - 8px) 0, 100% 8px, 100% 100%, 19px 100%);
+  background: radial-gradient(ellipse at 55% 50%, #3a210b, #0c0d0c 78%);
+}
+.keypad-display .seg-text, .keypad-display .seg-back {
+  position: absolute;
+  inset: 3px 4px 0 18px;
+  display: grid;
+  place-items: center;
+  font-size: 17px;
+  letter-spacing: 3px;
+  white-space: nowrap;
+}
+.tile.powered-off .keypad-display .seg-screen::after { inset: 3px 4px 0 16px; font-size: 8px; letter-spacing: 1px; }
+
+/* the keys */
+.keypad-bay > .keypad {
+  flex: 1;
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  grid-template-rows: repeat(4, minmax(34px, 1fr));
+  gap: 5px 4px;
+  padding: 2px 12px 12px 21px;
+}
+.keypad .push-btn { height: 100%; padding: 0; }
+.keypad .push-btn .cap { width: 100%; height: 100%; border-radius: 0; }
+.keypad .push-btn:nth-child(1)  { --kp-key: polygon(9% 24%, 24% 0, 100% 0, 97% 100%, 0 100%); }
+.keypad .push-btn:nth-child(2)  { --kp-key: polygon(3% 0, 97% 0, 100% 100%, 0 100%); }
+.keypad .push-btn:nth-child(3)  { --kp-key: polygon(0 0, 76% 0, 91% 24%, 100% 100%, 3% 100%); }
+.keypad .push-btn:nth-child(4)  { --kp-key: polygon(2% 0, 98% 0, 97% 100%, 0 100%); }
+.keypad .push-btn:nth-child(5)  { --kp-key: polygon(1% 0, 99% 0, 100% 100%, 0 100%); }
+.keypad .push-btn:nth-child(6)  { --kp-key: polygon(2% 0, 98% 0, 100% 100%, 3% 100%); }
+.keypad .push-btn:nth-child(7)  { --kp-key: polygon(0 0, 97% 0, 98% 100%, 2% 100%); }
+.keypad .push-btn:nth-child(8)  { --kp-key: polygon(0 0, 100% 0, 99% 100%, 1% 100%); }
+.keypad .push-btn:nth-child(9)  { --kp-key: polygon(3% 0, 100% 0, 98% 100%, 2% 100%); }
+.keypad .push-btn:nth-child(10) { --kp-key: polygon(0 0, 97% 0, 100% 100%, 24% 100%, 9% 76%); }
+.keypad .push-btn:nth-child(11) { --kp-key: polygon(0 0, 100% 0, 97% 100%, 3% 100%); }
+.keypad .push-btn:nth-child(12) { --kp-key: polygon(3% 0, 100% 0, 91% 76%, 76% 100%, 0 100%); }
+.keypad .push-btn .rim, .keypad .push-btn .face {
+  border-radius: 0;
+  box-shadow: none;
+  clip-path: var(--kp-key);
+}
+.keypad .push-btn .rim { inset: 0; background: linear-gradient(180deg, #c3cdca, #6f7d7d); }
+.keypad .push-btn .rim::after { display: none; }
+.keypad .push-btn .face { --kp-fill: #4d5c60, #263134 55%, #1a2326; inset: 1px; background: linear-gradient(180deg, var(--kp-fill)); }
+.keypad .push-btn.kp-erase .face { --kp-fill: #7a3a33, #45201d 55%, #2c1413; }
+.keypad .push-btn.kp-send .face { --kp-fill: #2f7a5c, #174536 55%, #0e2c23; }
+.keypad .push-btn .glow { display: none; }
+/* pressed: rings of light under the figure, fading out after the finger lifts */
+.keypad .push-btn .face::before {
+  content: '';
+  position: absolute;
+  inset: 0;
+  background: radial-gradient(circle closest-side, rgba(255, 214, 140, 0.75), rgba(255, 179, 61, 0.45) 62%, rgba(255, 214, 140, 0.7) 66% 70%, rgba(255, 179, 61, 0.25) 74% 92%, rgba(255, 179, 61, 0.12));
+  opacity: 0;
+  transition: opacity 0.45s ease-out;
+}
+.keypad .push-btn .cap.down .face { transform: none; box-shadow: none; background: linear-gradient(180deg, var(--kp-fill)); }
+.keypad .push-btn .cap.down .face::before { opacity: 1; transition: none; }
+.keypad .push-btn .cap.down .rim { background: #ffe2ad; }
+.keypad .push-btn .legend { position: relative; font-size: 19px; line-height: 1; }
+/* ERASE and SEND: a mark over the name */
+.keypad .push-btn.kp-erase .legend, .keypad .push-btn.kp-send .legend { display: grid; justify-items: center; gap: 2px; font-size: 7px; letter-spacing: 0.5px; }
+.keypad .push-btn.kp-erase .legend::before, .keypad .push-btn.kp-send .legend::before { font-size: 14px; line-height: 1; }
+.keypad .push-btn.kp-erase .legend::before { content: '✕'; }
+.keypad .push-btn.kp-send .legend::before { content: '✓'; }
 
 /* CREW WATCH on a short, wide tile: three columns (who · what now · watch clock) */
 .watch-screen { height: auto; min-height: 128px; }

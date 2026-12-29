@@ -817,7 +817,10 @@ export function createHullMeter(): HTMLElement {
   return chip;
 }
 
-/** Top-bar START SHIFT / countdown button. Click twice to stand down early. */
+/** What the spacebar leaves alone: dialogs over the console (their own buttons take it), the boot screen, edit mode. */
+const SPACE_BLOCKED = '.boot, .shift-report, .cm-overlay, .cp-ending, body.edit-layout';
+
+/** Top-bar START SHIFT / countdown button. Click twice to stand down early. Key: Space (always twice to end). */
 export function createShiftButton(): HTMLElement {
   const btn = el('button', { class: 'chip-btn shift-btn', type: 'button' });
   let confirmTimer: number | undefined;
@@ -828,29 +831,30 @@ export function createShiftButton(): HTMLElement {
     btn.classList.toggle('done', running && timeUp);
     if (!running) {
       btn.innerHTML = '<span class="sh-icon">▶</span> START SHIFT';
-      btn.title = 'Start a 5-minute watch: faults trigger on their own';
-      clockText = null;
-    } else if (timeUp) {
-      btn.innerHTML = '<span class="sh-icon">■</span> END SHIFT';
-      btn.title = 'Watch complete · the ship sails on at full speed while you stay on · click to end the shift and file the report';
+      btn.title = 'Start a 5-minute watch: faults trigger on their own (Space)';
       clockText = null;
     } else if (confirming) {
       btn.innerHTML = '<span class="sh-icon">■</span> END SHIFT?';
-      btn.title = 'Click again to stand down early';
+      btn.title = `Click or press Space again to ${timeUp ? 'end the shift' : 'stand down early'}`;
+      clockText = null;
+    } else if (timeUp) {
+      btn.innerHTML = '<span class="sh-icon">■</span> END SHIFT';
+      btn.title = 'Watch complete · the ship sails on at full speed while you stay on · click to end the shift and file the report (Space twice)';
+      clockText = null;
     } else {
       const st = currentStreak();
       btn.innerHTML = '<span class="sh-icon sh-rec">●</span> SHIFT <span class="sh-clock"></span>'
         + (st.count >= 2 ? ` <span class="sh-streak">${st.count}× CLEAN</span>` : '');
-      btn.title = 'On watch · click to end the shift early';
+      btn.title = 'On watch · click to end the shift early (Space)';
       clockText = btn.querySelector('.sh-clock');
       paintClock(Math.max(0, SHIFT_MS - (performance.now() - startedAt)));
     }
   };
-  btn.addEventListener('click', () => {
+  const press = (byKey: boolean) => {
     if (failing) return;
     if (!running) { startShift(); return; }
-    if (timeUp) { finish(false); return; }
-    if (!confirming) {
+    // a completed watch ends on one click, but a stray spacebar should not end it
+    if (!confirming && (byKey || !timeUp)) {
       confirming = true;
       sfx.tick();
       paint();
@@ -859,8 +863,38 @@ export function createShiftButton(): HTMLElement {
     }
     window.clearTimeout(confirmTimer);
     confirming = false;
-    finish(true);
-  });
+    finish(!timeUp);
+  };
+  btn.addEventListener('click', () => press(false));
+
+  // Capture phase, so a control last clicked with the mouse (it keeps the focus) does not take the key.
+  // A control reached with Tab still does: Space is how it is pressed. (Not :focus-visible: browsers
+  // turn it on for a mouse-focused control as soon as any key goes down.)
+  let tabbing = false;
+  let spaceHeld = false;
+  window.addEventListener('pointerdown', () => { tabbing = false; }, true);
+  window.addEventListener('keydown', (e) => {
+    if (e.key === 'Tab') tabbing = true;
+    if (e.key !== ' ' || e.ctrlKey || e.metaKey || e.altKey || e.shiftKey) return;
+    if (!spaceHeld) {
+      const target = e.target instanceof Element ? e.target : null;
+      if (e.repeat || document.querySelector(SPACE_BLOCKED)) return;
+      if (target?.closest('input, textarea, select, [contenteditable]')) return;
+      if (tabbing && target && target !== document.body) return;
+    }
+    e.preventDefault();   // no page scroll, no click on the focused button
+    e.stopPropagation();
+    if (spaceHeld) return;   // holding the key down is one press
+    spaceHeld = true;
+    press(true);
+  }, true);
+  window.addEventListener('keyup', (e) => {
+    if (e.key !== ' ' || !spaceHeld) return;
+    spaceHeld = false;
+    e.preventDefault();
+    e.stopPropagation();
+  }, true);
+  window.addEventListener('blur', () => { spaceHeld = false; });
   bus.on((e) => {
     if (e.type === 'shift') { confirming = false; window.clearTimeout(confirmTimer); paint(); }
     if (e.type === 'streak' && running && !confirming) paint();

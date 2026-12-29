@@ -23,7 +23,7 @@ You are the operator at the console of a brass-and-steel starship: switches, lev
 
 |  |  |
 |---|---|
-| 🎛 **A console you operate** | Throttles, guarded switches, knobs, an ignition key and a keypad, each with weight and sound. Rearrange the modules to make the deck your own. |
+| 🎛 **A console you operate** | Throttles, guarded switches, knobs, an ignition key and a keypad, each with weight and sound. Rearrange the modules to make the deck your own, and keep up to three workspaces. |
 | 📕 **The field manual** | An illustrated guidebook with turning pages and index tabs. Your best friend at 2 a.m. |
 | 🚨 **Eight ways to go wrong** | Sawtooth pressure, flatline, slow pressure drift, hull strikes, resonance, core overheat, radiation and collision, each with its own tell and procedure. |
 | 🎖 **Cadet to Commander** | Earn service points across six ranks; each promotion unlocks panels, harder faults and better pay. |
@@ -38,6 +38,7 @@ You are the operator at the console of a brass-and-steel starship: switches, lev
 | <kbd>N</kbd> | NAV chart, port & market | <kbd>C</kbd> | Crew |
 | <kbd>R</kbd> | Repairs (off shift) | <kbd>T</kbd> | Training triggers |
 | <kbd>E</kbd> | Edit the layout | <kbd>[</kbd> <kbd>]</kbd> | Turn manual pages |
+| <kbd>Space</kbd> | Start the shift; twice to end it | | |
 
 ## 🚀 Run it
 

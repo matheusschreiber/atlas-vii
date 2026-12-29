@@ -17,7 +17,7 @@ const MIN_H = 2;
 /** How far a tile's contents may shrink or grow to fill it. */
 const SCALE = { min: 0.3, max: 2.4 };
 
-interface Item { id: string; x: number; y: number; w: number; h: number }
+export interface Item { id: string; x: number; y: number; w: number; h: number }
 
 /** Default arrangement: the classic three columns. */
 const DEFAULTS: Item[] = [
@@ -107,6 +107,9 @@ function balance(body: HTMLElement, W: number, H: number) {
   });
 }
 
+/** The size each tile's contents were last fitted to: a tile that kept its size needs no new fit. */
+const fitted = new WeakMap<HTMLElement, string>();
+
 function fit(tile: HTMLElement) {
   const body = tile.querySelector<HTMLElement>(':scope > .panel-section');
   if (!body) return;
@@ -114,6 +117,9 @@ function fit(tile: HTMLElement) {
   const W = tile.clientWidth - parseFloat(cs.paddingLeft) - parseFloat(cs.paddingRight);
   const H = tile.clientHeight - parseFloat(cs.paddingTop) - parseFloat(cs.paddingBottom);
   if (W <= 0 || H <= 0) return;
+  const size = `${W}x${H}`;
+  if (fitted.get(tile) === size) return;
+  fitted.set(tile, size);
   balance(body, W, H);
   // Sections marked data-fit="width" (scrolling lists, like the radio log) take their zoom from the
   // tile's width alone and fill its height exactly: their content scrolls instead of shrinking.
@@ -155,7 +161,40 @@ let fitQueued = 0;
 function fitAll() {
   if (editing) return;   // tiles are blueprint cards (see .edit-layout): nothing to measure until edit mode ends
   cancelAnimationFrame(fitQueued);
-  fitQueued = requestAnimationFrame(() => tiles.forEach(fit));
+  // a tile still waking is fitted when its turn comes
+  fitQueued = requestAnimationFrame(() => tiles.forEach((t) => { if (!t.classList.contains('waking')) fit(t); }));
+}
+
+/** Fit every tile again, even those that kept their size: what is inside them changed. */
+function refitAll() {
+  tiles.forEach((t) => fitted.delete(t));
+  fitAll();
+}
+
+/* Leaving edit mode, the modules come back a few per frame (left to right, top to bottom) instead
+   of all in one: rendering and fitting every one of them at once froze the screen. */
+const WAKE_PER_FRAME = 2;
+const WAKE_BUDGET_MS = 5;
+let wakeQueued = 0;
+
+function wakeTiles() {
+  const queue = [...items].sort((a, b) => a.y - b.y || a.x - b.x).map((i) => tiles.get(i.id)!);
+  queue.forEach((t) => t.classList.add('waking'));
+  const step = () => {
+    const t0 = performance.now();
+    for (let n = 0; n < WAKE_PER_FRAME && queue.length && performance.now() - t0 < WAKE_BUDGET_MS; n++) {
+      const t = queue.shift()!;
+      t.classList.remove('waking');
+      fit(t);
+    }
+    if (queue.length) wakeQueued = requestAnimationFrame(step);
+  };
+  wakeQueued = requestAnimationFrame(step);
+}
+
+function stopWaking() {
+  cancelAnimationFrame(wakeQueued);
+  tiles.forEach((t) => t.classList.remove('waking'));
 }
 
 function save() {
@@ -163,31 +202,11 @@ function save() {
   bus.emit({ type: 'layout', source: 'layout' });
 }
 
-/* ---- setup -------------------------------------------------------------- */
+/* ---- arrangements ------------------------------------------------------- */
 
-/** Turn every `.panel-section` into a tile of `container` and restore the saved arrangement. */
-export function initLayout(container: HTMLElement, sections: HTMLElement[]) {
-  dash = container;
-  dash.classList.add('dash');
-  for (const s of sections) {
-    const id = s.dataset.sectionId!;
-    const tile = document.createElement('section');
-    tile.className = 'panel tile';
-    tile.dataset.tileId = id;
-    const tag = document.createElement('span');
-    tag.className = 'tile-tag';
-    tag.textContent = id;
-    const grip = document.createElement('span');
-    grip.className = 'tile-resize';
-    grip.title = 'Drag to resize';
-    tile.append(s, tag, grip);
-    dash.append(tile);
-    tiles.set(id, tile);
-    tile.addEventListener('pointerdown', (e) => startGesture(e, tile, e.target === grip ? 'resize' : 'move'));
-  }
-
-  const saved = persist.get<Item[] | null>(KEY, null);
-  const known = new Map((Array.isArray(saved) ? saved : []).map((i) => [i.id, i]));
+/** Turn a stored arrangement into one entry per tile, bringing older saves up to date. */
+function restore(saved: unknown): Item[] {
+  const known = new Map((Array.isArray(saved) ? (saved as Item[]) : []).map((i) => [i.id, i]));
   // Layouts saved before NAVIGATION was split: share its old spot between the three new tiles.
   const nav = known.get('NAVIGATION');
   if (nav && !known.has('RADAR')) {
@@ -214,16 +233,60 @@ export function initLayout(container: HTMLElement, sections: HTMLElement[]) {
     known.set('CREW WATCH', { id: 'CREW WATCH', x: sel.x + half, y: sel.y, w: Math.max(MIN_W, sel.w - half), h: sel.h });
   }
   // Saved positions where there are any; new tiles (or a first visit) get the defaults.
-  items = [...tiles.keys()].map((id) => {
+  return [...tiles.keys()].map((id) => {
     const it = known.get(id) ?? DEFAULTS.find((d) => d.id === id) ?? { id, x: 0, y: 999, w: 6, h: 6 };
     const w = Math.max(MIN_W, Math.min(COLS, it.w));
     return { id, w, h: Math.max(MIN_H, it.h), x: Math.max(0, Math.min(COLS - w, it.x)), y: Math.max(0, it.y) };
   });
-  items = compact(items);
+}
+
+/** A copy of the arrangement on the dashboard. */
+export function currentLayout(): Item[] {
+  return items.map((i) => ({ ...i }));
+}
+
+/** A stored arrangement as it would look on the dashboard now (gaps the player left are kept). */
+export function readLayout(saved: unknown): Item[] {
+  const list = restore(saved);
+  return list.some((a) => list.some((b) => overlaps(a, b))) ? compact(list) : list;
+}
+
+/** Put a stored arrangement on the dashboard. */
+export function applyLayout(saved: unknown) {
+  items = readLayout(saved);
+  render();
+  fitAll();
+  save();
+}
+
+/* ---- setup -------------------------------------------------------------- */
+
+/** Turn every `.panel-section` into a tile of `container` and restore the saved arrangement. */
+export function initLayout(container: HTMLElement, sections: HTMLElement[]) {
+  dash = container;
+  dash.classList.add('dash');
+  for (const s of sections) {
+    const id = s.dataset.sectionId!;
+    const tile = document.createElement('section');
+    tile.className = 'panel tile';
+    tile.dataset.tileId = id;
+    const tag = document.createElement('span');
+    tag.className = 'tile-tag';
+    tag.textContent = id;
+    const grip = document.createElement('span');
+    grip.className = 'tile-resize';
+    grip.title = 'Drag to resize';
+    tile.append(s, tag, grip);
+    dash.append(tile);
+    tiles.set(id, tile);
+    tile.addEventListener('pointerdown', (e) => startGesture(e, tile, e.target === grip ? 'resize' : 'move'));
+  }
+
+  items = readLayout(persist.get<unknown>(KEY, null));
   render();
 
   new ResizeObserver(fitAll).observe(dash);
-  void document.fonts?.ready.then(fitAll);
+  void document.fonts?.ready.then(refitAll);
 }
 
 export function resetLayout() {
@@ -236,7 +299,7 @@ export function resetLayout() {
 
 /** Fit every tile's contents again (a tile switched its inner layout). */
 export function refitTiles() {
-  fitAll();
+  refitAll();
 }
 
 export function isEditingLayout() {
@@ -266,10 +329,12 @@ function editBanner(): HTMLElement {
 }
 
 export function setEditingLayout(on: boolean) {
+  if (on === editing) return;
   editing = on;
+  cancelAnimationFrame(fitQueued);
+  if (on) stopWaking(); else wakeTiles();
   editBanner().classList.toggle('show', on);
   document.body.classList.toggle('edit-layout', on);
-  if (!on) fitAll();
   bus.emit({ type: 'layout-edit', source: 'layout', value: on });
 }
 
@@ -284,6 +349,9 @@ function startGesture(e: PointerEvent, tile: HTMLElement, mode: 'move' | 'resize
   const x0 = e.clientX;
   const y0 = e.clientY;
   let current = start;
+  // Every step rearranges the tiles from where they stood when the gesture began, not from the last
+  // step: a tile pushed aside goes back to its place once the dragged one moves off it.
+  const base = items;
 
   tile.setPointerCapture(e.pointerId);
   tile.classList.add(mode === 'move' ? 'dragging' : 'resizing');
@@ -317,7 +385,8 @@ function startGesture(e: PointerEvent, tile: HTMLElement, mode: 'move' | 'resize
     }
     if (next.x === current.x && next.y === current.y && next.w === current.w && next.h === current.h) return;
     current = next;
-    items = compact(items.map((i) => (i.id === id ? next : i)), id);
+    const home = next.x === start.x && next.y === start.y && next.w === start.w && next.h === start.h;
+    items = home ? base : compact(base.map((i) => (i.id === id ? next : i)), id);
     place(ghost, items.find((i) => i.id === id)!);
     if (mode === 'move') {
       render(id); // the dragged tile follows the pointer instead
@@ -336,7 +405,6 @@ function startGesture(e: PointerEvent, tile: HTMLElement, mode: 'move' | 'resize
     dash.style.height = '';
     tile.style.transform = '';
     ghost.remove();
-    items = compact(items, id);
     render();
     fitAll();
     save();
