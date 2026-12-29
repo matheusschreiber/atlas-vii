@@ -6,7 +6,7 @@
  *  - crew radio chatter: praise after a clean fix, a sharp word after a
  *    sloppy one, a shout when a fault goes CRITICAL or a streak breaks
  */
-import { logRadio, type RadioChannel } from './radiolog';
+import { logRadio, radioMute, type RadioChannel } from './radiolog';
 import { bus, el } from './utils';
 import { sfx } from './sfx';
 import { MEMORY_BONUS, formatCredits, info, type ClearedFault } from './shift';
@@ -175,7 +175,7 @@ function playCall({ name, pitch, text, tone, opts }: RadioCall) {
   window.clearTimeout(radioTimer);
   window.clearInterval(typeTimer);
   const body = el('span', { class: 'cr-text' });
-  box.className = `crew-radio show tone-${tone}${opts.portrait ? ' has-face' : ''}`;
+  box.className = `crew-radio${radioMute.popups ? '' : ' show'} tone-${tone}${opts.portrait ? ' has-face' : ''}`;
   box.style.setProperty('--speaker', opts.color ?? 'rgb(var(--cr))');
   const head = el('span', { class: 'cr-head' }, [
     el('span', { class: 'cr-dot' }),
@@ -191,7 +191,7 @@ function playCall({ name, pitch, text, tone, opts }: RadioCall) {
   } else box.replaceChildren(lines);
   // garbled speech for about as long as the line takes to type out
   const talk = Math.min(3.2, Math.max(0.8, text.length * 0.045));
-  sfx.babble(talk, pitch * (tone === 'bad' ? 1.12 : 1));
+  if (!radioMute.audio) sfx.babble(talk, pitch * (tone === 'bad' ? 1.12 : 1));
   // type it out like a crackly transmission, in step with the voice
   const step = Math.max(1, Math.round(text.length / ((talk * 1000) / 28)));
   let i = 0;
@@ -215,6 +215,12 @@ function playCall({ name, pitch, text, tone, opts }: RadioCall) {
 const ATTITUDE_MS = 18000;
 
 export function initFeedback() {
+  // the RADIO LOG's mute keys act at once, on the call in progress too
+  bus.on((e) => {
+    if (e.type !== 'radio-mute' || !e.value) return;
+    if (e.source === 'audio') sfx.babbleStop();
+    else radioBox?.classList.remove('show');
+  });
   let strained = false;
   let lastAttitudeAt = -ATTITUDE_MS;
   const warnAttitude = () => {

@@ -228,6 +228,7 @@ function fly(root: HTMLElement) {
     lit = how;
     if (!light.isConnected) tile.append(light);
     if (how) tile.dataset.horizonAlert = how; else delete tile.dataset.horizonAlert;
+    bus.emit({ type: 'horizon-alert', source: 'horizon', value: how });   // the CREW WATCH screen shows it too
   };
   const strain = (on: boolean) => {
     if (on === strained) return;

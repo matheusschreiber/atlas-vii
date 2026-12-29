@@ -4,8 +4,11 @@
  * Director's office, and outside stations (the rival regimes).
  *
  * The log lives here; feedback.ts's crewRadio() writes every call into it.
+ * Two keys beside the channels mute the radio's voices and its pop-up calls; the log keeps every call either way.
  */
 import { bus, el } from './utils';
+import { persist } from './persist';
+import { sfx } from './sfx';
 
 export type RadioChannel = 'crew' | 'general' | 'command' | 'outside';
 export interface RadioEntry { at: number; name: string; text: string; tone: 'good' | 'warn' | 'bad' | 'info'; channel: RadioChannel; color?: string; to?: string; who?: string }
@@ -23,6 +26,39 @@ export function logRadio(e: Omit<RadioEntry, 'at'>) {
   if (log.length > MAX) log.length = MAX;
   save();
   bus.emit({ type: 'radio-log', source: e.channel });
+}
+
+/** What the operator has muted; feedback.ts reads it for every call. 'radio-mute' on the bus says when it changes. */
+export const radioMute = {
+  audio: persist.get<boolean>('radio:mute-audio', false),
+  popups: persist.get<boolean>('radio:mute-popups', false),
+};
+
+const ICON = {
+  audio: '<path d="M3 9.5v5h3.5L11 18.500V5.500L6.5 9.500Z"/><path class="rl-on" d="M14.5 9a4.2 4.2 0 0 1 0 6M17.3 6.300a8 8 0 0 1 0 11.4"/><path class="rl-off" d="M15 9.500l5 5m0-5l-5 5"/>',
+  popups: '<path d="M4 5h16v11H11l-4 3.500V16H4Z"/><path class="rl-on" d="M8 9h8M8 12h5"/><path class="rl-off" d="M9.5 8l5 5m0-5l-5 5"/>',
+};
+
+function muteKey(what: 'audio' | 'popups', label: string, about: string): HTMLElement {
+  const icon = el('span', { class: 'rl-mute-icon' });
+  icon.innerHTML = `<svg viewBox="0 0 24 24" aria-hidden="true">${ICON[what]}</svg>`;
+  const b = el('button', { class: 'rl-chip rl-mute', type: 'button' }, [icon, el('span', { class: 'rl-mute-label', textContent: label })]);
+  const paint = () => {
+    const off = radioMute[what];
+    b.classList.toggle('muted', off);
+    b.setAttribute('aria-pressed', String(off));
+    b.setAttribute('aria-label', `Mute radio ${label.toLowerCase()}`);
+    b.title = off ? `${about}: muted. Click to turn on` : `${about}: on. Click to mute; calls still reach this log`;
+  };
+  b.addEventListener('click', () => {
+    radioMute[what] = !radioMute[what];
+    persist.set(`radio:mute-${what}`, radioMute[what]);
+    if (radioMute[what]) sfx.toggleOff(); else sfx.toggleOn();
+    paint();
+    bus.emit({ type: 'radio-mute', source: what, value: radioMute[what] });
+  });
+  paint();
+  return b;
 }
 
 const CHANNELS: { id: RadioChannel | 'all'; label: string; title: string }[] = [
@@ -55,6 +91,10 @@ export function radioLogScreen(): HTMLElement {
   whoChip.addEventListener('click', () => { who = null; paint(); });
   const list = el('div', { class: 'rl-list' });
   const screen = el('div', { class: 'rl-screen' }, [el('div', { class: 'rl-status' }, [el('span', { class: 'rl-rx', textContent: '● RX' }), whoChip, count]), list]);
+  bar.append(el('div', { class: 'rl-mutes' }, [
+    muteKey('audio', 'AUDIO', 'Radio voices'),
+    muteKey('popups', 'NOTIFICATIONS', 'Radio calls popping up on screen'),
+  ]));
   const root = el('div', { class: 'radio-log fill-tile', dataset: { fit: 'width', fitWidth: '300' } }, [bar, screen]);
 
   function paint() {

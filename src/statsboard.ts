@@ -312,19 +312,32 @@ export function createStatsBoard(): HTMLElement {
       el('span', { class: 'st-hon-k', textContent: 'RIBBONS' }),
       ...([1, 2, 3] as const).map((q) => el('span', { className: `ribbon q${q}${q <= held ? '' : ' empty'}`, title: `${q * 25}% of the way to the next rank` })),
     ]);
-    const filed = service.commissions().filter((c) => c.rank <= r);
-    const seals = el('div', { class: 'st-commissions' }, filed.length
-      ? filed.map((c) => {
-        const seal = el('span', { class: 'cm-seal small' });
-        seal.innerHTML = insigniaSvg(c.rank);
-        return el('div', { class: 'st-comm', title: `Commissioned ${titleCase(RANKS[c.rank].title)}${c.shiftNo ? ` on watch Nº ${String(c.shiftNo).padStart(3, '0')}` : ''}${c.at ? ` · ${new Date(c.at).toLocaleDateString('en-GB', { day: 'numeric', month: 'short', year: 'numeric' })}` : ''}` }, [
-          seal,
-          el('span', { class: 'st-comm-t', textContent: titleCase(RANKS[c.rank].title) }),
-          el('span', { class: 'st-comm-d', textContent: c.at ? new Date(c.at).toLocaleDateString('en-GB', { day: 'numeric', month: 'short' }) : 'on record' }),
-        ]);
-      })
-      : [el('span', { class: 'st-comm-none', textContent: 'No commissions yet.' })]);
-    return el('div', { class: 'st-honours' }, [ribbons, el('span', { class: 'st-hon-k', textContent: 'COMMISSIONS' }), seals]);
+    // one place for every rank above Cadet: sealed once commissioned, an empty ring until then
+    const filed = new Map(service.commissions().filter((c) => c.rank <= r).map((c) => [c.rank, c]));
+    const places = RANKS.slice(1).map((k, n) => {
+      const rank = n + 1;
+      const c = filed.get(rank);
+      const name = titleCase(k.title);
+      const day = (o: Intl.DateTimeFormatOptions) => (c?.at ? new Date(c.at).toLocaleDateString('en-GB', o) : '');
+      const seal = el('span', { class: 'cm-seal small' });
+      seal.innerHTML = insigniaSvg(rank);
+      const title = c
+        ? `Commissioned ${name}${c.shiftNo ? ` on watch Nº ${String(c.shiftNo).padStart(3, '0')}` : ''}${c.at ? ` · ${day({ day: 'numeric', month: 'short', year: 'numeric' })}` : ''}`
+        : `${name}: ${k.xp.toLocaleString('en-US')} service points`;
+      return el('div', { class: `st-comm${c ? '' : ' open'}`, title }, [
+        seal,
+        el('span', { class: 'st-comm-t', textContent: name }),
+        el('span', { class: 'st-comm-d', textContent: c ? day({ day: 'numeric', month: 'short' }) || 'on record' : `${k.xp.toLocaleString('en-US')} pts` }),
+      ]);
+    });
+    return el('div', { class: 'st-honours' }, [
+      ribbons,
+      el('div', { class: 'st-comm-head' }, [
+        el('span', { class: 'st-hon-k', textContent: 'COMMISSIONS' }),
+        el('span', { class: 'st-comm-n', textContent: `${filed.size} of ${places.length}` }),
+      ]),
+      el('div', { class: 'st-commissions' }, places),
+    ]);
   }
 
   /** Bar chart, inked on the page: service points for each of the last shifts, oldest on the left. */

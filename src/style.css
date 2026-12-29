@@ -3734,16 +3734,25 @@ body {
 .st-xp-fill { display: block; height: 100%; background: repeating-linear-gradient(-45deg, rgba(35, 64, 122, 0.85) 0 3px, rgba(35, 64, 122, 0.55) 3px 6px); }
 .st-xp-note { grid-column: 1 / -1; font-family: 'IM Fell English', Georgia, serif; font-style: italic; font-size: 12px; color: var(--ink-soft); }
 /* ribbons and filed commissions, under the rank */
-.st-honours { display: grid; grid-template-columns: auto 1fr; align-items: center; gap: 6px 12px; }
+.st-honours { display: flex; flex-direction: column; gap: 8px; }
 .st-hon-k { font-family: var(--type); font-size: 9px; letter-spacing: 1px; color: var(--ink-soft); }
-.st-ribbons { grid-column: 1 / -1; display: flex; align-items: center; gap: 6px; }
+.st-ribbons { display: flex; align-items: center; gap: 6px; }
 .st-ribbons .st-hon-k { margin-right: 6px; }
-.st-commissions { display: flex; flex-wrap: wrap; gap: 8px 14px; }
-.st-comm { display: grid; grid-template-columns: auto auto; grid-template-rows: auto auto; column-gap: 6px; align-items: center; }
-.st-comm .cm-seal { grid-row: 1 / 3; }
-.st-comm-t { font-family: var(--hand); font-size: 18px; line-height: 1; color: var(--ink-blue); }
-.st-comm-d { font-family: var(--type); font-size: 9px; color: var(--ink-soft); }
-.st-comm-none { font-family: var(--hand); font-size: 17px; color: var(--ink-soft); }
+/* the commissions: a ruled heading, then two even rows of seals, each centred over its name */
+.st-comm-head { display: flex; align-items: center; gap: 8px; }
+.st-comm-head::before { content: ''; order: 1; flex: 1; height: 1px; background: rgba(43, 29, 18, 0.3); }
+.st-comm-n { order: 2; font-family: 'IM Fell English', Georgia, serif; font-style: italic; font-size: 12px; color: var(--ink-soft); }
+.st-commissions { display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 10px 4px; }
+.st-comm { display: flex; flex-direction: column; align-items: center; min-width: 0; text-align: center; white-space: nowrap; }
+.st-comm .cm-seal.small { width: 34px; height: 34px; margin-bottom: 5px; }
+.st-comm .cm-seal.small svg { width: 21px; height: 21px; }
+.st-comm-t { font-family: var(--hand); font-size: 17px; line-height: 1; color: var(--ink-blue); }
+.st-comm-d { margin-top: 4px; font-family: var(--type); font-size: 9px; line-height: 1.2; color: var(--ink-soft); }
+/* not earned yet: a pencilled ring where the seal will go */
+.st-comm.open .cm-seal.small { background: none; box-shadow: none; outline: 1.5px dashed rgba(43, 29, 18, 0.4); outline-offset: -1px; }
+.st-comm.open .cm-seal svg { stroke: rgba(43, 29, 18, 0.35); }
+.st-comm.open .cm-seal svg .ins-star { fill: rgba(43, 29, 18, 0.35); }
+.st-comm.open :is(.st-comm-t, .st-comm-d) { color: var(--ink-soft); opacity: 0.7; }
 
 /* pay chart: hatched ink bars on the ruled page */
 .st-chart { padding: 8px 10px 6px; border: 1.5px solid rgba(43, 29, 18, 0.45); border-radius: 3px; background: rgba(255, 250, 230, 0.28); box-shadow: inset 0 0 12px rgba(120, 80, 30, 0.12); }
@@ -6827,6 +6836,19 @@ body:not(.cabin-dark) .crew-ghost.working { display: none; }
 .ws-voyage[data-mode='port'] .wsv-ship { display: none; }
 @keyframes wsv-pulse { 50% { opacity: 0.45; } }
 .wsv-info { margin-top: 3px; font-size: 8px; letter-spacing: 1.5px; color: rgba(var(--vg), 0.75); text-align: center; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+/* far off level (horizon.ts): the warning covers the whole box, at the box's own height, pulsing with the alarm */
+.watch-screen[data-horizon] .ws-voyage { --vg: 255, 106, 74; position: relative; opacity: 1; border-color: rgb(var(--vg)); }
+.watch-screen[data-horizon] .wsv-route { visibility: hidden; margin-bottom: calc(3px + 8px * 1.2); }
+.watch-screen[data-horizon] .wsv-info::before { content: ''; position: absolute; inset: 0; z-index: -1; background: rgb(var(--vg)); }
+.watch-screen[data-horizon] .wsv-info {
+  position: absolute; inset: 0; z-index: 0; margin: 0; display: grid; place-items: center;
+  color: #1a0502; border-radius: 2px; font-size: 13px; font-weight: 700; letter-spacing: 0.5px; text-shadow: none;
+}
+.watch-screen[data-layout='wide'][data-horizon] .wsv-info { font-size: 18px; letter-spacing: 3px; }
+.watch-screen[data-horizon] .wsv-info::before { animation: ws-horizon 1.6s ease-in-out infinite; }
+.watch-screen[data-horizon='strain'] .wsv-info::before { animation-duration: 0.8s; }
+@keyframes ws-horizon { 50% { opacity: 0.65; } }
+@media (prefers-reduced-motion: reduce) { .watch-screen[data-horizon] .wsv-info::before { animation: none; } }
 .watch-screen[data-layout='wide'] .ws-voyage { grid-area: voyage; margin: 3px 0 0; padding: 3px 7px 2px; }
 
 /* CREW tab: who takes the watch next */
@@ -6913,6 +6935,16 @@ body:not(.cabin-dark) .crew-ghost.working { display: none; }
 .radio-log .rl-screen { flex: 1 1 0; min-height: 0; }
 .radio-log .rl-list { flex: 1 1 0; height: auto; min-height: 0; overflow-y: auto; overscroll-behavior: contain; }
 .rl-text { font-size: 11px; }
+/* the two mute keys, at the end of the channel row: a green icon while on, red and crossed out while muted */
+.rl-mutes { display: flex; gap: 4px; margin-left: auto; }
+.rl-mute { gap: 4px; padding: 2px 6px 1px; letter-spacing: 0.5px; white-space: nowrap; }
+.rl-mute-icon { display: inline-flex; color: rgb(var(--rl)); }
+.rl-mute-icon svg { width: 13px; height: 13px; fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
+.rl-mute .rl-off, .rl-mute.muted .rl-on { display: none; }
+.rl-mute.muted .rl-off { display: inline; }
+.rl-mute.muted { transform: translateY(2px); background: linear-gradient(180deg, #2a2524, #3b302e); box-shadow: inset 0 1px 3px rgba(0, 0, 0, 0.6); }
+.rl-mute.muted .rl-mute-icon { color: #ff7a5c; }
+.rl-mute.muted .rl-mute-label { color: #ff9a80; text-decoration: line-through; }
 .rl-meta { font-size: 8.5px; }
 
 /* manual I-7: a stained panel, as a photograph in the book */

@@ -3,7 +3,8 @@
  * console right now, how long their watch has left, what they are working on,
  * the ship's STATUS messages (every fault procedure is read off them), and
  * how far the ship is from her destination. On your shift it shows you and
- * the shift clock. (Who is next on watch is on the CREW tab.)
+ * the shift clock. (Who is next on watch is on the CREW tab.) While the ship
+ * is far off level the voyage readout turns into a red HORIZON warning.
  *
  * It runs off the emergency bus, so it stays lit while the cabin is dark
  * (which is exactly when the crew has the watch).
@@ -77,6 +78,15 @@ export function crewWatchScreen(): HTMLElement {
     paintStatus();
   });
 
+  // far off level: the voyage box says so instead of the ETA, so nothing moves and STATUS stays readable
+  let horizon: '' | 'far' | 'strain' = '';
+  bus.on((e) => {
+    if (e.type !== 'horizon-alert') return;
+    horizon = e.value as typeof horizon;
+    if (horizon) screen.dataset.horizon = horizon; else delete screen.dataset.horizon;
+    paint();
+  });
+
   function paint() {
     paintStatus();
     const onShift = isShiftRunning();
@@ -140,6 +150,7 @@ export function crewWatchScreen(): HTMLElement {
       const pct = `${Math.round(f * 100)}%`;
       set(vInfo, left < 0.02 ? `${pct} · ARRIVING` : `${pct} · ETA ${mmss(etaMs(left, onShift))} · ${onShift ? 'FULL SPEED' : 'CREW PACE'}`);
     }
+    if (horizon) set(vInfo, horizon === 'strain' ? '⚠ HORIZON CRITICAL' : '⚠ HORIZON OFF LEVEL');
     screen.dataset.state = state;
   }
   paint();
