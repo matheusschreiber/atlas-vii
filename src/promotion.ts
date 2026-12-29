@@ -21,7 +21,7 @@ export const CAPTAIN = 'CAPT. A. MAREN';
 
 const CAPTAIN_LINES: Record<number, string> = {
   1: 'Operator. You have kept my ship in one piece long enough. You are an Operator now: your commission is on your desk.',
-  2: 'Good work at that console. Senior Operator, effective now. Sign for it and file it.',
+  2: 'Good work at that console. Technician, effective now. Sign for it and file it.',
   3: 'Engineer. The crew trusts your hands on that panel, and so do I. Your papers are on the desk.',
   4: 'Chief. Not many make it this far on the ATLAS-VII. The commission is yours: wear it well.',
   5: 'Bosun. You know every bolt on this ship, and which ones lie. Your papers are on the desk.',

@@ -25,7 +25,7 @@ export interface Rank {
 export const RANKS: Rank[] = [
   { title: 'CADET', xp: 0, unlocks: ['sawtooth'], pay: 1, bounty: 0 },
   { title: 'OPERATOR', xp: 800, unlocks: ['flatline'], pay: 1.1, bounty: 150 },
-  { title: 'SENIOR OPERATOR', xp: 2200, unlocks: ['drift'], pay: 1.25, bounty: 300 },
+  { title: 'TECHNICIAN', xp: 2200, unlocks: ['drift'], pay: 1.25, bounty: 300 },
   { title: 'ENGINEER', xp: 4500, unlocks: ['spikes'], pay: 1.4, bounty: 500 },
   { title: 'CHIEF', xp: 8000, unlocks: ['carrier'], pay: 1.6, bounty: 800 },
   // from here on each step is about half as far again
@@ -54,7 +54,7 @@ export const ribbonsBetween = (from: number, to: number) => RIBBONS.filter((b) =
 /** Ribbons held on the way to the next rank (0–3). */
 export const ribbonsInBand = (xp: number) => { const r = rankIndex(xp); return RIBBONS.filter((b) => b.rank === r && b.xp <= xp).length; };
 
-/** "SENIOR OPERATOR" → "Senior Operator", for handwritten notes. */
+/** "TECHNICIAN" → "Technician", for handwritten notes. */
 export const titleCase = (s: string) => s.toLowerCase().replace(/\b\p{L}/gu, (c) => c.toUpperCase());
 
 /** Index into RANKS for a points total. */
