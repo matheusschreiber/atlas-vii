@@ -1,5 +1,5 @@
 /**
- * Repair job: BOLT-DOWN. A patch plate sits over a hull breach, held by eight
+ * Repair job for the FLIGHT DECK: BOLT-DOWN. A thruster mount has shaken loose, held by eight
  * loose bolts stamped with a star sequence. Tighten them in that order: hold
  * the mouse on a bolt and the wrench ratchets, faster the longer you hold.
  * Let go inside the bolt's green torque band to lock it (dead centre is best).
@@ -9,7 +9,7 @@
  */
 import { sfx } from './sfx';
 import {
-  H, MAX_RESTORE, clamp, drawSparks, plateLabel, rand, rivet, spawnSpark, stencil, stepSparks,
+  H, MAX_RESTORE, clamp, drawSparks, rand, rivet, spawnSpark, stencil, stepSparks,
   type Job, type JobCtx, type Pt, type Spark,
 } from './repair-common';
 
@@ -21,7 +21,11 @@ const WARP_PENALTY = 0.08;               // seal quality lost per out-of-order b
 const CX = 210, CY = H / 2;              // patch centre
 const GX = 478, GY = H / 2, GR = 84;     // torque gauge
 
+const SWING = 0.42;                      // rad either side of rest the wrench swings
+const PULL = 0.68;                       // share of a stroke that turns the bolt; the rest is the ratchet going back
+
 interface Bolt extends Pt {
+  turn: number;           // how far round the head has been turned, rad
   order: number;          // 1-based place in the sequence
   target: number;         // centre of its torque band
   torque: number;
@@ -33,7 +37,7 @@ interface Bolt extends Pt {
 export function boltJob(ctx: JobCtx): Job {
   const bolts: Bolt[] = Array.from({ length: N }, (_, i) => {
     const a = -Math.PI / 2 + (i / N) * Math.PI * 2;
-    return { x: CX + Math.cos(a) * 98, y: CY + Math.sin(a) * 66, order: 0, target: rand(52, 82), torque: 0, state: 'loose', q: 0, flash: 0 };
+    return { x: CX + Math.cos(a) * 98, y: CY + Math.sin(a) * 66, order: 0, turn: rand(0, 1), target: rand(52, 82), torque: 0, state: 'loose', q: 0, flash: 0 };
   });
   STAR.forEach((pos, k) => { bolts[pos].order = k + 1; });
   // the breach under the patch
@@ -46,7 +50,11 @@ export function boltJob(ctx: JobCtx): Job {
   let held: Bolt | null = null;
   let holdT = 0;
   let wobble = 1;
-  let ratchet = 0;
+  // the wrench: it hangs from the cursor and drops onto the bolt you hold
+  const wrench = { x: CX, y: CY, ang: 0, show: 0 };
+  let stroke = 0;                // 0 … 1 through one swing
+  let needle = 0;                // what the gauge shows, following the torque
+  let band = 66;                 // where its green band is, sliding over to the next bolt's
   let warps = 0;
   let warpTilt = 0;
   let last: Bolt | null = null;  // the bolt the gauge is showing
@@ -55,6 +63,8 @@ export function boltJob(ctx: JobCtx): Job {
   const sparks: Spark[] = [];
 
   const active = () => bolts.find((b) => b.order === next) ?? null;
+  /** The bolt the gauge reads: the one in the wrench, else the one that is due, else the last one. */
+  const onGauge = () => held ?? active() ?? last;
   const lo = (b: Bolt) => b.target - HB;
   const hi = (b: Bolt) => b.target + HB;
   const settled = () => bolts.filter((b) => b.state !== 'loose');
@@ -63,6 +73,9 @@ export function boltJob(ctx: JobCtx): Job {
     if (!s.length) return 0;
     return clamp(s.reduce((a, b) => a + b.q, 0) / s.length - warps * WARP_PENALTY, 0, 1);
   };
+
+  /** Where the wrench is in its swing, −1 … 1: a steady pull, then a quick, soft return. */
+  const swingAt = (k: number) => (k < PULL ? -Math.cos((k / PULL) * Math.PI) : Math.cos(((k - PULL) / (1 - PULL)) * Math.PI));
 
   const say = (text: string) => { note = text; noteT = 1.4; };
 
@@ -89,25 +102,25 @@ export function boltJob(ctx: JobCtx): Job {
       job.done = true;
       const q = quality();
       const stripped = bolts.filter((b) => b.state === 'stripped').length;
-      const v = q >= 0.9 ? 'TIGHT SEAL' : q >= 0.7 ? 'GOOD SEAL' : q >= 0.45 ? 'LEAKY SEAL' : 'BOTCHED PATCH';
+      const v = q >= 0.9 ? 'TIGHT SEAL' : q >= 0.7 ? 'GOOD SEAL' : q >= 0.45 ? 'LEAKY SEAL' : 'BOTCHED MOUNT';
       ctx.finish(q, v, `SEAL ${Math.round(q * 100)}%${stripped ? ` · ${stripped} STRIPPED` : ''}${warps ? ` · ${warps} WARP${warps > 1 ? 'S' : ''}` : ''}`);
     }
   };
 
   const job: Job = {
     title: 'BOLT-DOWN',
-    label: plateLabel(),
-    partName: 'patch kit',
+    label: `THRUSTER MOUNT ${Math.floor(rand(1, 9))}`,
+    partName: 'bolt set',
     cost: 12,
-    cursor: 'pointer',
+    cursor: 'none',
     paid: false,
     started: false,
     done: false,
     tips: [
-      'Tighten the bolts in the stamped order, 1 to 8. Out of order warps the patch.',
+      'Tighten the bolts in the stamped order, 1 to 8. Out of order warps the mount.',
       'Hold on a bolt to ratchet it. Let go inside the green band on the gauge.',
       'Past the band the thread strips. Short of it, pull again, but each pull kicks.',
-      `A perfect seal restores ${MAX_RESTORE}% of the hull, ${MAX_RESTORE * 3}% of a crew station.`,
+      `A perfect seal restores ${MAX_RESTORE * 3}% of the flight deck.`,
     ],
 
     update(dt, _now, inp) {
@@ -127,6 +140,7 @@ export function boltJob(ctx: JobCtx): Job {
             job.started = true;
             held = b; last = b;
             holdT = 0;
+            stroke = 0.12;
             // breaking the bolt free: the first pull bites, later pulls kick harder
             b.torque += b.torque > 0 ? rand(4, 9) : rand(1, 3);
             sfx.clunk();
@@ -145,11 +159,29 @@ export function boltJob(ctx: JobCtx): Job {
           holdT += dt;
           wobble += (rand(0.6, 1.5) - wobble) * Math.min(1, dt * 6);
           b.torque += (10 + 55 * Math.pow(holdT, 1.4)) * wobble * dt;
-          ratchet += (10 + 55 * Math.pow(holdT, 1.4)) * dt;
-          if (ratchet > 6) { ratchet = 0; sfx.tick(); }
+          // pull, then click back for the next bite: the head turns only with the pull
+          const was = stroke;
+          stroke += dt * Math.min(2.6, 1.5 + holdT * 0.6);
+          b.turn += SWING * (swingAt(Math.min(stroke, PULL)) - swingAt(Math.min(was, PULL)));
+          if (was < PULL && stroke >= PULL) sfx.tick();
+          if (stroke >= 1) stroke -= 1;
           if (b.torque > hi(b)) strip(b);
         }
       }
+      const to = held ?? cur;
+      if (to && !job.done) {
+        const k = 1 - Math.exp(-dt * (held ? 28 : 22));
+        if (wrench.show < 0.05) { wrench.x = to.x; wrench.y = to.y; }
+        wrench.x += (to.x - wrench.x) * k; wrench.y += (to.y - wrench.y) * k;
+        // the handle points away from the middle of the mount, clear of the other bolts
+        const want = Math.atan2(to.y - CY, to.x - CX) + (held ? SWING * swingAt(stroke) : 0);
+        const off = Math.atan2(Math.sin(want - wrench.ang), Math.cos(want - wrench.ang));
+        wrench.ang += off * (1 - Math.exp(-dt * (held ? 30 : 9)));
+      }
+      wrench.show += ((to && !job.done ? 1 : 0) - wrench.show) * (1 - Math.exp(-dt * 14));
+      const dial = onGauge();
+      needle += ((dial?.torque ?? 0) - needle) * (1 - Math.exp(-dt * (held ? 30 : 8)));
+      if (dial) band += (dial.target - band) * (1 - Math.exp(-dt * 10));
       for (const b of bolts) b.flash = Math.max(0, b.flash - dt * 2);
       noteT = Math.max(0, noteT - dt);
       stepSparks(sparks, dt);
@@ -171,16 +203,19 @@ export function boltJob(ctx: JobCtx): Job {
       g.shadowColor = 'rgba(0,0,0,0.6)';
       g.shadowBlur = 6 + 14 * lift;
       g.shadowOffsetX = 2 + 6 * lift; g.shadowOffsetY = 3 + 8 * lift;
-      const pg = g.createLinearGradient(-125, -88, 125, 88);
+      const pg = g.createLinearGradient(-140, -100, 140, 100);
       pg.addColorStop(0, '#8b9396'); pg.addColorStop(0.5, '#6e7679'); pg.addColorStop(1, '#565d60');
       g.fillStyle = pg;
-      g.beginPath(); g.roundRect(-125, -88, 250, 176, 14); g.fill();
+      g.beginPath(); g.roundRect(-140, -100, 280, 200, 16); g.fill();
       g.shadowColor = 'transparent';
       g.strokeStyle = 'rgba(255,255,255,0.25)'; g.lineWidth = 1;
-      g.beginPath(); g.roundRect(-122, -85, 244, 170, 12); g.stroke();
+      g.beginPath(); g.roundRect(-136.5, -96.5, 273, 193, 13); g.stroke();
       g.fillStyle = 'rgba(30,24,16,0.35)';
       g.font = '600 11px "Special Elite", monospace';
-      g.fillText('PATCH · TORQUE IN SEQUENCE', -88, 6);
+      g.textAlign = 'center';
+      g.fillText('THRUSTER MOUNT', 0, -3);
+      g.fillText('TIGHTEN IN ORDER', 0, 13);
+      g.textAlign = 'start';
       g.restore();
 
       // bolts
@@ -196,7 +231,7 @@ export function boltJob(ctx: JobCtx): Job {
         rivet(g, b.x, b.y, 12);
         g.save();
         g.translate(b.x, b.y);
-        g.rotate(b.torque * 0.11);
+        g.rotate(b.turn);
         g.fillStyle = b.state === 'stripped' ? '#3c3634' : '#a4abae';
         g.strokeStyle = '#2a2f31'; g.lineWidth = 1.2;
         g.beginPath();
@@ -224,49 +259,8 @@ export function boltJob(ctx: JobCtx): Job {
       }
       g.textAlign = 'start'; g.textBaseline = 'alphabetic';
 
-      // the wrench on the held bolt, swinging with each ratchet stroke
-      if (held) {
-        const out = Math.atan2(held.y - CY, held.x - CX);
-        const swing = ((held.torque * 0.09) % 0.5) - 0.25;
-        g.save();
-        g.translate(held.x, held.y);
-        g.rotate(out + swing);
-        g.shadowColor = 'rgba(0,0,0,0.6)'; g.shadowBlur = 6; g.shadowOffsetY = 3;
-        const wg = g.createLinearGradient(0, -6, 0, 6);
-        wg.addColorStop(0, '#d9dee0'); wg.addColorStop(0.5, '#9aa2a5'); wg.addColorStop(1, '#5e6669');
-        g.fillStyle = wg;
-        g.beginPath(); g.roundRect(8, -5, 78, 10, 4); g.fill();
-        g.beginPath(); g.arc(0, 0, 13, 0, Math.PI * 2); g.arc(0, 0, 8, 0, Math.PI * 2, true); g.fill();
-        g.restore();
-      }
-
-      // torque gauge
-      const shown = held ?? (due && due.torque > 0 ? due : last) ?? due;
-      const ang = (v: number) => Math.PI * 0.75 + (clamp(v, 0, 100) / 100) * Math.PI * 1.5;
-      g.fillStyle = '#121617';
-      g.beginPath(); g.arc(GX, GY, GR, 0, Math.PI * 2); g.fill();
-      g.strokeStyle = '#7b8386'; g.lineWidth = 4; g.stroke();
-      if (shown && shown.state === 'loose') {
-        g.strokeStyle = 'rgba(85,224,154,0.85)'; g.lineWidth = 10;
-        g.beginPath(); g.arc(GX, GY, GR - 14, ang(lo(shown)), ang(hi(shown))); g.stroke();
-        g.strokeStyle = 'rgba(224,83,58,0.7)';
-        g.beginPath(); g.arc(GX, GY, GR - 14, ang(hi(shown)), ang(100)); g.stroke();
-      }
-      g.strokeStyle = '#c9cfd0'; g.lineWidth = 1.2;
-      g.fillStyle = '#9fb0a8'; g.font = '9px "Special Elite", monospace'; g.textAlign = 'center'; g.textBaseline = 'middle';
-      for (let v = 0; v <= 100; v += 10) {
-        const a = ang(v), r0 = GR - 6, r1 = v % 50 ? GR - 12 : GR - 18;
-        g.beginPath(); g.moveTo(GX + Math.cos(a) * r0, GY + Math.sin(a) * r0); g.lineTo(GX + Math.cos(a) * r1, GY + Math.sin(a) * r1); g.stroke();
-        if (v % 20 === 0) g.fillText(String(v), GX + Math.cos(a) * (GR - 28), GY + Math.sin(a) * (GR - 28));
-      }
-      g.fillText('TORQUE', GX, GY + 30);
-      g.fillStyle = '#f0c27a'; g.font = '14px "Special Elite", monospace';
-      g.fillText(shown ? `B${shown.order} · ${shown.torque.toFixed(0)}` : '—', GX, GY + 48);
-      const na = ang(shown?.torque ?? 0);
-      g.strokeStyle = '#ff6a3a'; g.lineWidth = 2.5;
-      g.beginPath(); g.moveTo(GX, GY); g.lineTo(GX + Math.cos(na) * (GR - 10), GY + Math.sin(na) * (GR - 10)); g.stroke();
-      rivet(g, GX, GY, 5);
-      g.textAlign = 'start'; g.textBaseline = 'alphabetic';
+      drawGauge(g, needle, band, onGauge(), now);
+      if (wrench.show > 0.02) drawWrench(g, wrench, Boolean(held));
 
       drawSparks(g, sparks);
 
@@ -300,4 +294,112 @@ export function boltJob(ctx: JobCtx): Job {
     },
   };
   return job;
+}
+
+/** A chromed ratchet: a ring head you can see the bolt through, a tapered shaft and a knurled grip. */
+function drawWrench(g: CanvasRenderingContext2D, w: { x: number; y: number; ang: number; show: number }, on: boolean) {
+  g.save();
+  g.globalAlpha = w.show;
+  g.translate(w.x, w.y);
+  g.rotate(w.ang);
+  // lifted off the plate it throws a longer shadow
+  g.shadowColor = 'rgba(0,0,0,0.5)'; g.shadowBlur = on ? 5 : 11; g.shadowOffsetX = on ? 2 : 5; g.shadowOffsetY = on ? 3 : 9;
+  const steel = g.createLinearGradient(0, -8, 0, 8);
+  steel.addColorStop(0, '#f2f5f5'); steel.addColorStop(0.35, '#b9c1c3'); steel.addColorStop(0.55, '#7e888b'); steel.addColorStop(1, '#4d565a');
+  g.fillStyle = steel;
+  // head, neck and shaft are one piece, with the ring cut out of it
+  g.beginPath();
+  g.moveTo(11, -11.5);
+  g.bezierCurveTo(19, -8, 24, -4.5, 34, -4);
+  g.lineTo(62, -4); g.lineTo(62, 4); g.lineTo(34, 4);
+  g.bezierCurveTo(24, 4.5, 19, 8, 11, 11.5);
+  g.arc(0, 0, 16, Math.atan2(11.5, 11), Math.atan2(-11.5, 11) + Math.PI * 2);
+  g.closePath();
+  g.moveTo(10.5, 0); g.arc(0, 0, 10.5, 0, Math.PI * 2, true);
+  g.fill('evenodd');
+  g.shadowColor = 'transparent';
+  g.strokeStyle = 'rgba(20,25,27,0.75)'; g.lineWidth = 1; g.stroke();
+  // the ratchet's teeth inside the ring
+  g.strokeStyle = 'rgba(25,30,32,0.8)'; g.lineWidth = 1.6; g.setLineDash([1.6, 2.6]);
+  g.beginPath(); g.arc(0, 0, 11.3, 0, Math.PI * 2); g.stroke(); g.setLineDash([]);
+  g.strokeStyle = 'rgba(255,255,255,0.55)'; g.lineWidth = 1;
+  g.beginPath(); g.arc(0, 0, 14.3, Math.PI * 1.05, Math.PI * 1.75); g.stroke();
+  g.beginPath(); g.moveTo(32, -2.4); g.lineTo(60, -2.4); g.stroke();
+  // the grip
+  const grip = g.createLinearGradient(0, -7, 0, 7);
+  grip.addColorStop(0, '#56423a'); grip.addColorStop(0.3, '#c2452c'); grip.addColorStop(0.6, '#96301d'); grip.addColorStop(1, '#48150c');
+  g.fillStyle = grip; g.strokeStyle = 'rgba(20,8,5,0.8)';
+  g.beginPath(); g.roundRect(58, -6.5, 42, 13, 5); g.fill(); g.stroke();
+  g.strokeStyle = 'rgba(30,8,4,0.55)'; g.lineWidth = 1.2;
+  for (let x = 66; x <= 90; x += 4) { g.beginPath(); g.moveTo(x, -5); g.lineTo(x, 5); g.stroke(); }
+  g.fillStyle = steel; g.beginPath(); g.roundRect(56, -7, 4.5, 14, 1.5); g.fill();
+  g.restore();
+}
+
+/** The torque gauge: a cream dial like the ones on the console, with the bolt's green band painted on. */
+function drawGauge(g: CanvasRenderingContext2D, value: number, band: number, bolt: Bolt | null, now: number) {
+  const ang = (v: number) => Math.PI * 0.75 + (clamp(v, 0, 100) / 100) * Math.PI * 1.5;
+  const at = (v: number, r: number): [number, number] => [Math.cos(ang(v)) * r, Math.sin(ang(v)) * r];
+  const disc = (r: number, fill: string | CanvasGradient) => { g.fillStyle = fill; g.beginPath(); g.arc(0, 0, r, 0, Math.PI * 2); g.fill(); };
+  const ring = (from: number, to: number, r: number, w: number, c: string) => { g.strokeStyle = c; g.lineWidth = w; g.beginPath(); g.arc(0, 0, r, ang(from), ang(to)); g.stroke(); };
+  g.save();
+  g.translate(GX, GY);
+  // the case: a dark flange and a polished bezel
+  g.shadowColor = 'rgba(0,0,0,0.6)'; g.shadowBlur = 14; g.shadowOffsetY = 5;
+  disc(GR + 6, '#1b2123');
+  g.shadowColor = 'transparent';
+  const bezel = g.createLinearGradient(-GR, -GR, GR, GR);
+  bezel.addColorStop(0, '#e4e8e8'); bezel.addColorStop(0.35, '#8d9699'); bezel.addColorStop(0.65, '#454d50'); bezel.addColorStop(1, '#a5adaf');
+  disc(GR + 3, bezel);
+  disc(GR - 4, '#15191a');
+  const face = g.createRadialGradient(-14, -22, 6, 0, 0, GR);
+  face.addColorStop(0, '#efe8cf'); face.addColorStop(0.7, '#d8cfb2'); face.addColorStop(1, '#a59c81');
+  disc(GR - 6, face);
+
+  // the scale: one thin track, green where the bolt wants to be, red past it
+  const R = GR - 14, loose = bolt?.state === 'loose', inBand = loose && Math.abs(value - band) <= HB;
+  ring(0, 100, R, 7, 'rgba(60,50,35,0.16)');
+  if (loose) {
+    ring(band + HB, 100, R, 7, '#c4442e');
+    ring(band - HB, band + HB, R, 9, '#2c9a5e');
+    // let go now: the band lights up
+    if (inBand) ring(band - HB, band + HB, R, 6, `rgba(150,255,190,${0.75 + 0.25 * Math.sin(now / 80)})`);
+  }
+  g.strokeStyle = '#2b241a';
+  for (let v = 0; v <= 100; v += 5) {
+    const big = v % 20 === 0;
+    g.lineWidth = big ? 2 : 1;
+    g.beginPath(); g.moveTo(...at(v, R - 5)); g.lineTo(...at(v, R - (big ? 13 : v % 10 ? 8 : 10))); g.stroke();
+  }
+  g.fillStyle = '#2b241a'; g.textAlign = 'center'; g.textBaseline = 'middle';
+  g.font = '600 10px "Special Elite", monospace';
+  for (let v = 0; v <= 100; v += 20) { const [x, y] = at(v, R - 22); g.fillText(String(v), x, y + 1); }
+  g.font = '8px "Special Elite", monospace'; g.fillStyle = 'rgba(43,36,26,0.75)';
+  g.fillText('TORQUE', 0, -22);
+
+  // which bolt, and its torque, in a little window
+  g.fillStyle = '#12181a'; g.strokeStyle = '#6d6650'; g.lineWidth = 1;
+  g.beginPath(); g.roundRect(-25, 34, 50, 19, 3); g.fill(); g.stroke();
+  g.fillStyle = inBand ? '#7fffb4' : '#ffc46a'; g.font = '600 12px "Special Elite", monospace';
+  g.fillText(value.toFixed(0), 0, 45);
+  g.fillStyle = 'rgba(43,36,26,0.85)'; g.font = '8.5px "Special Elite", monospace';
+  g.fillText(bolt ? `BOLT ${bolt.order}` : '', 0, 63);
+
+  // the needle, with a counterweight and its shadow on the dial
+  const pointer = (c: string, dx: number, dy: number) => {
+    g.save(); g.translate(dx, dy); g.rotate(ang(value));
+    g.fillStyle = c;
+    g.beginPath(); g.moveTo(R - 3, 0); g.lineTo(0, 3.2); g.lineTo(-15, 4.2); g.lineTo(-15, -4.2); g.lineTo(0, -3.2); g.closePath(); g.fill();
+    g.restore();
+  };
+  pointer('rgba(30,20,8,0.28)', 2, 4);
+  pointer('#b8321c', 0, 0);
+  const hub = g.createRadialGradient(-2, -3, 1, 0, 0, 8);
+  hub.addColorStop(0, '#8b9497'); hub.addColorStop(1, '#1c2224');
+  disc(7.5, hub);
+  // glass
+  const glass = g.createLinearGradient(0, -GR, 0, 4);
+  glass.addColorStop(0, 'rgba(255,255,255,0.34)'); glass.addColorStop(1, 'rgba(255,255,255,0)');
+  g.fillStyle = glass; g.beginPath(); g.ellipse(0, -GR * 0.42, GR * 0.72, GR * 0.44, 0, 0, Math.PI * 2); g.fill();
+  g.restore();
 }

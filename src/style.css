@@ -3634,15 +3634,30 @@ body {
 }
 /* the manual and the left drawers open on the other edge: no need to tuck */
 .side-drawer.right.tucked .side-handle { translate: none; pointer-events: auto; }
-.rp-tray { gap: 10px; font-family: var(--font-mono); }
-.rp-bar { display: flex; justify-content: space-between; align-items: baseline; font-size: 10px; letter-spacing: 2px; color: #9fb0a8; }
-.rp-job { color: #f0c27a; }
-.rp-hull { color: var(--tube-amber); text-shadow: 0 0 6px rgba(255, 143, 31, 0.45); }
-.rp-stage { position: relative; border: 1px solid #050707; border-radius: 4px; overflow: hidden; box-shadow: inset 0 0 0 1px rgba(255, 255, 255, 0.08), 0 4px 14px rgba(0, 0, 0, 0.6); }
+.rp-tray { gap: 11px; font-family: var(--font-mono); scrollbar-width: thin; scrollbar-color: #5b6769 #12181a; }
+/* the bench: one steel frame round the plate, its title strip and its instruments */
+.rp-bench {
+  flex: none; display: flex; flex-direction: column; border: 1px solid #050707; border-radius: 7px; padding: 0 10px 10px;
+  background: linear-gradient(180deg, #3d484b, #262f32 34px, #1b2224);
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.22), 0 8px 20px rgba(0, 0, 0, 0.45);
+}
+.rp-bar { display: flex; justify-content: space-between; align-items: center; gap: 12px; min-height: 36px; }
+.rp-bar-job { display: flex; align-items: baseline; gap: 10px; min-width: 0; }
+.rp-job { font-size: 14px; font-weight: 700; letter-spacing: 2.5px; color: #f3ead2; text-shadow: 0 1px 0 #000; white-space: nowrap; }
+.rp-plate-name { font-size: 10px; letter-spacing: 1.5px; color: #93a19a; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.rp-hull { font-size: 11px; letter-spacing: 1.5px; color: var(--tube-amber); text-shadow: 0 0 6px rgba(255, 143, 31, 0.45); white-space: nowrap; }
+.rp-stage { position: relative; border: 2px solid #07090a; border-radius: 5px; overflow: hidden; box-shadow: 0 1px 0 rgba(255, 255, 255, 0.16); }
+.rp-stage::after { content: ''; position: absolute; inset: 0; border-radius: 3px; pointer-events: none; box-shadow: inset 0 3px 10px rgba(0, 0, 0, 0.65), inset 0 0 40px rgba(0, 0, 0, 0.35); }
 .rp-canvas { display: block; width: 100%; aspect-ratio: 600 / 340; cursor: none; touch-action: none; background: #3a4043; }
-.rp-msg, .rp-lock { position: absolute; inset: 0; display: none; place-items: center; text-align: center; background: rgba(8, 10, 11, 0.62); color: #f0c27a; font-size: 12px; letter-spacing: 3px; pointer-events: none; }
+.rp-msg, .rp-lock { position: absolute; inset: 0; z-index: 1; display: none; place-items: center; padding: 20px; background: rgba(8, 11, 12, 0.6); pointer-events: none; }
 .rp-msg.show { display: grid; }
-.rp-locked .rp-lock { display: grid; pointer-events: auto; color: #f0846c; }
+.rp-locked .rp-lock { display: grid; pointer-events: auto; }
+/* a small steel plate hung over the work: why it is not on */
+.rp-tag {
+  padding: 11px 20px; border: 1px solid #050707; border-radius: 4px; text-align: center; font-size: 12px; line-height: 1.5; letter-spacing: 2px; color: #ffd98a;
+  background: linear-gradient(180deg, #333d40, #1c2325); box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.2), 0 8px 20px rgba(0, 0, 0, 0.6);
+}
+.rp-lock .rp-tag { color: #ff9a80; }
 .rp-stamp {
   position: absolute; left: 50%; top: 50%;
   display: none; flex-direction: column; align-items: center; gap: 4px;
@@ -3656,23 +3671,44 @@ body {
 .rp-stamp[data-grade='rough'] { color: #f0c27a; }
 .rp-stamp[data-grade='bad'] { color: #f0846c; }
 .rp-stamp-title { font-size: 20px; letter-spacing: 4px; }
-.rp-stamp-sub { font-size: 10px; letter-spacing: 1.5px; }
+.rp-stamp-sub { font-size: 10px; letter-spacing: 1px; white-space: nowrap; }
 @keyframes rp-stamp { from { transform: translate(-50%, -50%) rotate(-6deg) scale(1.8); opacity: 0; } }
-.rp-hud { display: grid; grid-template-columns: 1fr auto auto; gap: 8px; }
-.rp-cell { display: flex; align-items: center; gap: 8px; padding: 6px 10px; border: 1px solid #070909; border-radius: 3px; background: linear-gradient(180deg, #2d3638, #151b1d 60%, #0d1213); box-shadow: inset 0 1px #6b7675; }
-.rp-lbl { font-size: 8px; letter-spacing: 1.5px; color: #7d8882; white-space: nowrap; }
-.rp-num { min-width: 3.2em; text-align: right; font-size: 14px; color: var(--tube-green); text-shadow: 0 0 6px rgba(85, 224, 154, 0.5); }
-.rp-heat { position: relative; flex: 1; height: 8px; border-radius: 2px; background: #070909; box-shadow: inset 0 1px 2px #000; overflow: hidden; }
+/* the instruments: three dark windows under the plate */
+.rp-hud { display: grid; grid-template-columns: 1fr minmax(86px, auto) minmax(86px, auto); gap: 8px; margin-top: 10px; }
+.rp-cell { display: flex; flex-direction: column; gap: 5px; padding: 8px 12px 9px; border: 1px solid #050707; border-radius: 4px; background: linear-gradient(180deg, #0a0f0f, #101717); box-shadow: inset 0 2px 5px #000, 0 1px 0 rgba(255, 255, 255, 0.12); }
+.rp-heat-cell { display: grid; grid-template-columns: 1fr auto; align-items: center; gap: 9px 8px; }
+.rp-lbl { font-size: 9px; letter-spacing: 1.5px; color: #8b9891; white-space: nowrap; }
+.rp-num { font-size: 18px; line-height: 1; color: var(--tube-green); text-shadow: 0 0 8px rgba(85, 224, 154, 0.5); }
+.rp-heat { position: relative; grid-column: 1 / -1; height: 10px; border-radius: 3px; background: #1a2222; box-shadow: inset 0 1px 3px #000; overflow: hidden; }
+/* graduations over the bar */
+.rp-heat::after { content: ''; position: absolute; inset: 0; background: repeating-linear-gradient(90deg, transparent 0 calc(10% - 1px), rgba(0, 0, 0, 0.55) calc(10% - 1px) 10%); }
 .rp-heat-fill { position: absolute; inset: 0 auto 0 0; width: 0; background: linear-gradient(90deg, #d9a23a, #ff6a1f 70%, #fff0c0); box-shadow: 0 0 8px rgba(255, 110, 30, 0.7); }
 .rp-heat[data-level='danger'] .rp-heat-fill { animation: trig-blink 0.3s steps(2) infinite; }
-.rp-speed { min-width: 6.5em; text-align: center; font-size: 9px; letter-spacing: 1.5px; padding: 2px 4px; border-radius: 2px; background: #070909; color: #55605b; }
+.rp-speed { text-align: right; font-size: 10px; font-weight: 700; letter-spacing: 1.5px; color: #66726c; }
 .rp-speed[data-state='ok'] { color: var(--tube-green); text-shadow: 0 0 6px rgba(85, 224, 154, 0.6); }
 .rp-speed[data-state='warn'] { color: #ff7a5c; text-shadow: 0 0 6px rgba(255, 90, 58, 0.6); }
-.rp-foot { display: flex; justify-content: space-between; align-items: center; gap: 10px; font-size: 9px; color: #9fb0a8; letter-spacing: 1px; }
-.rp-btn { padding: 6px 14px; border: 1px solid #050707; border-radius: 3px; background: linear-gradient(180deg, #4d5759, #262e31); box-shadow: inset 0 1px #a2aca7; color: #e8dcc0; font-family: var(--font-mono); font-size: 10px; letter-spacing: 2px; cursor: pointer; }
-.rp-btn:hover:not(:disabled) { filter: brightness(1.15); }
-.rp-btn:disabled { opacity: 0.4; cursor: default; }
-.rp-tips { margin: 0; padding: 8px 10px 0 22px; border-top: 1px solid rgba(255, 255, 255, 0.08); display: flex; flex-direction: column; gap: 4px; font-size: 9px; line-height: 1.4; color: #7d8882; }
+.rp-foot { flex: none; display: flex; justify-content: space-between; align-items: center; gap: 12px; font-size: 11px; color: #b4c0b8; letter-spacing: 0.5px; }
+.rp-btn {
+  padding: 10px 18px; border: 1px solid #050707; border-radius: 5px; background: linear-gradient(180deg, #46525a, #2c363a 55%, #222a2d);
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.22), 0 2px 0 #0a0d0e, 0 4px 8px rgba(0, 0, 0, 0.45); color: #f3ead2;
+  font-family: var(--font-mono); font-size: 11px; font-weight: 700; letter-spacing: 1.5px; white-space: nowrap; cursor: pointer; transition: transform 0.06s, box-shadow 0.06s, filter 0.15s;
+}
+.rp-btn:hover:not(:disabled) { filter: brightness(1.18); }
+.rp-btn:active:not(:disabled) { transform: translateY(2px); box-shadow: inset 0 2px 4px rgba(0, 0, 0, 0.5); }
+.rp-btn:focus-visible, .rp-target:focus-visible { outline: 2px solid #ffd27a; outline-offset: 2px; }
+.rp-btn:disabled { opacity: 0.45; cursor: default; }
+/* the work order: lined paper taped under the bench */
+.rp-order {
+  position: relative; flex: none; margin: 6px 6px 4px; padding: 13px 20px 14px; rotate: -0.4deg; border-radius: 2px; color: #2b1d12;
+  background: radial-gradient(ellipse at 25% 10%, rgba(255, 250, 230, 0.55), transparent 60%), radial-gradient(ellipse at 100% 100%, rgba(120, 75, 25, 0.22), transparent 50%), #e8dab2;
+  box-shadow: 0 6px 16px rgba(0, 0, 0, 0.6), inset 0 0 24px rgba(110, 70, 25, 0.18);
+}
+.rp-order .cn-tape { top: -9px; width: 74px; height: 19px; rotate: 1.5deg; }
+.rp-order-head { display: flex; align-items: baseline; gap: 10px; padding-bottom: 6px; margin-bottom: 9px; border-bottom: 1.5px solid rgba(43, 29, 18, 0.45); font: 17px/1.2 'IM Fell English SC', Georgia, serif; color: #8e1d14; }
+.rp-order-title { font: 500 25px/1 'Caveat', 'Segoe Print', cursive; color: #26406e; }
+.rp-tips { margin: 0; padding: 0; list-style: none; display: flex; flex-direction: column; gap: 4px; font: 12.5px/1.4 'Special Elite', 'Courier New', monospace; }
+.rp-tips li { position: relative; padding-left: 18px; }
+.rp-tips li::before { content: ''; position: absolute; left: 2px; top: 0.5em; width: 6px; height: 6px; border: 1.2px solid #8e1d14; rotate: 45deg; }
 
 /* STATS: the service record, a handwritten logbook like the manual */
 .st-tray { padding: 16px 14px; overflow: hidden; }
@@ -5856,11 +5892,27 @@ body:has(.side-drawer.right.open) .side-drawer.right:not(.open) .side-handle { t
 body:not(.cabin-dark) .crew-ghost.working { display: none; }
 
 /* REPAIRS: whose hull the work goes into */
-.rp-targets { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; }
-.rp-target { padding: 3px 9px; border: 1px solid #050707; border-radius: 2px; background: linear-gradient(180deg, #3a4446, #1d2427); box-shadow: inset 0 1px #6b7675; color: #9fb0a8; font-family: var(--font-mono); font-size: 9px; letter-spacing: 1.5px; cursor: pointer; }
-.rp-target.still:not(.on) { color: #7fe0a8; box-shadow: inset 0 1px #6b7675, 0 0 0 1px rgba(127, 224, 168, 0.5); }
-.rp-target.on { color: #120604; background: #ffd27a; box-shadow: 0 0 8px rgba(255, 210, 122, 0.5); }
-.rp-target:disabled:not(.on) { opacity: 0.4; cursor: default; }
+/* where to work: one key per place, with its icon and how it is holding up */
+.rp-targets { flex: none; display: grid; grid-template-columns: repeat(auto-fit, minmax(104px, 1fr)); gap: 7px; }
+.rp-target {
+  --lv: 111, 224, 160;
+  display: grid; grid-template: 'icon pct' auto 'name name' auto 'bar bar' auto / auto 1fr; align-items: center; gap: 7px 6px; padding: 9px 10px 10px; text-align: left; cursor: pointer;
+  border: 1px solid #050707; border-radius: 5px; background: linear-gradient(180deg, #37424a, #262f32 55%, #1c2426); font-family: var(--font-mono); color: #b4c0b8;
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.18), 0 2px 0 #0a0d0e; transition: filter 0.15s;
+}
+.rp-target[data-level='worn'] { --lv: 255, 190, 90; }
+.rp-target[data-level='bad'] { --lv: 255, 112, 84; }
+.rp-target-icon { grid-area: icon; display: grid; }
+.rp-target-icon svg { width: 20px; height: 20px; }
+.rp-target-pct { grid-area: pct; justify-self: end; font-size: 13px; font-weight: 700; color: rgb(var(--lv)); }
+.rp-target-name { grid-area: name; font-size: 10px; letter-spacing: 1px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.rp-target-bar { grid-area: bar; height: 4px; border-radius: 2px; background: #0a0f0f; box-shadow: inset 0 1px 1px #000; overflow: hidden; }
+.rp-target-fill { display: block; height: 100%; background: rgb(var(--lv)); }
+.rp-target:hover:not(:disabled) { filter: brightness(1.15); }
+.rp-target.on { color: #ffe3a6; background: linear-gradient(180deg, #4d4630, #302c20 55%, #262318); box-shadow: inset 0 0 0 1px #d9a441, 0 2px 0 #0a0d0e, 0 0 12px rgba(217, 164, 65, 0.28); }
+.rp-target.still:not(.on) { color: #a9f0c6; box-shadow: inset 0 0 0 1px rgba(127, 224, 168, 0.6), 0 2px 0 #0a0d0e; }
+.rp-target:disabled { cursor: default; }
+.rp-target:disabled:not(.on) { opacity: 0.45; }
 
 /* EDIT mode: every other tab (and the crew's taped notes) steps away, so no
    tile edge or resize corner is hidden behind them; only EDIT stays */
