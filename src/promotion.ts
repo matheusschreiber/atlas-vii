@@ -12,7 +12,7 @@
  */
 import { bus, el } from './utils';
 import { sfx } from './sfx';
-import { RANKS, insigniaSvg, listTiles, titleCase, unlocksAt } from './ranks';
+import { DELEGATE_RANK, MANEUVER_RANK, RANKS, insigniaSvg, listTiles, titleCase, unlocksAt } from './ranks';
 import { formatCredits, info, isShiftRunning, service } from './shift';
 import { crewRadio } from './feedback';
 import { emblemSvg } from './leaders';
@@ -46,6 +46,8 @@ export function certificate(rank: number, at: number | null, shiftNo: number | n
   ];
   if (u.faults.length) perks.push(`Cleared for ${u.faults.map((n) => `${info(n).code} ${info(n).label.toLowerCase()}`).join(', ')}.`);
   if (u.tiles.length) perks.push(`The ${listTiles(u.tiles)} panel${u.tiles.length > 1 ? 's are' : ' is'} unbolted.`);
+  if (rank === MANEUVER_RANK) perks.push('Takeoffs and landings (II-2) are yours to fly.');
+  if (rank === DELEGATE_RANK) perks.push('You may delegate takeoffs and landings to the crew.');
   return el('div', { class: 'cm-cert' }, [
     el('div', { class: 'cm-line', textContent: 'THE DIRECTORATE · FLEET SERVICE · ATLAS-VII' }),
     Object.assign(el('span', { class: 'cm-emblem' }), { innerHTML: emblemSvg('directorate') }),

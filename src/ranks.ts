@@ -27,15 +27,15 @@ export const RANKS: Rank[] = [
   { title: 'OPERATOR', xp: 800, unlocks: ['flatline'], pay: 1.1, bounty: 150 },
   { title: 'TECHNICIAN', xp: 2200, unlocks: ['drift'], pay: 1.25, bounty: 300 },
   { title: 'ENGINEER', xp: 4500, unlocks: ['spikes'], pay: 1.4, bounty: 500 },
-  { title: 'CHIEF', xp: 8000, unlocks: ['carrier'], pay: 1.6, bounty: 800 },
+  // no fault of their own: chiefs take the helm for takeoffs and landings (MANEUVER_RANK)
+  { title: 'CHIEF', xp: 8000, unlocks: [], pay: 1.6, bounty: 800 },
   // from here on each step is about half as far again
-  { title: 'BOSUN', xp: 12000, unlocks: ['oscillation'], pay: 1.65, bounty: 1000 },
-  { title: 'QUARTERMASTER', xp: 18000, unlocks: ['overheat'], pay: 1.7, bounty: 1250 },
-  { title: 'OFFICER', xp: 28000, unlocks: ['radiation'], pay: 1.75, bounty: 1500 },
-  { title: 'LIEUTENANT', xp: 43000, unlocks: ['collision'], pay: 1.8, bounty: 2000 },
-  { title: 'CAPTAIN', xp: 65000, unlocks: ['gravity'], pay: 1.9, bounty: 2500 },
-  // no fault left for the last one yet: pay, bounty and honour
-  { title: 'COMMANDER', xp: 100000, unlocks: [], pay: 2, bounty: 4000 },
+  { title: 'BOSUN', xp: 12000, unlocks: ['carrier'], pay: 1.65, bounty: 1000 },
+  { title: 'QUARTERMASTER', xp: 18000, unlocks: ['oscillation'], pay: 1.7, bounty: 1250 },
+  { title: 'OFFICER', xp: 28000, unlocks: ['overheat'], pay: 1.75, bounty: 1500 },
+  { title: 'LIEUTENANT', xp: 43000, unlocks: ['radiation'], pay: 1.8, bounty: 2000 },
+  { title: 'CAPTAIN', xp: 65000, unlocks: ['collision'], pay: 1.9, bounty: 2500 },
+  { title: 'COMMANDER', xp: 100000, unlocks: ['gravity'], pay: 2, bounty: 4000 },
 ];
 
 /* ---- milestone ribbons ------------------------------------------------------ */
@@ -83,7 +83,11 @@ export const FAULT_TILES: Record<Pattern, string[]> = {
 };
 
 /** Tiles opened at a rank of their own, whether or not a later fault needs them. */
-const GENERAL_TILES: Record<string, number> = { 'RADIO LOG': 1, HORIZON: 1, STATUS: 1, GAUGES: 2 };
+const GENERAL_TILES: Record<string, number> = { 'RADIO LOG': 1, HORIZON: 1, STATUS: 1, GAUGES: 2, 'FLIGHT MODE': 4 /* takeoffs and landings */, 'PLANETARY VIEW': 9 };
+/** From this rank on you fly the takeoffs and landings yourself (maneuver.ts); below it the crew does. */
+export const MANEUVER_RANK = RANKS.findIndex((r) => r.title === 'CHIEF');
+/** From this rank on you may also hand one to the crew. */
+export const DELEGATE_RANK = RANKS.findIndex((r) => r.title === 'OFFICER');
 const GENERAL_RANK = 1;
 
 /** The rank index at which a tile is unbolted. */

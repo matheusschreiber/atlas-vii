@@ -36,13 +36,15 @@ export type Figure =
 
 export interface Entry {
   id: string;
-  code: string;          // e.g. "II-7"
+  code: string;          // e.g. "II-8"
   title: string;
   severity?: Severity;
   heading?: string;      // over the symptoms, when "Symptoms" does not suit
   symptoms: string[];
   figure?: Figure;
   steps?: string[];
+  /** Instead of `steps`, when an entry covers several procedures: each opens a page of its own after the first. */
+  procedures?: { id: string; title: string; steps: string[]; never?: string }[];
   never?: string;        // "Do not" note
   note?: string;         // marginal note
 }
@@ -94,7 +96,7 @@ export const chapters: Chapter[] = [
         symptoms: [
           'The amber wings on {HORIZON} are *your ship*. Blue above, brown below. The ladder counts degrees of nose up or down; the white pointer shows the bank on the ring.',
           'A slow sway of a few degrees is normal. A red *OFF* flag means the module has no power.',
-          'She never holds her trim. Nose and wings *drift* slowly off level, then change direction. No lever setting stays right for long.',
+          'She never holds her trim. Nose and wings *drift* slowly off level, then change direction. No lever setting stays right for long. In port she sits level.',
           'The *HORIZON* lamp in the STATUS module watches it for you: green is level, *amber* is off level, *red* is far off. On red a low two-note *alarm* sounds and a red light pulses round the {HORIZON} until you trim her; the *CREW WATCH* screen warns you too.',
           'Past about *15°* of nose or *24°* of bank she *strains*: the alarm doubles, the crew shout, and after *4 s* on shift the hull wears about *7 %* a minute. While a fault runs, the strain costs nothing.',
           '*Safe mode* (Triggers tab) stops the drift. *MISALIGN HORIZON*, in the same tab, throws her off level for practice.',
@@ -195,7 +197,7 @@ export const chapters: Chapter[] = [
     pagePerEntry: true,
     tint: '#2f5a46',
     intro:
-      'The {SIGNAL TRACE} screen draws the ship\'s heartbeat. Most faults announce themselves here *before* any gauge moves: match the shape, then follow the procedure. The last five (II-6 to II-10) show on the *gauges, lamps and displays* instead. When a red lamp lights, do not think: *act*. Work each procedure in order. Skipping steps is the most common cause of console loss.',
+      'The {SIGNAL TRACE} screen draws the ship\'s heartbeat. Most faults announce themselves here *before* any gauge moves: match the shape, then follow the procedure. Five more (II-7 to II-11) show on the *gauges, lamps and displays* instead. *Takeoff and landing* (II-2) are not faults: they begin and end every journey. When a red lamp lights, do not think: *act*. Work each procedure in order. Skipping steps is the most common cause of console loss.',
     entries: [
       {
         id: 'trace-nominal',
@@ -224,8 +226,49 @@ export const chapters: Chapter[] = [
         note: 'Autopilot engaged too early just fights the pressure. Release it, lower the mix, then engage again. Three mistakes and it goes critical!',
       },
       {
-        id: 'trace-flatline',
+        id: 'takeoff-landing',
         code: 'II-2',
+        title: 'Takeoff & Landing',
+        heading: 'When',
+        symptoms: [
+          'Not a fault: these two begin and end every journey. You fly them from *Chief*; below that a crew member does it in under *5 s*. From *Officer* you can also *DELEGATE* one to them.',
+          'Press *START PLOTTED JOURNEY* on the NAV chart and a *TAKEOFF* tab lights up on the right edge. The journey begins once she is up.',
+          'At *100 %* she holds off the planet and the tab reads *LANDING*. The journey ends once she is down.',
+        ],
+        procedures: [
+          {
+            id: 'takeoff',
+            title: 'Takeoff',
+            steps: [
+              'Press *START TAKEOFF*. Everything starts at *0*, with [FLIGHT MODE] on *LANDING*. Turn [IGNITION] to *START*.',
+              'Bring [MIX] to about *50* (*40* to *60*).',
+              'Raise [MAIN] to *70* or above.',
+              'Set [FLIGHT MODE] to *LAUNCH*.',
+              'Hold [BOOST] while {STATUS} counts *BURN 3* down. Let go at *EASE OFF*.',
+              'Bring [MAIN] back to *40* or below.',
+              'Set [FLIGHT MODE] to *CRUISE*. {STATUS} reads *AIRBORNE*.',
+            ],
+            never: 'Never let go of [BOOST] or move [MAIN] or [MIX] off their marks during the burn. It has to be held again from 3.',
+          },
+          {
+            id: 'landing',
+            title: 'Landing',
+            steps: [
+              'Press *START LANDING*. Cut [MAIN] to *20* or below.',
+              'Set [FLIGHT MODE] to *REENTRY*.',
+              'Raise [RCS] to *60* or above to brake the descent.',
+              'Set [FLIGHT MODE] to *LANDING*. Hands off the levers while {STATUS} counts *DOWN 3*.',
+              'Ease [RCS] back to *30* or below.',
+              'Turn [IGNITION] to *OFF*. The whole console shuts down with it: levers and knobs at *0*, keys released, ready for the next takeoff.',
+            ],
+            never: 'Never touch [BOOST] or cut [IGNITION] in the air.',
+          },
+        ],
+        note: 'No faults break out while you fly either one. A bounce sends you back to REENTRY: just pick LANDING again.',
+      },
+      {
+        id: 'trace-flatline',
+        code: 'II-3',
         title: 'Flatline: Sensor Dropout',
         severity: 'caution',
         symptoms: [
@@ -243,7 +286,7 @@ export const chapters: Chapter[] = [
       },
       {
         id: 'trace-spikes',
-        code: 'II-3',
+        code: 'II-4',
         title: 'Spike Bursts: Hull Strike',
         severity: 'critical',
         symptoms: [
@@ -264,7 +307,7 @@ export const chapters: Chapter[] = [
       },
       {
         id: 'trace-oscillation',
-        code: 'II-4',
+        code: 'II-5',
         title: 'Resonance: Growing Oscillation',
         severity: 'critical',
         symptoms: [
@@ -285,7 +328,7 @@ export const chapters: Chapter[] = [
       },
       {
         id: 'trace-drift',
-        code: 'II-5',
+        code: 'II-6',
         title: 'Slow Drift: Pressure Bleed',
         severity: 'caution',
         symptoms: [
@@ -303,7 +346,7 @@ export const chapters: Chapter[] = [
       },
       {
         id: 'core-overheat',
-        code: 'II-6',
+        code: 'II-7',
         title: 'Core Overheat',
         severity: 'critical',
         symptoms: [
@@ -324,7 +367,7 @@ export const chapters: Chapter[] = [
       },
       {
         id: 'radiation',
-        code: 'II-7',
+        code: 'II-8',
         title: 'Radiation Alarm',
         severity: 'critical',
         symptoms: [
@@ -353,7 +396,7 @@ export const chapters: Chapter[] = [
       },
       {
         id: 'collision',
-        code: 'II-8',
+        code: 'II-9',
         title: 'Collision Course',
         severity: 'critical',
         symptoms: [
@@ -382,7 +425,7 @@ export const chapters: Chapter[] = [
       },
       {
         id: 'carrier-slip',
-        code: 'II-9',
+        code: 'II-10',
         title: 'Carrier Slip',
         severity: 'caution',
         symptoms: [
@@ -400,7 +443,7 @@ export const chapters: Chapter[] = [
       },
       {
         id: 'gravity-well',
-        code: 'II-10',
+        code: 'II-11',
         title: 'Gravity Well',
         severity: 'critical',
         symptoms: [
@@ -434,7 +477,7 @@ export const chapters: Chapter[] = [
         symptoms: [
           'The *INTEGRITY* meter in the top bar shows the hull from *0* to *100 %*. A new ship starts at *100 %*.',
           'The {HULL} lamp on the console follows it: *green* at 70 % and above, *amber* (slow flash) below 70 %, *red* (fast flash) below 35 %.',
-          'The lamp also flashes red while debris is striking the hull (see *II-3*), whatever the meter reads.',
+          'The lamp also flashes red while debris is striking the hull (see *II-4*), whatever the meter reads.',
         ],
         figure: {
           kind: 'leds',
@@ -504,9 +547,9 @@ export const chapters: Chapter[] = [
         code: 'IV-1',
         title: 'The Ranks',
         symptoms: [
-          'Eleven ranks, from *Cadet* to *Commander*. Each shows the points it needs and the fault it clears. The ranks you have held are in colour, and yours is marked in red.',
+          'Eleven ranks, from *Cadet* to *Commander*. Each shows the points it needs and the task it clears. The ranks you have held are in colour, and yours is marked in red.',
         ],
-        figure: { kind: 'ranks', caption: 'Fig. 15: The order of rank. Click a fault to read its entry.' },
+        figure: { kind: 'ranks', caption: 'Fig. 15: The order of rank. Click a task to read its entry.' },
       },
       {
         id: 'rank-points',
@@ -518,7 +561,7 @@ export const chapters: Chapter[] = [
           'A clean streak multiplies the score, up to *2×*. One mistake breaks the streak.',
           'Clear a fault *from memory*, without opening this manual while it runs, and it scores a quarter more.',
           'A failed shift (hull breach) banks only *half* its points. Unsolved faults score nothing.',
-          'Training runs from the Triggers tab score no points.',
+          'Training runs from the Triggers tab score no points. *END TRIGGER*, in place of *START SHIFT*, stops one.',
         ],
         note: 'Your points and the bar to your next rank are shown on the shift report and on the first page of the Stats book.',
       },
@@ -531,6 +574,7 @@ export const chapters: Chapter[] = [
           'A *Cadet* is cleared for one fault, the *Sawtooth* (II-1), and only for the panels it needs: {SIGNAL TRACE}, *CREW WATCH*, *THROTTLES* and *MASTER*.',
           'Every other console section is bolted shut behind a *RESTRICTED* plate that names the rank it needs.',
           'On promotion the bolts come out and the plates drop away. The newly cleared faults can occur from the next shift.',
+          'From *Chief* the takeoffs and landings (II-2) are yours to fly, and from *Officer* you may delegate them.',
           'In the Triggers tab, faults above your clearance are padlocked.',
         ],
         never: 'Do not study only the faults you have already met. Read the entries for your next rank *before* the promotion.',
@@ -666,8 +710,8 @@ export const chapters: Chapter[] = [
         title: 'Plotting a Course',
         symptoms: [
           'In port, click a neighbouring planet on the chart (or pick a lane under *LANES OUT*) to plot the next lane. The number on a lane is how many watches it takes.',
-          'Then press *START PLOTTED JOURNEY* on the chart to cast off: the journey begins there and then. On your shift she sails at full speed: a full watch moves the ship *1* watch along, a clean one *1¼*, standing down early the share served, a failed one nothing.',
-          'Off shift the crew keeps her sailing at a *third* of your pace (one watch of lane every 15 minutes at the console), and brings her into port if she gets there first. They never cast off on their own: leaving port is always your order.',
+          'Then press *START PLOTTED JOURNEY* on the chart. The journey begins with the *takeoff* and ends with the *landing* (II-2): you fly them from *Chief*, the crew does below that. On your shift she sails at full speed: a full watch moves the ship *1* watch along, a clean one *1¼*, standing down early the share served, a failed one nothing.',
+          'Off shift the crew keeps her sailing at a *third* of your pace (one watch of lane every 15 minutes at the console). At *100 %* she holds off the planet until she is landed. They never leave on their own: leaving port is always your order.',
           'Under way, between shifts, *COME ABOUT* turns the ship back.',
         ],
         never: 'Do not start a shift without a course plotted unless you mean to hold at port: the ship will not move.',
@@ -777,6 +821,7 @@ export const chapters: Chapter[] = [
       { name: 'SHIELDS', kind: 'switch', text: 'Deflector field. Some shifts it shares the core coolant loop (see the Watch Orders).' },
       { name: 'GRAV GEN', kind: 'switch', text: 'Gravity generator. Cycling it resets resonant loads.' },
       { name: 'FINE TUNE', kind: 'knob', text: 'Phase trim. Used to cancel oscillations.' },
+      { name: 'FLIGHT MODE', kind: 'selector', text: 'Phase of flight. LAUNCH lifts her off, LANDING sets her down.' },
       { name: 'BAND', kind: 'selector', text: 'Radio band. SATCOM reaches the relay satellites.' },
       { name: 'IGNITION', kind: 'key', text: 'Main bus key: OFF, ACC (standby), ON, START (springs back to ON). Click to turn clockwise, right-click to turn back, or click a position name.' },
       { name: 'AUX IGNITION', kind: 'key', text: 'Secondary bus key. Cranking it to START restarts the bus and recalibrates the sensors.' },

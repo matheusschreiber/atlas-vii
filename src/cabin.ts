@@ -16,8 +16,9 @@ import { isMuted, setMuted, sfx } from './sfx';
 import { isShiftRunning } from './shift';
 import { isFaultActive } from './faults';
 import { isHorizonDrill } from './horizon';
+import { isManeuvering } from './maneuver';
 import { persist } from './persist';
-import { controlValues, controls } from './widgets';
+import { controlPositions, controlValues, controls } from './widgets';
 
 const BULB_MS = 1100;          // the bulb's flicker before the modules start
 const STAGGER_MS = 140;        // between two modules powering up
@@ -62,6 +63,37 @@ export function restoreControls() {
   quietly(() => Object.entries(snap).forEach(([key, v]) => {
     if (controlValues.get(key)?.() !== v) controls.get(key)?.(v);
   }));
+}
+
+/** Every control's position by its key; on/off ones as they will be once the lights are back on. */
+export type ConsoleState = Record<string, number | boolean>;
+export function readConsole(): ConsoleState {
+  const now: ConsoleState = {};
+  controlValues.forEach((get, key) => { now[key] = get(); });
+  controlPositions.forEach((get, key) => { now[key] = get(); });
+  return { ...now, ...(persist.get<ConsoleState | null>(SNAPSHOT_KEY, null) ?? {}) };
+}
+/** Move many controls at once, with one clunk. In the dark, on/off controls take it when the power comes back. */
+export function setConsole(want: ConsoleState) {
+  const snap = persist.get<ConsoleState | null>(SNAPSHOT_KEY, null);
+  quietly(() => Object.entries(want).forEach(([key, v]) => {
+    if (snap && controlValues.has(key)) snap[key] = v;
+    else if (controlValues.get(key)?.() !== v) controls.get(key)?.(v);
+  }));
+  if (snap) persist.set(SNAPSHOT_KEY, snap);
+  else sfx.clunk();
+}
+/**
+ * The ship shut down, as she stands in port: every lever and knob at 0, every key released, switches
+ * down, ignition OFF, FLIGHT MODE on LANDING. The radar and planetary screens keep their own power.
+ */
+export function shutDownConsole() {
+  const cold: ConsoleState = {};
+  for (const key of controls.keys()) {
+    if (key === 'radar:on' || key === 'globe:on') continue;
+    cold[key] = key === 'radio:FLIGHT MODE' ? 4 : typeof controlValues.get(key)?.() === 'boolean' ? false : 0;
+  }
+  setConsole(cold);
 }
 
 export function initCabin() {
@@ -151,12 +183,14 @@ export function initCabin() {
   bus.on((e) => {
     if (e.type === 'shift' && e.value === 'started') powerUp();
     if (e.type === 'shift' && e.value === 'ended') powerDown();
-    // training: a fault started by hand powers the console up
-    const drill = e.type === 'horizon-drill';
-    if ((e.type === 'fault-started' || (drill && e.value)) && !isShiftRunning()) powerUp(true);
-    if ((e.type === 'fault-ended' || (drill && !e.value)) && !isShiftRunning()) {
+    // training, or a takeoff or landing flown between shifts: something started by hand powers the console up
+    const flown = e.type === 'maneuver';
+    const begun = e.type === 'fault-started' || (e.type === 'horizon-drill' && e.value) || (flown && e.value === 'started');
+    const over = e.type === 'fault-ended' || (e.type === 'horizon-drill' && !e.value) || (flown && ['done', 'drilled', 'aborted'].includes(String(e.value)));
+    if (begun && !isShiftRunning()) powerUp(true);
+    if (over && !isShiftRunning()) {
       window.clearTimeout(idleTimer);
-      idleTimer = window.setTimeout(() => { if (!isShiftRunning() && !isFaultActive() && !isHorizonDrill()) powerDown(); }, TRAINING_IDLE_MS);
+      idleTimer = window.setTimeout(() => { if (!isShiftRunning() && !isFaultActive() && !isHorizonDrill() && !isManeuvering()) powerDown(); }, TRAINING_IDLE_MS);
     }
   });
 

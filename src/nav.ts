@@ -18,7 +18,7 @@ import { createSideDrawer } from './sidedrawer';
 import { formatCredits, hull, isShiftRunning, stats, wallet } from './shift';
 import {
   SLOT_UNITS, UPGRADES, bestKnownSale, buy, buyUpgrade, campaign, colonize, colonizeTerms, condFactor, deliverOrder,
-  AI_WATCH_S, dockedAt, dump, startJourney, heldOf, holdUnits, laneRival, newCampaign, plotCourse, regionOf, shipRegion, quote, reverseCourse, roomFor, sell, shipPosition, shipRival, type How,
+  AI_WATCH_S, dockedAt, dump, helmState, startJourney, heldOf, holdUnits, laneRival, newCampaign, plotCourse, regionOf, shipRegion, quote, reverseCourse, roomFor, sell, shipPosition, shipRival, type How,
 } from './campaign';
 import { chartSvg } from './sectorchart';
 import { GOOD_COLOR, goodIcon, sectionIcon, type SectionIcon } from './icons';
@@ -91,11 +91,24 @@ export function createNavDrawer(): HTMLElement {
   // a course plotted in port: the order to cast off, right on the chart
   const departBtn = el('button', { class: 'nv-depart', type: 'button', hidden: true } as any) as HTMLButtonElement;
   departBtn.addEventListener('pointerdown', (e) => e.stopPropagation());   // not a drag of the chart
-  departBtn.addEventListener('click', (e) => { e.stopPropagation(); if (startJourney()) centreOnShip(); });
+  departBtn.addEventListener('click', (e) => { e.stopPropagation(); if (helmState()) bus.emit({ type: 'helm', source: 'open' }); else if (startJourney()) centreOnShip(); });
   const paintDepart = () => {
     const at = dockedAt(), to = campaign.ship().course;
     const lane = at && to ? laneBetween(at, to) : null;
     departBtn.hidden = !lane;
+    const helm = helmState();
+    departBtn.classList.toggle('waiting', Boolean(helm));
+    // ordered: waiting for the takeoff, or for the landing at the other end
+    if (helm) {
+      departBtn.hidden = false;
+      departBtn.classList.remove('bad');
+      const up = helm.kind === 'takeoff';
+      departBtn.replaceChildren(
+        el('span', { class: 'nv-depart-go', textContent: helm.crew ? `${helm.crew.name} ${up ? 'IS TAKING OFF' : 'IS LANDING HER'}` : `AWAITING ${up ? 'TAKEOFF' : 'LANDING'}` }),
+        el('span', { class: 'nv-depart-to', textContent: helm.crew ? `about ${Math.ceil(helm.crew.left / 1000)} s` : `yours to fly: open the ${up ? 'TAKEOFF' : 'LANDING'} tab` }),
+      );
+      return;
+    }
     if (!lane) return;
     const rival = laneRival(at!, to!);
     departBtn.replaceChildren(
@@ -451,14 +464,14 @@ export function createNavDrawer(): HTMLElement {
       fill.style.width = '0%';
       parts.push(el('span', { class: 'nv-leg-bar' }, [fill]));
       parts.push(el('div', { class: 'nv-eta', textContent: plotted
-        ? `COURSE PLOTTED: ${planet(plotted).name} · ${lenText(laneBetween(pos.at, plotted)!.len)} WATCH${laneBetween(pos.at, plotted)!.len === 1 ? '' : 'ES'}${laneRival(pos.at, plotted) ? ` · CONTESTED (${regime(laneRival(pos.at, plotted)!).short})` : ''} · PRESS START PLOTTED JOURNEY ON THE CHART`
+        ? helmState() ? `BOUND FOR ${planet(plotted).name} · WAITING FOR THE TAKEOFF` : `COURSE PLOTTED: ${planet(plotted).name} · ${lenText(laneBetween(pos.at, plotted)!.len)} WATCH${laneBetween(pos.at, plotted)!.len === 1 ? '' : 'ES'}${laneRival(pos.at, plotted) ? ` · CONTESTED (${regime(laneRival(pos.at, plotted)!).short})` : ''} · PRESS START PLOTTED JOURNEY ON THE CHART`
         : 'NO COURSE PLOTTED · CLICK A NEIGHBOURING PLANET, OR PICK A LANE BELOW' }));
     } else {
       const rival = shipRival();
       parts.push(el('div', { class: 'nv-leg' }, [ico(sectionIcon('course')), el('span', { textContent: `${planet(pos.from!).name} → ${planet(pos.to!).name}` })]));
       fill.style.width = `${(pos.progress / pos.len) * 100}%`;
       parts.push(el('span', { class: 'nv-leg-bar' }, [fill]));
-      parts.push(el('div', { class: `nv-eta${rival ? ' bad' : ''}`, textContent: `ARRIVAL IN ${fmtWatches(pos.len - pos.progress).toUpperCase()}${rival ? ` · ${regime(rival).short} SPACE: AMBUSHES & JAMMING` : ''}` }));
+      parts.push(el('div', { class: `nv-eta${rival ? ' bad' : ''}`, textContent: helmState() ? `OFF ${planet(pos.to!).name} · WAITING TO LAND` : `ARRIVAL IN ${fmtWatches(pos.len - pos.progress).toUpperCase()}${rival ? ` · ${regime(rival).short} SPACE: AMBUSHES & JAMMING` : ''}` }));
       if (!isShiftRunning()) parts.push(el('div', { class: 'nv-row' }, [btn('COME ABOUT', () => reverseCourse(), 'small', false, `Turn back to ${planet(pos.from!).name}`)]));
     }
     const rg = shipRegion();

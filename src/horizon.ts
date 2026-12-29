@@ -18,6 +18,8 @@
  */
 import { bus, cabinPower, el } from './utils';
 import { persist } from './persist';
+import { isBeingFlown, onGround } from './maneuver';
+import { campaign } from './campaign';
 import { sfx } from './sfx';
 import { isFaultActive } from './faults';
 import { isSafeMode, service } from './shift';
@@ -250,10 +252,11 @@ function fly(root: HTMLElement) {
       } else if (before) { shove = before; before = null; }
     }
     // a fault, a shift or safe mode calls the drill off
-    if (e.type === 'fault-started' || (e.type === 'shift' && e.value === 'started') || (e.type === 'safe-mode' && e.value)) setHorizonDrill(false);
+    if (e.type === 'fault-started' || (e.type === 'maneuver' && e.value === 'started') || (e.type === 'shift' && e.value === 'started') || (e.type === 'safe-mode' && e.value)) setHorizonDrill(false);
   });
 
   let { pitch, bank } = attitude(levers.MAIN, levers.RCS, levers.MIX, levers.AUX);
+  let still = 1;  // 0 on the ground: no sway
   let t = 0;      // seconds of powered time: the ball freezes with the power and picks up where it stopped
   let last = 0;
   const frame = (now: number) => {
@@ -265,13 +268,17 @@ function fly(root: HTMLElement) {
     const dt = Math.min(ms, 100) / 1000;
     t += dt;
     const cleared = horizonCleared();
-    if (shove) {
+    const quiet = isBeingFlown();   // nose up or down is how a takeoff or landing is flown: no alarm
+    // standing in port she is level, whatever the levers say (unless the drill is on)
+    const down = !drilling && !shove && (onGround() ?? campaign.ship().at !== null);
+    if (down) { if (off.pitch || off.bank) { off = { pitch: 0, bank: 0 }; drift = createDrift(off); } } else if (shove) {
       const k = 1 - Math.exp(-dt / 0.6);
       off = { pitch: off.pitch + (shove.pitch - off.pitch) * k, bank: off.bank + (shove.bank - off.bank) * k };
       if (Math.abs(shove.pitch - off.pitch) + Math.abs(shove.bank - off.bank) < 0.1) { off = shove; shove = null; drift = createDrift(off); }
     } else if (cleared && !isSafeMode()) off = drift(dt);
     if ((sinceSave += dt) > 5 && !drilling && !shove) { sinceSave = 0; persist.set('horizon:drift', off); }
-    const want = attitude(levers.MAIN, levers.RCS, levers.MIX, levers.AUX);
+    const want = down ? { pitch: 0, bank: 0 } : attitude(levers.MAIN, levers.RCS, levers.MIX, levers.AUX);
+    still += ((down ? 0 : 1) - still) * (1 - Math.exp(-dt / 0.7));
     const ease = 1 - Math.exp(-dt / 0.7);
     pitch += (want.pitch - pitch) * ease;
     bank += (want.bank - bank) * ease;
@@ -279,14 +286,14 @@ function fly(root: HTMLElement) {
     if (next !== level) { level = next; bus.emit({ type: 'horizon-level', source: 'horizon', value: level }); }
     // trimmed back to level: the drill is done, and the drift she was trimmed against stays
     if (drilling && !shove && level === 0) { before = null; setHorizonDrill(false); sfx.resolved(false); }
-    alert(!cleared || level < 2 ? '' : level === 3 ? 'strain' : 'far');
+    alert(!cleared || quiet || level < 2 ? '' : level === 3 ? 'strain' : 'far');
     // far off: the attitude alarm, twice as often once she strains
-    if (level < 2 || !cleared) alarmIn = 0;
+    if (level < 2 || !cleared || quiet) alarmIn = 0;
     else if ((alarmIn -= dt) <= 0) { alarmIn = level === 3 ? ALARM_S.strain : ALARM_S.far; sfx.attitude(level === 3); }
     // during a fault the procedure decides where the levers go, so she is not punished for them
-    strain(level === 3 && cleared && !isSafeMode() && !isFaultActive());
-    const sway = wander * (2.4 * Math.sin(t * 0.43) + 1.3 * Math.sin(t * 0.97) + 0.3 * Math.sin(t * 2.9));
-    const nod = wander * (1.5 * Math.sin(t * 0.31) + 0.8 * Math.sin(t * 0.79) + 0.18 * Math.sin(t * 3.7));
+    strain(level === 3 && cleared && !quiet && !isSafeMode() && !isFaultActive());
+    const sway = still * wander * (2.4 * Math.sin(t * 0.43) + 1.3 * Math.sin(t * 0.97) + 0.3 * Math.sin(t * 2.9));
+    const nod = still * wander * (1.5 * Math.sin(t * 0.31) + 0.8 * Math.sin(t * 0.79) + 0.18 * Math.sin(t * 3.7));
     roll.setAttribute('transform', rollTo(bank + off.bank + sway));
     slides.forEach((g) => g.setAttribute('transform', pitchTo(pitch + off.pitch + nod)));
   };

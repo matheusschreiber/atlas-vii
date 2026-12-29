@@ -32,8 +32,10 @@
 import { bus, el } from './utils';
 import { sfx } from './sfx';
 import { crewRadio } from './feedback';
-import { crew, crewActivity, crewOpinion, crewSay, type CrewId } from './crew';
-import type { Pattern } from './faults';
+import { crew, crewActivity, crewOpinion, crewSay, type CrewId, crewInfo } from './crew';
+import { isFaultActive, type Pattern } from './faults';
+import { setCrewFlying, type Maneuver } from './maneuver';
+import { DELEGATE_RANK, MANEUVER_RANK } from './ranks';
 import { leaderSvg } from './leaders';
 import { logRadio } from './radiolog';
 import {
@@ -78,7 +80,7 @@ export interface Order {
   reward: number; issued: number; due: number; text: string;
 }
 export interface Dispatch { at: number; text: string; regime: RegimeId | null; tone: Tone }
-export interface Ship { at: PlanetId | null; from: PlanetId | null; to: PlanetId | null; progress: number; course: PlanetId | null; downUntil?: number }
+export interface Ship { at: PlanetId | null; from: PlanetId | null; to: PlanetId | null; progress: number; course: PlanetId | null; downUntil?: number; pending?: Maneuver /* a takeoff ordered, or a landing due */ }
 export interface Ending { won: boolean; at: number; shiftNo: number; shown: boolean }
 interface Campaign {
   v: 1;
@@ -389,30 +391,40 @@ export function plotCourse(to: PlanetId | null) {
   const p = dockedAt();
   if (!p) return;
   if (to && !laneBetween(p, to)) return;
+  if (crewJob) return;               // she is already lifting off
+  callOff();
   C.ship.course = C.ship.course === to ? null : to;
   sfx.tick();
   changed('course');
 }
+/** Order the departure along the plotted lane: the journey begins once the takeoff has been flown. */
+export function startJourney(): boolean {
+  const s = C.ship;
+  if (!s.at || !s.course || s.pending || C.over) return false;
+  order('takeoff');
+  return true;
+}
 /**
- * Cast off along the plotted lane: the journey begins now. Off shift the crew sails her (at their
+ * Off the ground, and out along the plotted lane: the journey begins now. Off shift the crew sails her (at their
  * pace); on shift she sails at full speed from this moment (the part of the watch already gone
  * does not count towards the lane).
  */
-export function startJourney(): boolean {
+function castOff() {
   const s = C.ship;
-  if (!s.at || !s.course || C.over) return false;
+  if (!s.at || !s.course || C.over) return;
+  s.pending = undefined;
   s.from = s.at; s.to = s.course; s.at = null; s.course = null;
   s.progress = -(shiftProgress() ?? 0);
   C.run++;
   sfx.clunk();
   dispatch(`ATLAS-VII cast off from ${planet(s.from).name}, bound for ${planet(s.to).name}.`, 'info', C.planets[s.from].owner);
   changed('departed');
-  return true;
 }
 /** Turn back on the lane flown (off shift, under way). */
 export function reverseCourse() {
   const s = C.ship;
-  if (isShiftRunning() || s.at || !s.from || !s.to) return;
+  if (isShiftRunning() || s.at || !s.from || !s.to || crewJob) return;
+  callOff();
   const len = laneBetween(s.from, s.to)!.len;
   [s.from, s.to] = [s.to, s.from];
   s.progress = Math.max(0, len - s.progress);
@@ -695,11 +707,11 @@ window.setInterval(() => {
   const real = Math.min(2, (now - lastReal) / 1000);
   lastReal = now;
   if (C.over) return;
+  checkHelm();
   const rate = isShiftRunning() ? 1 : document.hidden || now - lastInput > IDLE_MS ? 0 : OFF_SHIFT_RATE;
   if (!rate) return;
   step(real * rate);
   if (!isShiftRunning()) crewSail(real);
-  else checkArrivalOnShift();
   updateContact();
   if ((sinceSave += real) > 10) { sinceSave = 0; save(); }
   bus.emit({ type: 'campaign-tick', source: 'campaign' });
@@ -711,17 +723,115 @@ function crewSail(real: number) {
   if (sh.at || !sh.from || !sh.to || !crew.awake().length) return;
   if (sh.downUntil && Date.now() < sh.downUntil) return;   // shut down after a lost fight: adrift
   const len = laneBetween(sh.from, sh.to)!.len;
-  sh.progress += real / CREW_SAIL_S;
-  if (sh.progress < len - 1e-6) return;
-  const arrived = sh.to;
-  sh.at = arrived; sh.from = sh.to = null; sh.progress = 0; sh.course = null;
-  const events: string[] = [];
-  dock(arrived, events);
-  for (const e of events) dispatch(e, 'warn', C.planets[arrived].owner);
-  const who = crewActivity().who;
-  crewSay(who, `Brought her into ${titleName(planet(arrived).name)} while you were off watch. All fast.`, 'good');
-  changed('docked');
+  sh.progress = Math.min(len, sh.progress + real / CREW_SAIL_S);   // at the end she holds off the planet until she is landed
+}
+
+/* ---- the helm: takeoffs and landings (maneuver.ts flies them, helm.ts is their tab) ------------- */
+/** Is the operator cleared to fly them? Below the rank for it the crew does it, in a few seconds. */
+export const canFly = () => service.filedRank() >= MANEUVER_RANK;
+const CREW_FLIES_MS = [3500, 5000];
+interface CrewJob { kind: Maneuver; name: string; start: number; until: number }
+let crewJob: CrewJob | null = null;
+let landedOnShift: { at: PlanetId; events: string[] } | null = null;
+const adrift = () => Boolean(C.ship.downUntil && Date.now() < C.ship.downUntil);
+
+/** The takeoff or landing the voyage is waiting for, and who is to fly it; null if neither is due. */
+export function helmState(): { kind: Maneuver; from: PlanetId; to: PlanetId; crew: { name: string; left: number; total: number } | null; adrift: boolean } | null {
+  const s = C.ship;
+  if (!s.pending) return null;
+  const now = performance.now();
+  return {
+    kind: s.pending, from: (s.at ?? s.from)!, to: (s.at ? s.course : s.to)!, adrift: adrift(),
+    crew: crewJob && { name: crewJob.name, left: Math.max(0, crewJob.until - now), total: crewJob.until - crewJob.start },
+  };
+}
+const helmChanged = (what: string) => { changed('helm'); bus.emit({ type: 'helm', source: 'campaign', value: what }); };
+
+/** One is due: yours to fly from Chief up, otherwise the crew gets on with it. */
+function order(kind: Maneuver) {
+  C.ship.pending = kind;
+  if (kind === 'landing') {
+    const to = planet(C.ship.to!);
+    sfx.beep();
+    dispatch(`ATLAS-VII reached ${to.name}. Holding off the port until she is landed.`, 'good', C.planets[to.id].owner);
+    if (canFly()) {
+      const line = `We have arrived: ${titleName(to.name)} off the bow. She is yours to land.`;
+      const helm = crew.awake()[0];
+      if (helm) crewSay(helm.id, line, 'good');
+      else crewRadio('DIRECTORATE COMMAND', regime(OURS).voice, line, 'good', { portrait: leaderSvg(OURS, 'cr-portrait', true), color: regime(OURS).color, role: 'Arrival', to: 'ATLAS-VII', channel: 'command' });
+    }
+  }
+  if (!canFly()) crewFlies(kind);
+  helmChanged('due');
+}
+function helmsmanId(): CrewId | null {
+  const awake = crew.awake();
+  return awake.some((c) => c.id === 'okafor') ? 'okafor' : awake[0]?.id ?? null;
+}
+function crewFlies(kind: Maneuver) {
+  if (crewJob || adrift() || isFaultActive()) return;   // not in the middle of a fault: tried again every second
+  const id = helmsmanId();
+  const ms = CREW_FLIES_MS[0] + Math.random() * (CREW_FLIES_MS[1] - CREW_FLIES_MS[0]);
+  const start = performance.now();
+  const job: CrewJob = { kind, name: id ? crewInfo(id).call : 'HARBOUR PILOT', start, until: start + ms };
+  crewJob = job;
+  setCrewFlying(true);
+  const secs = Math.ceil(ms / 1000);
+  if (id) {
+    const where = titleName(planet(kind === 'takeoff' ? C.ship.at! : C.ship.to!).name);
+    crewSay(id, kind === 'takeoff' ? `I have the takeoff. Clear of ${where} in ${secs} seconds.` : `I have the landing. Down at ${where} in ${secs} seconds.`, 'info');
+  }
+  window.setTimeout(() => {
+    if (crewJob !== job) return;
+    crewJob = null;
+    setCrewFlying(false);
+    if (C.ship.pending !== kind) return;
+    completeManeuver(kind);
+  }, ms);
+}
+/** It has been flown (by you or by the crew): the journey begins, or ends. */
+export function completeManeuver(kind: Maneuver) {
+  const s = C.ship;
+  if (s.pending !== kind || C.over) return;
+  if (kind === 'takeoff') castOff(); else touchDown();
   save();
+  helmChanged('flown');
+}
+function touchDown() {
+  const sh = C.ship;
+  if (sh.at || !sh.to) return;
+  const p = sh.to;
+  sh.at = p; sh.from = sh.to = null; sh.progress = 0; sh.course = null; sh.pending = undefined;
+  const events: string[] = [];
+  dock(p, events);
+  if (isShiftRunning()) landedOnShift = { at: p, events };   // told in the shift's report
+  else for (const e of events) dispatch(e, 'warn', C.planets[p].owner);
+  changed('docked');
+}
+/** The course changed: whatever was due no longer is. */
+function callOff() {
+  if (!C.ship.pending) return;
+  C.ship.pending = undefined;
+  helmChanged('off');
+}
+/** The crew member who would fly her now (the pilot, if awake), or null with nobody up. */
+export function helmsman(): string | null {
+  const id = helmsmanId();
+  return id && crewInfo(id).call;
+}
+/** May the operator hand a takeoff or landing to the crew? */
+export const canDelegate = () => service.filedRank() >= DELEGATE_RANK;
+/** Hand the one that is due to the crew. */
+export function delegateManeuver() {
+  if (!C.ship.pending || !canDelegate() || !helmsman()) return;
+  crewFlies(C.ship.pending);
+  helmChanged('due');
+}
+/** Every second: has she reached the end of her lane, and is the crew on what is theirs to fly? */
+function checkHelm() {
+  const p = shipPosition();
+  if (!p.at && p.to && !C.ship.pending && p.progress >= p.len - 1e-6) order('landing');
+  else if (C.ship.pending && !crewJob && !canFly()) { crewFlies(C.ship.pending); if (crewJob) helmChanged('due'); }
 }
 
 /* ---- contacts: passing another ship on the lane ------------------------------------------------ */
@@ -865,24 +975,6 @@ function advanceOf(s: ShiftLog): number {
   return (clean ? 1.25 : 1) + overtime;
 }
 
-/** Under you, the ship reached the end of her lane mid-shift: say so once (she docks when you end it). */
-let arrivalCalled: string | null = null;
-function checkArrivalOnShift() {
-  const p = shipPosition();
-  if (!isShiftRunning() || p.at || !p.to || p.progress < p.len - 1e-6) return;
-  const key = `${C.run}:${p.to}`;
-  if (arrivalCalled === key) return;
-  arrivalCalled = key;
-  const name = titleName(planet(p.to).name);
-  sfx.beep();
-  dispatch(`ATLAS-VII reached ${planet(p.to).name}. Holding off the docks until the watch is filed.`, 'good', C.planets[p.to].owner);
-  const helm = crew.awake()[0];
-  const line = `We have arrived: ${name} off the bow. End the shift and we dock.`;
-  if (helm) crewSay(helm.id, line, 'good');
-  else crewRadio('DIRECTORATE COMMAND', regime(OURS).voice, line, 'good', { portrait: leaderSvg(OURS, 'cr-portrait', true), color: regime(OURS).color, role: 'Arrival', to: 'ATLAS-VII', channel: 'command' });
-  bus.emit({ type: 'campaign', source: 'arrived' });
-}
-
 /** What the end-of-shift report shows for the campaign. */
 interface ShiftNote { course: string; arrived: PlanetId | null; space: RegimeId | null; cargoBefore: number | null; cargoAfter: number | null; events: string[]; waters: string[]; faults: number; local: number }
 let note: ShiftNote | null = null;
@@ -900,6 +992,7 @@ bus.on((e) => {
 let warnedRival: RegimeId | null = null;
 function onShiftStarted() {
   cargoAtStart = cargoCond();
+  landedOnShift = null;
   // (the ship no longer casts off by herself: START PLOTTED JOURNEY on the NAV chart does that)
   regionKey = ''; regionsSeen = []; faultsThisShift = 0; localThisShift = 0;
   announceRegion(shipRival() ? 7000 : 2500);
@@ -931,15 +1024,21 @@ function onShiftEnded() {
   const sh = C.ship;
   let arrived: PlanetId | null = null;
   let course = '';
-  if (sh.at) course = `Holding at ${planet(sh.at).name}: no course plotted`;
+  if (landedOnShift) {
+    arrived = landedOnShift.at;
+    events.push(...landedOnShift.events);
+    course = `Landed at ${planet(arrived).name}`;
+    landedOnShift = null;
+  } else if (sh.at) course = `Holding at ${planet(sh.at).name}: no course plotted`;
   else {
     const len = laneBetween(sh.from!, sh.to!)!.len;
-    sh.progress = Math.max(0, sh.progress + advanceOf(s));
-    if (sh.progress >= len - 1e-6) {
-      arrived = sh.to!;
-      sh.at = arrived; sh.from = sh.to = null; sh.progress = 0; sh.course = null;
-      course = `Arrived at ${planet(arrived).name}`;
-    } else course = `${planet(sh.from!).name} → ${planet(sh.to!).name} · ${fmtW(sh.progress)} of ${len} watches`;
+    sh.progress = clamp(sh.progress + advanceOf(s), 0, len);
+    if (sh.progress >= len - 1e-6) course = `Reached ${planet(sh.to!).name}: ${canFly() ? 'waiting for you to land her' : 'the crew is landing her'}`;
+    else {
+      // a failed watch lost the way she had made: no landing after all
+      if (sh.pending) callOff();
+      course = `${planet(sh.from!).name} → ${planet(sh.to!).name} · ${fmtW(sh.progress)} of ${len} watches`;
+    }
   }
 
   // 3. contraband patrols in rival space
@@ -1009,8 +1108,7 @@ function onShiftEnded() {
   // 9. the crew on how hard you push
   if (space && s.damage >= 10) crewOpinion({ holt: -2, rios: -1, okafor: 1 }, Math.random() < 0.5 ? { holt: `Dragging her through ${regime(space).adj} space again. The plating is not infinite.` } : {}, 7000);
 
-  // 10. into port
-  if (arrived) dock(arrived, events);
+  // 10. new orders (she goes into port when she is landed: touchDown)
   if (!C.order && Math.random() < 0.7) issueOrder();
 
   // regime radio between watches

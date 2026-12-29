@@ -10,6 +10,8 @@ import { persist } from './persist';
 export const controls = new Map<string, (value: number | boolean) => void>();
 /** The current value of the on/off controls (latching keys, toggles, ignition keys, screen power), same keys as `controls`. */
 export const controlValues = new Map<string, () => number | boolean>();
+/** Where each lever, knob and selector stands, same keys as `controls` (they keep their place in the dark). */
+export const controlPositions = new Map<string, () => number>();
 
 let arcCounter = 0;
 /** Build a curved SVG label that follows the top half of the button's outer circumference. */
@@ -322,6 +324,7 @@ export function knob(opts: KnobOpts): HTMLElement {
   };
   render();
   if (key) controls.set(key, (v) => set(Number(v)));
+  if (key) controlPositions.set(key, () => value);
 
   let dragging = false;
   let lastAngle = 0;
@@ -432,6 +435,7 @@ export function lever(opts: LeverOpts): HTMLElement {
   render();
 
   if (key) {
+    controlPositions.set(key, () => value);
     let autoTimer: number | undefined;
     controls.set(key, (v) => {
       // Let the grip visibly slide to its new position.
@@ -523,6 +527,7 @@ export function radioGroup(opts: RadioGroupOpts): HTMLElement {
   });
   items[selected]?.classList.add('selected');
   if (key) {
+    controlPositions.set(key, () => selected);
     controls.set(key, (v) => {
       const i = Number(v);
       if (i === selected || i < 0 || i >= options.length) return;

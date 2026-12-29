@@ -1,7 +1,7 @@
 import './guidebook.css';
 import { sfx } from './sfx';
 import { createPageTurner } from './pageturn';
-import { RANKS, insigniaSvg, titleCase } from './ranks';
+import { MANEUVER_RANK, RANKS, insigniaSvg, titleCase } from './ranks';
 import { orders } from './orders';
 import { service, stats } from './shift';
 import type { Pattern } from './faults';
@@ -287,15 +287,15 @@ function radarFigure(contacts: Extract<Figure, { kind: 'radar' }>['contacts']): 
 /** Each fault type's entry in the manual, for the clearance table. */
 const FAULT_ENTRY: Record<Pattern, { code: string; title: string; id: string }> = {
   sawtooth: { code: 'II-1', title: 'Sawtooth', id: 'trace-sawtooth' },
-  flatline: { code: 'II-2', title: 'Flatline', id: 'trace-flatline' },
-  spikes: { code: 'II-3', title: 'Hull Strike', id: 'trace-spikes' },
-  oscillation: { code: 'II-4', title: 'Resonance', id: 'trace-oscillation' },
-  drift: { code: 'II-5', title: 'Pressure Bleed', id: 'trace-drift' },
-  overheat: { code: 'II-6', title: 'Core Overheat', id: 'core-overheat' },
-  radiation: { code: 'II-7', title: 'Radiation', id: 'radiation' },
-  collision: { code: 'II-8', title: 'Collision', id: 'collision' },
-  carrier: { code: 'II-9', title: 'Carrier Slip', id: 'carrier-slip' },
-  gravity: { code: 'II-10', title: 'Gravity Well', id: 'gravity-well' },
+  flatline: { code: 'II-3', title: 'Flatline', id: 'trace-flatline' },
+  spikes: { code: 'II-4', title: 'Hull Strike', id: 'trace-spikes' },
+  oscillation: { code: 'II-5', title: 'Resonance', id: 'trace-oscillation' },
+  drift: { code: 'II-6', title: 'Pressure Bleed', id: 'trace-drift' },
+  overheat: { code: 'II-7', title: 'Core Overheat', id: 'core-overheat' },
+  radiation: { code: 'II-8', title: 'Radiation', id: 'radiation' },
+  collision: { code: 'II-9', title: 'Collision', id: 'collision' },
+  carrier: { code: 'II-10', title: 'Carrier Slip', id: 'carrier-slip' },
+  gravity: { code: 'II-11', title: 'Gravity Well', id: 'gravity-well' },
 };
 
 /** The other way round: manual entry id → fault type. */
@@ -303,7 +303,9 @@ const ENTRY_FAULT: Record<string, Pattern> = Object.fromEntries(Object.entries(F
 
 function ranksFigure(): string {
   const rows = RANKS.map((r, i) => {
-    const clears = r.unlocks.length
+    const clears = i === MANEUVER_RANK
+      ? '<button type="button" class="g-rank-fault" data-entry-goto="takeoff-landing"><span class="g-code">II-2</span> Takeoff &amp; Landing</button>'
+      : r.unlocks.length
       ? r.unlocks.map((p) => `<button type="button" class="g-rank-fault" data-entry-goto="${FAULT_ENTRY[p].id}"><span class="g-code">${FAULT_ENTRY[p].code}</span> ${esc(FAULT_ENTRY[p].title)}</button>`).join('')
       : `<span class="g-rank-none">${i === RANKS.length - 1 ? 'the top of the ladder' : 'no new fault'}</span>`;
     // crew, petty officers, officers, command: each has its own colour of patch
@@ -386,15 +388,22 @@ function entryBlocks(e: Entry): Block[] {
     ...e.symptoms.map((s) => ({ entry: e.id, html: `<ul class="g-symptoms"><li>${rich(s, true)}</li></ul>` })),
   ];
   if (e.figure) out.push({ entry: e.id, html: renderFigure(e.figure) });
+  const steps = (list: string[]) => list.forEach((s, i) => out.push({
+    entry: e.id, cls: sev,
+    // the step counter carries on across blocks (and pages)
+    html: `<ol class="g-steps" style="counter-reset: step ${i}"><li>${rich(s, true)}</li></ol>`,
+  }));
+  const never = (text: string) => out.push({ entry: e.id, cls: 'g-never', html: `<span class="g-never-mark">✕</span><span>${rich(text, true)}</span>` });
   if (e.steps?.length) {
     out.push({ entry: e.id, keep: true, html: '<h4>Procedure</h4>' });
-    e.steps.forEach((s, i) => out.push({
-      entry: e.id, cls: sev,
-      // the step counter carries on across blocks (and pages)
-      html: `<ol class="g-steps" style="counter-reset: step ${i}"><li>${rich(s, true)}</li></ol>`,
-    }));
+    steps(e.steps);
   }
-  if (e.never) out.push({ entry: e.id, cls: 'g-never', html: `<span class="g-never-mark">✕</span><span>${rich(e.never, true)}</span>` });
+  e.procedures?.forEach((p, i) => {
+    out.push({ entry: e.id, keep: true, breakBefore: i > 0, html: `<h4 data-proc="${p.id}">Procedure: ${esc(p.title)}</h4>` });
+    steps(p.steps);
+    if (p.never) never(p.never);
+  });
+  if (e.never) never(e.never);
   if (e.note) out.push({ entry: e.id, cls: 'g-note', html: rich(e.note, true) });
   // the operator's personal best, pencilled under the entry
   const p = ENTRY_FAULT[e.id];
@@ -460,8 +469,8 @@ function contentsGroup(): Group {
       {
         cls: 'g-orders',
         html: `<div class="g-orders-head">WATCH ORDERS<span>change every shift</span></div>
-          <div class="g-orders-row"><span>Relink code (II-2)</span><span class="g-toc-dots"></span><em data-order="code"></em></div>
-          <div class="g-orders-row"><span>Core coolant loop (II-6)</span><span class="g-toc-dots"></span><em data-order="coolant"></em></div>`,
+          <div class="g-orders-row"><span>Relink code (II-3)</span><span class="g-toc-dots"></span><em data-order="code"></em></div>
+          <div class="g-orders-row"><span>Core coolant loop (II-7)</span><span class="g-toc-dots"></span><em data-order="coolant"></em></div>`,
       },
       { keep: true, html: '<h4>Contents</h4>' },
       ...rows.map((row, i) => ({ html: `<ol class="g-toc${i < rows.length - 1 ? ' g-toc-part' : ''}">${row}</ol>` })),

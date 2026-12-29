@@ -6,7 +6,7 @@ import { initLayout, isEditingLayout, setEditingLayout } from './layout';
 import { createWorkspaceTab } from './workspaces';
 import { el, bus, cabinPower } from './utils';
 import { persist } from './persist';
-import { CARRIER, GLOBE_PLANETS, gravityWell, wellAngle, cancelAllFaults, core, isFaultActive, radarThreat, traceFault } from './faults';
+import { CARRIER, GLOBE_PLANETS, gravityWell, wellAngle, activeFaults, cancelAllFaults, core, isFaultActive, radarThreat, traceFault } from './faults';
 import {
   pushButton, toggle, knob, lever, radioGroup, gauge, led, segmentDisplay, ignitionKey,
   controls, controlValues,
@@ -30,10 +30,12 @@ import { initPromotion } from './promotion';
 import { initCampaign } from './campaign';
 import { initEnding } from './ending';
 import { initContact } from './contact';
+import { endPractice, flyManeuver, initHelm } from './helm';
+import { abortManeuver, currentManeuver, type Maneuver } from './maneuver';
 import { emblemSvg } from './leaders';
 import { dismissBoot } from './loader';
 import { CATALOG, createHullMeter, createShiftButton, createWalletChip, hull, isSafeMode, service, setSafeMode, type FaultInfo } from './shift';
-import { RANKS, isUnlocked, tileRank } from './ranks';
+import { MANEUVER_RANK, RANKS, isUnlocked, tileRank } from './ranks';
 import type { Pattern } from './faults';
 
 const app = document.querySelector<HTMLDivElement>('#app')!;
@@ -85,11 +87,15 @@ function makeConsole() {
   actions.append(
     createHullMeter(),
     createWalletChip(),
-    createShiftButton(),
+    createShiftButton({
+      active: () => activeFaults().length > 0 || isHorizonDrill() || Boolean(currentManeuver()?.training),
+      end: () => { cancelAllFaults(); setHorizonDrill(false); endPractice(); },
+    }),
   );
   triggersDrawer = createTriggersDrawer([
     { title: 'TASKS', caption: 'Manual ch. II · Faults and their procedures', items: tasks },
     { title: 'ATTITUDE', caption: 'Manual I-2 · Artificial horizon', items: [horizonTrigger()] },
+    { title: 'HELM', caption: 'Manual II-2 · Practice only: nothing moves on the chart', items: [maneuverTrigger('takeoff', 'II-2'), maneuverTrigger('landing', 'II-2')] },
   ]);
   statsDrawer = createStatsBoard();
   repairsDrawer = createRepairsDrawer();
@@ -169,7 +175,7 @@ function leftPanel(): HTMLElement {
     showSignal(e.value == null ? 82 : Number(e.value));
     signalQuality.classList.toggle('fault-msg', e.value != null && Number(e.value) < CARRIER.minSignal);
   });
-  // the carrier slips off its frequency in II-9; null puts it back
+  // the carrier slips off its frequency in II-10; null puts it back
   bus.on((e) => {
     if (e.type !== 'frequency') return;
     const mhz = e.value == null ? CARRIER.mhz : Number(e.value);
@@ -306,7 +312,7 @@ function centerPanel(): HTMLElement {
   panel.append(el('div', { class: 'flight-mode-row nav-single' }, [globeDisplay()]));
   panel.append(divider('FLIGHT MODE'));
   // round halo buttons strung along the flight path (style.css): a column, or a row in a wide tile
-  const phases = ['LAUNCH', 'ORBIT', 'CRUISE', 'REENTRY', 'DOCK'];
+  const phases = ['LAUNCH', 'ORBIT', 'CRUISE', 'REENTRY', 'LANDING'];
   const flight = radioGroup({ label: 'FLIGHT MODE', options: phases, icons: phases.map((p) => FLIGHT_ICONS[p]), initial: 2 });
   Object.assign(flight.querySelector<HTMLElement>('.rg-list')!.dataset, { balance: '', aspect: '1.8' });
   panel.append(el('div', { class: 'flight-keys fill-tile' }, [flight]));
@@ -450,7 +456,7 @@ function radarDisplay(): HTMLElement {
   const threatVector = svg.querySelector('.threat-vector') as SVGLineElement;
   let threatShown = false;
   let threatLabel = '';
-  /** Collision contact (II-8): drawn every frame from the fault controller. */
+  /** Collision contact (II-9): drawn every frame from the fault controller. */
   const drawThreat = () => {
     const show = radarOn && radarThreat.active;
     if (show !== threatShown) {
@@ -492,7 +498,7 @@ function radarDisplay(): HTMLElement {
     bus.emit({ type: 'radar', source: 'radar', value: radarOn });
   });
   applyPower();
-  // Only the collision contact (II-8) needs drawing per frame; it returns
+  // Only the collision contact (II-9) needs drawing per frame; it returns
   // straight away while there is none.
   const scan = () => {
     drawThreat();
@@ -555,7 +561,7 @@ function globeDisplay(): HTMLElement {
     meridians.append(ellipse);
   });
   meridianSvg.append(meridians);
-  // II-10: the ship caught in a planet's gravity. The view zooms out (.well) and her orbit is drawn
+  // II-11: the ship caught in a planet's gravity. The view zooms out (.well) and her orbit is drawn
   // around the planet that holds her; the far side of it passes behind the globe.
   const R = 40.6;   // the globe's radius while zoomed out (58 × 0.7, see .well in style.css)
   const wellSvg = document.createElementNS('http://www.w3.org/2000/svg', 'svg');
@@ -765,7 +771,7 @@ function timeSeriesChart(): HTMLElement {
       signal += (target - signal) * 0.12;
       target += (pressureSignal() - target) * 0.018;
       // Nominal trace: slow drift + medium wobble + fine grain, so a dead
-      // flatline (II-2) is unmistakable next to it.
+      // flatline (II-3) is unmistakable next to it.
       sampleIndex++;
       const wander =
         0.07 * Math.sin(sampleIndex * 0.021) +
@@ -920,6 +926,7 @@ function faultTrigger(name: string, label: string, code: string, severity: strin
     sfx.warn();
     if (on) {
       screenFlash();
+      endPractice();
       restoreControls(); // lights were out: controls back to their places before the fault moves them
       scramble();
     }
@@ -950,8 +957,34 @@ function horizonTrigger(): HTMLElement {
     if (isSafeMode()) return;
     const on = !isHorizonDrill();
     sfx.warn();
-    if (on) { screenFlash(); cancelAllFaults(); }
+    if (on) { screenFlash(); cancelAllFaults(); endPractice(); }
     setHorizonDrill(on);
+  });
+  return btn;
+}
+
+/** Training button that runs a takeoff or landing for practice; the voyage is not touched. */
+function maneuverTrigger(kind: Maneuver, code: string): HTMLElement {
+  const btn = el('button', { class: 'fault-item sev-caution', type: 'button', role: 'menuitemcheckbox' } as any);
+  const running = () => { const m = currentManeuver(); return Boolean(m?.training && m.kind === kind); };
+  const paint = () => {
+    const on = running();
+    const locked = service.filedRank() < MANEUVER_RANK;
+    const need = RANKS[MANEUVER_RANK].title;
+    btn.classList.toggle('active', on);
+    btn.classList.toggle('locked', locked);
+    btn.disabled = locked;
+    btn.dataset.clearance = locked ? need : '';
+    btn.title = locked ? `Needs ${need} clearance` : '';
+    btn.setAttribute('aria-checked', String(on));
+    btn.innerHTML = `<span class="fi-code">${code}</span><span class="fi-name">${kind.toUpperCase()}</span><span class="fi-state">${on ? 'ACTIVE' : 'PRACTICE'}</span>`;
+  };
+  paint();
+  bus.on((e) => { if (e.type === 'maneuver' || e.type === 'rank-filed') paint(); });
+  btn.addEventListener('click', () => {
+    if (running()) { abortManeuver(); return; }
+    cancelAllFaults();
+    flyManeuver(kind, true);
   });
   return btn;
 }
@@ -1116,6 +1149,7 @@ initPromotion();
 initCampaign();
 initEnding();
 initContact();
+initHelm();
 document.body.appendChild(createEditTab());
 document.body.append(...createWorkspaceTab());
 // a side drawer opening puts the manual away

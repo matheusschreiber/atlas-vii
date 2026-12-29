@@ -23,7 +23,7 @@ export function initContact() {
     open = v;
     panel.classList.toggle('open', v);
     tab.classList.toggle('open', v);
-    if (v) paint();
+    if (v) { bus.emit({ type: 'edge-panel', source: 'contact' }); paint(); }
   };
   tab.addEventListener('click', () => { sfx.tick(); setOpen(!open); });
   window.addEventListener('keydown', (e) => { if (e.key === 'Escape' && open) setOpen(false); });
@@ -79,6 +79,7 @@ export function initContact() {
   }
 
   bus.on((e) => {
+    if (e.type === 'edge-panel' && e.source !== 'contact' && open) setOpen(false);
     if (e.type === 'contact') {
       paint();
       if (e.source === 'new') { tab.classList.remove('pop'); void tab.offsetWidth; tab.classList.add('pop'); }

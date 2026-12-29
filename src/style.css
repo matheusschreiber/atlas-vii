@@ -2164,7 +2164,7 @@ body {
 .globe-orbit { fill: none; stroke: rgba(131,222,164,.48); stroke-width: 1; stroke-dasharray: 3 3; transform: rotate(-18deg); transform-origin: 100px 75px; }
 .globe-frame { fill: none; stroke: #9aaea0; stroke-width: 1.4; stroke-linecap: square; filter: drop-shadow(0 0 3px rgba(178,255,202,.4)); }
 .globe-pole { fill: #c5ffd0; filter: drop-shadow(0 0 5px #5eff9a); }
-/* II-10 gravity well: the view zooms out and the ship's orbit appears round the planet that holds her */
+/* II-11 gravity well: the view zooms out and the ship's orbit appears round the planet that holds her */
 .globe-sphere, .globe-latitudes, .globe-pole, .globe-meridians { transform-origin: 100px 75px; transition: transform 0.5s ease; }
 .globe-display.well :is(.globe-sphere, .globe-latitudes, .globe-pole, .globe-meridians) { transform: scale(0.7); }
 .globe-display.well.held .globe-orbit { display: none; }
@@ -3942,7 +3942,7 @@ body {
 .panel.spread > .panel-section { display: flex; flex-direction: column; gap: inherit; }
 /* THROTTLES and MASTER share a row when they are neighbours and fit; else they wrap */
 
-/* Collision contact on the radar (failure II-8) */
+/* Collision contact on the radar (failure II-9) */
 .radar-threat .threat-blip { fill: #ff5a3a; filter: drop-shadow(0 0 5px #ff3a1f); }
 .radar-threat .threat-ring {
   fill: none;
@@ -4213,6 +4213,7 @@ body {
 .shift-btn.running { color: var(--tube-amber); }
 .shift-btn.running .sh-rec { color: #ff5a3a; animation: sh-rec 1.2s steps(2, start) infinite; }
 .shift-btn .sh-clock { min-width: 4ch; text-align: right; font-variant-numeric: tabular-nums; }
+.shift-btn.training { color: #ffb48a; }
 .shift-btn.confirm { color: #fff1e8; background: linear-gradient(180deg, #8a1f14, #4a0d08); }
 .shift-btn.done { color: #0c1a10; background: linear-gradient(180deg, #8ef0a8, #3fae66); }
 @keyframes sh-rec { to { visibility: hidden; } }
@@ -4499,7 +4500,7 @@ body.blackout #app { animation: bo-die 3.6s ease-in forwards; }
    moves the console with transform only; the light change is this overlay's opacity */
 .ffx-flash { position: absolute; inset: 0; opacity: 0; will-change: opacity; }
 
-/* II-2 flatline: static and tearing */
+/* II-3 flatline: static and tearing */
 .ffx-static {
   position: absolute;
   inset: -60px;
@@ -4512,7 +4513,7 @@ body.blackout #app { animation: bo-die 3.6s ease-in forwards; }
   0% { transform: translate(0, 0); } 25% { transform: translate(-40px, 30px); }
   50% { transform: translate(50px, -20px); } 75% { transform: translate(-20px, -50px); }
 }
-/* II-9 carrier slip: the same hiss, much fainter */
+/* II-10 carrier slip: the same hiss, much fainter */
 .ffx-carrier .ffx-static { opacity: 0.035; }
 .ffx-flatline .seg-screen, .ffx-flatline .time-series-screen { animation: ffx-screen-flicker 0.9s steps(1) infinite; }
 /* (steps(1): the filter changes only twice per cycle, cheap) */
@@ -4521,22 +4522,22 @@ body.blackout #app { animation: bo-die 3.6s ease-in forwards; }
 /* swaying / listing moves the console as one GPU layer instead of repainting it */
 .ffx-oscillation .console, .ffx-drift .console { will-change: translate, rotate; }
 
-/* II-4 oscillation: the console sways; --sway (px) grows with the resonance */
+/* II-5 oscillation: the console sways; --sway (px) grows with the resonance */
 .ffx-oscillation .console { animation: ffx-sway 1.8s ease-in-out infinite; }
 @keyframes ffx-sway {
   0%, 100% { translate: calc(var(--sway, 3) * -1px) 0; rotate: calc(var(--sway, 3) * 0.025deg); }
   50% { translate: calc(var(--sway, 3) * 1px) 0; rotate: calc(var(--sway, 3) * -0.025deg); }
 }
 
-/* II-5 drift: the ship lists slowly */
+/* II-6 drift: the ship lists slowly */
 .ffx-drift .console { animation: ffx-list 7s ease-in-out infinite; }
 @keyframes ffx-list { 0%, 100% { rotate: 0deg; translate: 0 0; } 30% { rotate: -0.35deg; translate: -4px 2px; } 70% { rotate: 0.3deg; translate: 3px 1px; } }
 
-/* II-10 gravity well: something heavy pulls at the ship */
+/* II-11 gravity well: something heavy pulls at the ship */
 .ffx-gravity .console { will-change: translate; animation: ffx-sink 4.5s ease-in-out infinite; }
 @keyframes ffx-sink { 0%, 100% { translate: 0 0; } 60% { translate: 0 6px; } 75% { translate: 0 5px; } }
 
-/* II-6 overheat: heat haze, stronger as the core heats up */
+/* II-7 overheat: heat haze, stronger as the core heats up */
 .ffx-haze {
   position: absolute;
   inset: 0;
@@ -4557,7 +4558,7 @@ body.blackout #app { animation: bo-die 3.6s ease-in forwards; }
 }
 @keyframes ffx-wobble { from { transform: scaleY(1); opacity: 0.6; } to { transform: scaleY(1.06) translateY(-6px); opacity: 1; } }
 
-/* II-7 radiation: green grain */
+/* II-8 radiation: green grain */
 .ffx-grain {
   position: absolute;
   inset: -60px;
@@ -4568,7 +4569,7 @@ body.blackout #app { animation: bo-die 3.6s ease-in forwards; }
 }
 .ffx-radiation .ffx-vignette { box-shadow: inset 0 0 0 3px rgba(var(--ffx), 0.55), inset 0 0 110px rgba(90, 255, 120, 0.3); }
 
-/* II-8 collision: red light sweeping around the beacon bulb (--bx/--by: its centre) */
+/* II-9 collision: red light sweeping around the beacon bulb (--bx/--by: its centre) */
 .ffx-beacon {
   position: absolute;
   left: var(--bx, 50%);
@@ -7134,6 +7135,22 @@ body {
 .ct-btn.wave { color: #0c1a10; background: linear-gradient(180deg, #8ef0a8, #3fae66); }
 .ct-result { padding: 8px 10px; border-radius: 3px; font-size: 11px; line-height: 1.45; background: rgba(0, 0, 0, 0.3); }
 .ct-result.tone-good { color: #a8e8b8; } .ct-result.tone-warn { color: #ffd166; } .ct-result.tone-bad { color: #ff8c72; }
+/* ---- HELM: takeoff and landing (helm.ts), same tab and panel as CONTACT ---------------------- */
+.helm-tab, .helm-panel { --ct: #7ee8b0; }
+.contact-tab:not(.helm-tab):not([hidden]) ~ .helm-tab { right: 37px; }   /* beside a contact, if there is one */
+.contact-tab:not(.helm-tab):not([hidden]) ~ .helm-panel { right: 84px; }
+.hm-icon { flex: none; display: grid; place-items: center; width: 46px; height: 46px; border-radius: 50%; border: 1px solid #070909; background: radial-gradient(circle at 50% 35%, #2c4138, #0d1714); box-shadow: 0 0 0 1px var(--ct); color: var(--ct); }
+.hm-icon svg { width: 26px; height: 26px; filter: drop-shadow(0 0 4px var(--ct)); }
+.hm-steps { display: grid; grid-auto-flow: column; grid-auto-columns: 1fr; gap: 4px; }
+.hm-steps span { height: 7px; border-radius: 2px; background: #0c1212; box-shadow: inset 0 0 0 1px rgba(255, 255, 255, 0.12); }
+.hm-steps .done { background: #3fae66; }
+.hm-steps .now { background: #ffd166; box-shadow: 0 0 8px rgba(255, 209, 102, 0.7); }
+.hm-count { align-items: center; }
+.hm-bar { flex: 1; height: 8px; border-radius: 4px; overflow: hidden; background: #0c1212; box-shadow: inset 0 0 0 1px rgba(255, 255, 255, 0.12); }
+.hm-fill { display: block; width: 0; height: 100%; background: var(--ct); transition: width 0.25s linear; }
+.ct-btn.plain { color: #d8dccf; background: linear-gradient(180deg, #4a5352, #2a3132); }
+.nv-depart.waiting { background: linear-gradient(180deg, #ffe0a0, #d9a441); }
+.ws-voyage.helm .wsv-info { color: #eafff1; font-weight: 700; }
 .nv-rg-rel { font-family: var(--font-mono); font-size: 8.5px; letter-spacing: 0.5px; color: var(--ink-soft, #7d8882); }
 .nv-rg-rel.up { color: #2f6a44; } .nv-rg-rel.down { color: #9a2a1c; }
 

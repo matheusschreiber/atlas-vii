@@ -20,6 +20,7 @@ import { bus, el } from './utils';
 import { sfx } from './sfx';
 import { controls } from './widgets';
 import { persist } from './persist';
+import { isBeingFlown } from './maneuver';
 import { activeFaults, cancelAllFaults, startFault, type Pattern } from './faults';
 import { RANKS, isUnlocked, listTiles, rankIndex, ribbonsBetween, titleCase, unlocksAt, type Ribbon } from './ranks';
 import { orders } from './orders';
@@ -41,12 +42,12 @@ export const CATALOG: FaultInfo[] = [
     controls.get('lever:MIX')?.(78);
     controls.get('btn:AUTOPILOT')?.(false);
   } },
-  { name: 'flatline', label: 'FLATLINE', code: 'II-2', severity: 'caution', scramble: () => {
+  { name: 'flatline', label: 'FLATLINE', code: 'II-3', severity: 'caution', scramble: () => {
     controls.get('radio:BAND')?.(0); // VHF
     controls.get('btn:DECODE')?.(false);
     controls.get('btn:RELAY')?.(false);
   } },
-  { name: 'spikes', label: 'HULL STRIKE', code: 'II-3', severity: 'critical', scramble: () => {
+  { name: 'spikes', label: 'HULL STRIKE', code: 'II-4', severity: 'critical', scramble: () => {
     controls.get('tog:SHIELDS')?.(false);
     controls.get('tog:CLOAK')?.(false);
     controls.get('lever:MAIN')?.(65);
@@ -54,40 +55,40 @@ export const CATALOG: FaultInfo[] = [
     controls.get('lever:RCS')?.(10);
     controls.get('btn:TRACK')?.(false);
   } },
-  { name: 'oscillation', label: 'RESONANCE', code: 'II-4', severity: 'critical', scramble: () => {
+  { name: 'oscillation', label: 'RESONANCE', code: 'II-5', severity: 'critical', scramble: () => {
     controls.get('btn:NARROW')?.(false);
     controls.get('lever:AUX')?.(70);
     controls.get('knob:FINE TUNE')?.(0);
     controls.get('tog:GRAV GEN')?.(true);
     controls.get('radio:FLIGHT MODE')?.(2); // CRUISE
   } },
-  { name: 'drift', label: 'DRIFT', code: 'II-5', severity: 'caution', scramble: () => {
+  { name: 'drift', label: 'DRIFT', code: 'II-6', severity: 'caution', scramble: () => {
     controls.get('ign:IGNITION')?.(2);      // ON
     controls.get('ign:AUX IGNITION')?.(0);  // OFF: must be turned through to START
   } },
-  { name: 'overheat', label: 'OVERHEAT', code: 'II-6', severity: 'critical', scramble: () => {
+  { name: 'overheat', label: 'OVERHEAT', code: 'II-7', severity: 'critical', scramble: () => {
     controls.get('lever:MAIN')?.(70);
     controls.get('lever:MIX')?.(70);
     controls.get(`tog:${orders.coolant()}`)?.(true); // this shift's coolant loop (watch orders)
   } },
-  { name: 'radiation', label: 'RADIATION', code: 'II-7', severity: 'critical', scramble: () => {
+  { name: 'radiation', label: 'RADIATION', code: 'II-8', severity: 'critical', scramble: () => {
     controls.get('tog:LIFE SUPP')?.(false);
     controls.get('btn:ABORT')?.(false);
     controls.get('knob:RF GAIN')?.(80);
   } },
-  { name: 'collision', label: 'COLLISION', code: 'II-8', severity: 'critical', scramble: () => {
+  { name: 'collision', label: 'COLLISION', code: 'II-9', severity: 'critical', scramble: () => {
     // the radar is left as it is: a dark radar has to be switched on, a running one just carries on
     controls.get('btn:SCAN')?.(false);
     controls.get('btn:AUTOPILOT')?.(true);
     controls.get('lever:RCS')?.(15);
     controls.get('radio:FLIGHT MODE')?.(2); // CRUISE
   } },
-  { name: 'carrier', label: 'CARRIER SLIP', code: 'II-9', severity: 'caution', scramble: () => {
+  { name: 'carrier', label: 'CARRIER SLIP', code: 'II-10', severity: 'caution', scramble: () => {
     controls.get('knob:FINE TUNE')?.(0);
     controls.get('knob:RF GAIN')?.(20);
     controls.get('btn:TRACK')?.(false);
   } },
-  { name: 'gravity', label: 'GRAVITY WELL', code: 'II-10', severity: 'critical', scramble: () => {
+  { name: 'gravity', label: 'GRAVITY WELL', code: 'II-11', severity: 'critical', scramble: () => {
     // the planetary view is left as it is; the fault picks a planet that is not on it
     controls.get('radio:FLIGHT MODE')?.(2); // CRUISE
     controls.get('lever:MAIN')?.(15);
@@ -482,6 +483,8 @@ function tick() {
   }
   if (SHIFT_MS - elapsed < QUIET_END_MS || safeMode) return;
 
+  // nothing breaks out during a takeoff or a landing, nor in the first moments after it
+  if (isBeingFlown()) { nextAt = Math.max(nextAt, now + 8000); return; }
   const live = activeFaults();
   if (live.length === 0 && now >= nextAt) {
     const left = openingFault ? CATALOG.find((x) => x.name === openingFault) : null;
@@ -839,8 +842,11 @@ export function createHullMeter(): HTMLElement {
 /** What the spacebar leaves alone: dialogs over the console (their own buttons take it), the boot screen, edit mode. */
 const SPACE_BLOCKED = '.boot, .shift-report, .cm-overlay, .cp-ending, body.edit-layout';
 
-/** Top-bar START SHIFT / countdown button. Click twice to stand down early. Key: Space (always twice to end). */
-export function createShiftButton(): HTMLElement {
+/**
+ * Top-bar START SHIFT / countdown button. Click twice to stand down early. Key: Space (always twice to end).
+ * While something from the Triggers tab runs it reads END TRIGGER and stops that instead.
+ */
+export function createShiftButton(trigger: { active: () => boolean; end: () => void }): HTMLElement {
   const btn = el('button', { class: 'chip-btn shift-btn', type: 'button' });
   let confirmTimer: number | undefined;
   let confirming = false;
@@ -848,7 +854,13 @@ export function createShiftButton(): HTMLElement {
     btn.classList.toggle('running', running);
     btn.classList.toggle('confirm', confirming);
     btn.classList.toggle('done', running && timeUp);
-    if (!running) {
+    const training = !running && trigger.active();
+    btn.classList.toggle('training', training);
+    if (training) {
+      btn.innerHTML = `<span class="sh-icon">■</span> END TRIGGER${confirming ? '?' : ''}`;
+      btn.title = confirming ? 'Click or press Space again to stop the training run' : 'Stop the training run (Space twice)';
+      clockText = null;
+    } else if (!running) {
       btn.innerHTML = '<span class="sh-icon">▶</span> START SHIFT';
       btn.title = 'Start a 5-minute watch: faults trigger on their own (Space)';
       clockText = null;
@@ -871,9 +883,10 @@ export function createShiftButton(): HTMLElement {
   };
   const press = (byKey: boolean) => {
     if (failing) return;
-    if (!running) { startShift(); return; }
-    // a completed watch ends on one click, but a stray spacebar should not end it
-    if (!confirming && (byKey || !timeUp)) {
+    const training = !running && trigger.active();
+    if (!running && !training) { startShift(); return; }
+    // a training run or a completed watch ends on one click, but a stray spacebar should not end it
+    if (!confirming && (byKey || !(training || timeUp))) {
       confirming = true;
       sfx.tick();
       paint();
@@ -882,6 +895,7 @@ export function createShiftButton(): HTMLElement {
     }
     window.clearTimeout(confirmTimer);
     confirming = false;
+    if (training) { sfx.tick(); trigger.end(); paint(); return; }
     finish(!timeUp);
   };
   btn.addEventListener('click', () => press(false));
@@ -915,7 +929,7 @@ export function createShiftButton(): HTMLElement {
   }, true);
   window.addEventListener('blur', () => { spaceHeld = false; });
   bus.on((e) => {
-    if (e.type === 'shift') { confirming = false; window.clearTimeout(confirmTimer); paint(); }
+    if (e.type === 'shift' || (!running && ['fault-started', 'fault-ended', 'horizon-drill', 'maneuver'].includes(e.type))) { confirming = false; window.clearTimeout(confirmTimer); paint(); }
     if (e.type === 'streak' && running && !confirming) paint();
   });
   paint();
