@@ -27,7 +27,7 @@ import { initFeedback } from './feedback';
 import { initCabin, restoreControls } from './cabin';
 import { createRankBadge, initClearance } from './clearance';
 import { initPromotion } from './promotion';
-import { campaign, drainFuel, fillFuel, fuel, teleport, teleportTo, initCampaign } from './campaign';
+import { campaign, drainFuel, fillFuel, fuel, teleport, teleportTo, AUTOPILOT_BURN, distressCall, testDistress, initCampaign } from './campaign';
 import { planet } from './sector';
 import { initEnding } from './ending';
 import { initContact } from './contact';
@@ -94,7 +94,7 @@ function makeConsole() {
   );
   triggersDrawer = createTriggersDrawer([
     { title: 'FUEL', caption: 'Manual I-5 · Not practice: these change the real tank, on shift too', items: [drainTrigger(), fillTrigger()], live: true },
-    { title: 'VOYAGE', caption: 'Not practice: she really docks there, on shift too', items: [teleportTrigger()], live: true },
+    { title: 'VOYAGE', caption: 'Not practice: she really docks there, and a ship really runs dry', items: [teleportTrigger(), distressTrigger()], live: true },
     { title: 'MONEY', caption: 'Not practice: these change your real credits', items: [moneyTrigger()], live: true },
     { title: 'TASKS', caption: 'Manual ch. II · Faults and their procedures', items: tasks },
     { title: 'ATTITUDE', caption: 'Manual I-2 · Artificial horizon', items: [horizonTrigger()] },
@@ -243,7 +243,7 @@ function centerPanel(): HTMLElement {
       el('div', { class: 'gauge-readout beacon-state' }, [el('span', { class: 'ok', textContent: 'CLEAR' }), el('span', { class: 'alert', textContent: 'ALERT' })]),
     ]),
     gauge({ label: 'POWER', min: 0, max: 100, redline: 92, unit: '%', driver: () => state.power }),
-    gauge({ label: 'FUEL', min: 0, max: 100, redline: 20, unit: '%', warnBelow: true, driver: () => fuel.get(), always: true }),
+    fuelGauge(),
   );
   panel.append(gaugeRow);
 
@@ -885,6 +885,20 @@ function horizonLed(): HTMLElement {
   return cell;
 }
 
+/** The FUEL gauge, with a flag on its dial while the autopilot makes her burn faster. */
+function fuelGauge(): HTMLElement {
+  const g = gauge({ label: 'FUEL', min: 0, max: 100, redline: 20, unit: '%', warnBelow: true, driver: () => fuel.get(), always: true });
+  const flag = el('div', { class: 'fuel-burn', title: `Autopilot engaged: burning fuel ${AUTOPILOT_BURN} times as fast` }, [
+    el('span', { class: 'fuel-burn-k', textContent: 'AUTOPILOT' }),
+    el('span', { class: 'fuel-burn-v', textContent: `BURN ×${AUTOPILOT_BURN}` }),
+  ]);
+  g.querySelector('.gauge-needle-layer')!.before(flag);   // on the dial, under the needle
+  const paint = () => g.classList.toggle('thirsty', fuel.thirsty());
+  bus.on((e) => { if (e.type === 'campaign' || e.type === 'campaign-tick' || (e.type === 'button' && e.source === 'AUTOPILOT')) paint(); });
+  paint();
+  return g;
+}
+
 /** FUEL status lamp: amber from the gauge's red zone down, or when the tank will not last to port; red when it is dry. */
 function fuelLed(): HTMLElement {
   const cell = led({ label: 'FUEL', color: 'green' });
@@ -1042,6 +1056,12 @@ const teleportTrigger = () => liveTrigger('VI-2', 'TELEPORT', 'practice', () => 
   const nowhere = campaign.ship().at && !campaign.ship().course;
   return { text: to ? planet(to).name : nowhere ? 'NO COURSE' : 'TASK RUNNING', off: !to };
 }, () => { screenFlash(); teleport(); });
+
+/** Another ship runs out of fuel now, instead of waiting for it to happen. */
+const distressTrigger = () => liveTrigger('VI-2b', 'DISTRESS CALL', 'practice', () => {
+  const call = distressCall();
+  return { text: call ? call.name : 'READY', off: Boolean(call) };
+}, testDistress);
 
 /** Credits given and taken, for nothing. BROKE takes the lot. */
 function moneyTrigger(): HTMLElement {

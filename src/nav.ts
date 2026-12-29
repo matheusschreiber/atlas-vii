@@ -14,16 +14,18 @@
  * Sector dispatches (captures, shortages, rebellions) are listed at the bottom.
  */
 import { bus, el } from './utils';
+import { sfx } from './sfx';
 import { createSideDrawer } from './sidedrawer';
 import { formatCredits, hull, isShiftRunning, stats, wallet } from './shift';
 import {
   SLOT_UNITS, UPGRADES, adriftState, bestKnownSale, buy, buyFuel, buyUpgrade, fuel, campaign, colonize, colonizeTerms, condFactor, deliverOrder,
+  ALLY_REL, abandonRescue, answerDistress, detourState, distressCall, rescueTerms,
   AI_WATCH_S, dockedAt, dump, helmState, startJourney, heldOf, holdUnits, laneRival, newCampaign, plotCourse, regionOf, shipRegion, quote, reverseCourse, roomFor, sell, shipPosition, shipRival, type How,
 } from './campaign';
 import { OPEN_SPACE, chartSvg } from './sectorchart';
 import { GOOD_COLOR, goodIcon, sectionIcon, type SectionIcon } from './icons';
 import { emblemSvg, leaderSvg } from './leaders';
-import { CW, CH, FLEET, lenText, GOODS, OURS, PLANETS, REGIMES, REGIONS, good, isFragile, laneBetween, neighbours, planet, regime, type GoodId, type PlanetId } from './sector';
+import { CW, CH, FLEET, lenText, GOODS, OURS, PLANETS, REGIMES, REGIONS, good, isFragile, isPatrol, laneBetween, neighbours, planet, regime, type GoodId, type PlanetId } from './sector';
 
 const fmtNum = (n: number) => (Number.isInteger(n) ? String(n) : n.toFixed(2).replace(/0$/, ''));
 function fmtWatches(n: number): string {
@@ -152,7 +154,7 @@ export function createNavDrawer(): HTMLElement {
   // the hover card floats above everything on screen, so the monitor's edge never cuts it off
   card.classList.add('nv-card-float');
   document.body.append(card);
-  bus.on((e) => { if (e.type === 'side-drawer' && e.source === 'nav' && !e.value) { hovered = null; pinned = null; hoveredShip = null; card.classList.remove('show'); } });
+  bus.on((e) => { if (e.type === 'side-drawer' && e.source === 'nav' && !e.value) { hovered = null; pinned = null; hoveredShip = null; pinnedShip = null; card.classList.remove('show'); } });
   window.addEventListener('resize', () => placeCard());
   document.addEventListener('scroll', () => placeCard(), { passive: true, capture: true });   // the drawer scrolling moves the chart
   const led = el('span', { class: 'nv-mon-led' });
@@ -235,6 +237,7 @@ export function createNavDrawer(): HTMLElement {
     svg?.setAttribute('viewBox', `${view.x.toFixed(2)} ${view.y.toFixed(2)} ${view.w.toFixed(2)} ${vh().toFixed(2)}`);
     const far = Math.max(0, Math.min(1, (view.w - FAR_W) / (MAX_W - FAR_W)));
     svg?.style.setProperty('--nvp', (1 + far * 0.6).toFixed(2));    // planets and ships
+    svg?.style.setProperty('--nvs', (1 + far * 2).toFixed(2));      // ships
     svg?.style.setProperty('--nvt', (1 + far * 1.4).toFixed(2));    // names, on top of that
     svg?.classList.toggle('far', far > 0.45);                       // the small print goes
     placeCard();
@@ -263,7 +266,7 @@ export function createNavDrawer(): HTMLElement {
   }
   function centreOnShip(instant = false) {
     const pos = shipPosition();
-    const lost = adriftState();
+    const lost = adriftState() ?? detourState();
     if (lost) { centreOn(lost.x, lost.y, instant); return; }
     const a = planet((pos.at ?? pos.from)!), b = pos.at ? a : planet(pos.to!);
     const t = pos.at ? 0 : pos.progress / pos.len;
@@ -318,7 +321,7 @@ export function createNavDrawer(): HTMLElement {
     const ps = campaign.planet(id);
     const here = shipPosition().at;
     const lane = here && here !== id ? laneBetween(here, id) : null;
-    const fleets = campaign.fleet().filter((m) => m.at === id || m.to === id);
+    const fleets = campaign.fleet().filter((m) => !m.aside && !m.drift && (m.at === id || m.to === id));
     const lines: HTMLElement[] = [
       el('div', { class: 'nv-card-kind', textContent: p.kindLabel.toUpperCase() }),
       el('div', { class: 'nv-card-name', textContent: p.name }),
@@ -331,28 +334,37 @@ export function createNavDrawer(): HTMLElement {
         el('dt', { textContent: 'Space' }), el('dd', { className: Object.keys(regionOf(id).faults).length ? 'hz' : 'calm', textContent: regionOf(id).hazards }),
       ]),
     ];
-    if (fleets.length) lines.push(el('div', { class: 'nv-card-fleet', textContent: fleets.map((m) => `${regime(m.regime).short}: ${m.at === id ? (campaign.planet(id).owner === m.regime ? 'in port' : 'pressing') : 'inbound'}`).join(' · ') }));
+    if (fleets.length) lines.push(el('div', { class: 'nv-card-fleet', textContent: fleets.map((m) => `${regime(m.regime).short}: ${m.at === id ? (isPatrol(m.id) || campaign.planet(id).owner === m.regime ? 'in port' : 'pressing') : 'inbound'}`).join(' · ') }));
     const status = id === here ? (dockedAt() ? 'You are docked here' : waitingIn() ? 'In port here · finish your shift to go ashore' : 'The ATLAS-VII is here') : lane ? `${lenText(lane.len)} watch${lane.len === 1 ? '' : 'es'} from here${laneRival(here!, id) ? ` · contested (${regime(laneRival(here!, id)!).short})` : ''}${dockedAt() ? ' · click to plot' : ''}` : 'No direct lane from here';
     lines.push(el('div', { class: 'nv-card-status', textContent: status }));
     card.replaceChildren(...lines);
     card.dataset.id = id;
     delete card.dataset.ship;
-    card.classList.remove('ship-card');
+    card.classList.remove('ship-card', 'pinned');
     card.classList.add('show');
     placeCard();
   }
 
   /* ---- ships on the chart: a card for each fleet ship, and for the ATLAS-VII ---- */
   let hoveredShip: string | null = null;
+  let pinnedShip: string | null = null;      // a drifting ship that was clicked: her card stays, with its button
+  let pressing = false;                      // the card's button is being pressed: leave it be until it is let go
+  card.addEventListener('pointerdown', () => { pressing = true; });
+  window.addEventListener('pointerup', () => { window.setTimeout(() => { pressing = false; }, 0); });
+  /** With the pointer on nothing: the card that was pinned, if any. */
+  const restCard = () => { if (pinnedShip) showShipCard(pinnedShip); else showCard(hovered ?? pinned); };
   /** Sector-seconds as on-shift minutes (sector time runs at full speed on shift, slower off it). */
   const mins = (sec: number) => (sec < 60 ? 'under a minute' : `~${Math.round(sec / 60)} min`);
   function showShipCard(sid: string) {
     const lines: HTMLElement[] = sid === 'atlas' ? atlasLines() : fleetLines(sid);
-    if (!lines.length) { hoveredShip = null; showCard(pinned); return; }
+    if (pinnedShip === sid && distressCall()?.id !== sid) pinnedShip = null;   // helped, or towed in
+    if (!lines.length) { hoveredShip = null; pinnedShip = null; showCard(pinned); return; }
+    if (pressing && card.dataset.ship === sid) return;
     card.replaceChildren(...lines);
     card.dataset.ship = sid;
     delete card.dataset.id;
     card.classList.add('show', 'ship-card');
+    card.classList.toggle('pinned', pinnedShip === sid);
     placeCard();
   }
   function fleetLines(sid: string): HTMLElement[] {
@@ -371,13 +383,29 @@ export function createNavDrawer(): HTMLElement {
     ];
     let status = '';
     let threat = '';
+    if (m.drift) return wreckLines(sid, rg.color, [
+      el('div', { class: 'nv-card-kind', textContent: `DISTRESS CALL · ${rg.short}` }),
+      el('div', { class: 'nv-card-name nv-sc-name' }, [flag, el('span', { textContent: f.name })]),
+    ], friendly ? null : campaign.relation(m.regime));
+    if (m.aside) {
+      const h = adriftState()?.helper;
+      const ours = h?.id === m.id;
+      dl.push(el('dt', { textContent: 'Doing' }), el('dd', { class: 'calm', textContent: ours ? 'bringing you fuel' : 'heading back after a rescue' }));
+      card.style.setProperty('--sc', rg.color);
+      return [
+        el('div', { class: 'nv-card-kind', textContent: ours ? `COMING TO HELP · ${rg.short}` : `${rg.short} VESSEL` }),
+        el('div', { class: 'nv-card-name nv-sc-name' }, [flag, el('span', { textContent: f.name })]),
+        el('dl', {}, dl),
+        ...(ours ? [el('div', { class: 'nv-card-status', textContent: `Alongside in about ${mmss(h!.leftMs)}` })] : []),
+      ];
+    }
     if (m.at) {
       const ps = campaign.planet(m.at);
-      if (ps.owner === m.regime) {
+      if (isPatrol(sid) || ps.owner === m.regime) {
         dl.push(el('dt', { textContent: 'Doing' }), el('dd', { textContent: `in port at ${planet(m.at).name}` }));
         status = `Sails again in ${mins(Math.max(0, m.dwell))}`;
       } else {
-        const defended = campaign.fleet().some((x) => x.at === m.at && x.regime === ps.owner) || (ps.owner === OURS && dockedAt() === m.at);
+        const defended = campaign.fleet().some((x) => !x.aside && !isPatrol(x.id) && x.at === m.at && x.regime === ps.owner) || (ps.owner === OURS && dockedAt() === m.at);
         const rate = rg.press * (m.regime === 'cartel' && planet(m.at).size === 3 ? 1.5 : 1) * (defended ? 0.4 : 1);
         dl.push(el('dt', { textContent: 'Doing' }), el('dd', { class: 'hz', textContent: `pressing ${planet(m.at).name} · loyalty ${Math.round(ps.loyalty)} %` }));
         status = `${planet(m.at).name} falls in ${mins(ps.loyalty / rate)}${defended ? ' (defended: slowed)' : ''}`;
@@ -389,18 +417,42 @@ export function createNavDrawer(): HTMLElement {
       dl.push(el('dt', { textContent: 'Course' }), el('dd', { textContent: `${planet(m.from!).name} → ${planet(m.to!).name} · ${Math.round(frac * 100)} %` }));
       status = `Arrives at ${planet(m.to!).name} in ${mins(((lane.len - m.progress) * AI_WATCH_S) / rg.speed)}`;
       const dest = campaign.planet(m.to!);
-      if (!friendly && dest.owner === OURS) threat = `Bound for ${planet(m.to!).name}, one of ours.`;
+      if (!friendly && !isPatrol(sid) && dest.owner === OURS) threat = `Bound for ${planet(m.to!).name}, one of ours.`;
       const pos = shipPosition();
       if (!pos.at && ((pos.from === m.from && pos.to === m.to) || (pos.from === m.to && pos.to === m.from))) threat = threat || (friendly ? 'Sharing your lane.' : 'On your lane!');
     }
     const out = [
-      el('div', { class: 'nv-card-kind', textContent: friendly ? 'FRIENDLY · DIRECTORATE NAVY' : `HOSTILE · ${rg.short} WARSHIP` }),
+      el('div', { class: 'nv-card-kind', textContent: friendly ? 'FRIENDLY · DIRECTORATE NAVY' : `${isPatrol(sid) ? 'PATROL' : 'HOSTILE'} · ${rg.short} WARSHIP` }),
       el('div', { class: 'nv-card-name nv-sc-name' }, [flag, el('span', { textContent: f.name })]),
       el('dl', {}, dl),
     ];
     if (threat) out.push(el('div', { class: 'nv-sc-threat', textContent: threat }));
     out.push(el('div', { class: 'nv-card-status', textContent: `${status} · times on shift` }));
     card.style.setProperty('--sc', rg.color);
+    return out;
+  }
+  /** A ship out of fuel: what helping her takes, and the order to go. */
+  function wreckLines(sid: string, colour: string, head: HTMLElement[], rel: number | null): HTMLElement[] {
+    const t = rescueTerms(sid)!, call = distressCall()!;
+    const under = detourState()?.id === sid;
+    card.style.setProperty('--sc', colour);
+    const out = [...head, el('dl', {}, [
+      el('dt', { textContent: 'Doing' }), el('dd', { class: 'hz', textContent: 'adrift, out of fuel' }),
+      el('dt', { textContent: 'Tugs in' }), el('dd', { textContent: mmss(call.leftMs) }),
+      ...(under ? [] : [
+        el('dt', { textContent: 'Reach her' }), el('dd', { className: t.ms > call.leftMs ? 'hz' : '', textContent: `about ${mmss(t.ms)}` }),
+        el('dt', { textContent: 'Fuel' }), el('dd', { className: t.why === 'Not enough fuel' ? 'hz' : '', textContent: `${pct(t.fly)} to fly · ${pct(t.share)} for her · you have ${pct(fuel.get())}` }),
+      ]),
+      ...(rel === null ? [] : [el('dt', { textContent: 'Relations' }), el('dd', { textContent: `${rel > 0 ? '+' : ''}${rel} · helping raises them${rel < ALLY_REL ? `; from +${ALLY_REL} their ships help you too` : ''}` })]),
+    ])];
+    if (!t.why && t.short) out.push(el('div', { class: 'nv-sc-threat', textContent: 'You would not have enough left to make port.' }));
+    if (!t.why && t.lane && t.lane !== campaign.ship().course) out.push(el('div', { class: 'nv-card-status', textContent: `She is nearest to the lane to ${planet(t.lane).name}: that will be your course.` }));
+    if (pinnedShip === sid && !under) out.push(btn(t.why ? t.why.toUpperCase() : t.lane ? 'TAKE OFF AND HELP HER' : 'GO AND HELP HER', () => {
+      if (!answerDistress(sid)) return;
+      pinnedShip = null; hoveredShip = null; showCard(null);
+      centreOnShip();
+    }, 'big aid nv-sos-go', Boolean(t.why)));
+    else out.push(el('div', { class: 'nv-card-status', textContent: under ? 'We are on our way to her' : 'Click her to help' }));
     return out;
   }
   function atlasLines(): HTMLElement[] {
@@ -410,9 +462,10 @@ export function createNavDrawer(): HTMLElement {
     const rival = shipRival();
     const plotted = campaign.ship().course;
     const lost = adriftState();
+    const away = detourState();
     const flag = el('span', { class: 'nv-sc-flag' });
     flag.innerHTML = emblemSvg(OURS);
-    const where = lost ? 'adrift, off her lane' : pos.at
+    const where = lost ? 'adrift, off her lane' : away ? 'off her lane, on a rescue' : pos.at
       ? `${dockedAt() || waitingIn() ? 'docked at' : 'holding at'} ${planet(pos.at).name}`
       : `${planet(pos.from!).name} → ${planet(pos.to!).name} · ${Math.round((pos.progress / pos.len) * 100)} %`;
     const dl: HTMLElement[] = [
@@ -423,7 +476,7 @@ export function createNavDrawer(): HTMLElement {
       el('dt', { textContent: 'Waters' }), el('dd', { className: Object.keys(R.faults).length ? 'hz' : 'calm', textContent: `${rg.id === 'deep' ? 'deep space' : R.label.toLowerCase()} · ${R.hazards.toLowerCase()}` }),
     ];
     if (rival) dl.push(el('dt', { textContent: 'Space' }), el('dd', { className: 'hz', textContent: `contested · ${regime(rival).short}` }));
-    const status = lost ? `No throttle: a port’s tugs will catch her in about ${mmss(lost.leftMs)}` : pos.at
+    const status = lost?.helper ? `${lost.helper.name} is bringing fuel: alongside in about ${mmss(lost.helper.leftMs)}` : away ? (away.leg === 'out' ? `Alongside ${away.name} in about ${mmss(away.leftMs)}` : `Back on her lane in about ${mmss(away.leftMs)}`) : lost ? `No throttle: a port’s tugs will catch her in about ${mmss(lost.leftMs)}` : pos.at
       ? (plotted ? `Course plotted for ${planet(plotted).name}: press START PLOTTED JOURNEY to cast off` : 'No course plotted')
       : `${(pos.len - pos.progress).toFixed(1)} watches to go · ${isShiftRunning() ? 'full speed (your shift)' : 'crew pace'}`;
     card.style.setProperty('--sc', regime(OURS).color);
@@ -468,16 +521,20 @@ export function createNavDrawer(): HTMLElement {
     if (!d.isOpen()) host.querySelector('svg')?.pauseAnimations();   // shut away: its SVG animations wait
     if (!centred && stage.clientWidth) { centred = true; centreOnShip(true); }
     applyView();
-    if (hoveredShip) showShipCard(hoveredShip); else showCard(hovered ?? pinned);
+    if (hoveredShip) showShipCard(hoveredShip); else restCard();
     host.querySelectorAll<SVGGElement>('[data-ship]').forEach((g) => {
       const sid = g.dataset.ship!;
       g.addEventListener('mouseenter', () => { hoveredShip = sid; showShipCard(sid); });
-      g.addEventListener('mouseleave', () => { hoveredShip = null; showCard(hovered ?? pinned); });
+      g.addEventListener('mouseleave', () => { hoveredShip = null; restCard(); });
+      if (g.classList.contains('sos')) g.addEventListener('click', (e) => {
+        e.stopPropagation();
+        if (!swallowClick) callCard(sid);
+      });
     });
     stage.querySelectorAll<SVGGElement>('.nv-pin').forEach((pin) => {
       const id = pin.dataset.id as PlanetId;
       pin.addEventListener('mouseenter', () => { hovered = id; showCard(id); });
-      pin.addEventListener('mouseleave', () => { hovered = null; showCard(pinned); });
+      pin.addEventListener('mouseleave', () => { hovered = null; restCard(); });
       pin.addEventListener('focus', () => showCard(id));
       pin.addEventListener('blur', () => showCard(pinned));
       pin.addEventListener('click', (e) => {
@@ -486,12 +543,15 @@ export function createNavDrawer(): HTMLElement {
         // docked: clicking a neighbour plots the lane to it
         const at = dockedAt();
         if (at && neighbours(at).includes(id)) { plotCourse(id); return; }
+        pinnedShip = null;
         pinned = pinned === id ? null : id;
         showCard(pinned ?? id);
       });
     });
   }
-  stage.addEventListener('click', () => { if (swallowClick) return; pinned = null; showCard(null); });
+  /** Open a drifting ship's card, to stay. */
+  function callCard(sid: string) { sfx.tick(); pinned = null; pinnedShip = sid; showShipCard(sid); }
+  stage.addEventListener('click', () => { if (swallowClick) return; pinned = null; pinnedShip = null; showCard(null); });
 
   /* ---- course and orders ---------------------------------------------------------------- */
   function renderCourse() {
@@ -500,12 +560,17 @@ export function createNavDrawer(): HTMLElement {
     const fill = el('span', { class: 'nv-leg-fill' });
     const parts: (HTMLElement | null)[] = [];
     const lost = adriftState();
+    const away = detourState();
     const tripNeed = pos.at ? (campaign.ship().course ? fuel.need(laneBetween(pos.at, campaign.ship().course!)!.len) : 0) : fuel.toGo();
     if (lost) {
       parts.push(el('div', { class: 'nv-leg' }, [ico(sectionIcon('course')), el('span', { textContent: 'ADRIFT · OUT OF FUEL' })]));
       fill.style.width = `${(lost.drift.t / lost.drift.total) * 100}%`;
       parts.push(el('span', { class: 'nv-leg-bar' }, [fill]));
-      parts.push(el('div', { class: 'nv-eta bad', textContent: `THROTTLES DEAD · ${lost.port ? `DRIFTING TOWARDS ${planet(lost.port).name}` : 'SOME PORT WILL CATCH HER'} · ABOUT ${mmss(lost.leftMs)}` }));
+      parts.push(el('div', { class: 'nv-eta bad', textContent: lost.helper ? `${lost.helper.name} IS COMING WITH FUEL · ${mmss(lost.helper.leftMs)}` : `THROTTLES DEAD · ${lost.port ? `DRIFTING TOWARDS ${planet(lost.port).name}` : 'SOME PORT WILL CATCH HER'} · ABOUT ${mmss(lost.leftMs)}` }));
+    } else if (away) {
+      parts.push(el('div', { class: 'nv-leg' }, [ico(sectionIcon('course')), el('span', { textContent: away.leg === 'out' ? `TO THE RESCUE OF ${away.name}` : 'BACK TO HER LANE' })]));
+      parts.push(el('div', { class: 'nv-eta', textContent: away.leg === 'out' ? `ALONGSIDE IN ABOUT ${mmss(away.leftMs)}` : `ON THE LANE TO ${planet(pos.to!).name} IN ABOUT ${mmss(away.leftMs)}` }));
+      if (away.leg === 'out') parts.push(el('div', { class: 'nv-row' }, [btn('TURN BACK', () => abandonRescue(), 'small', false, 'Leave her to the tugs and return to the lane')]));
     } else if (pos.at) {
       const plotted = campaign.ship().course;
       parts.push(el('div', { class: 'nv-leg' }, [ico(sectionIcon('course')), el('span', { textContent: docked || waitingIn() ? `DOCKED AT ${planet(pos.at).name}` : `HOLDING AT ${planet(pos.at).name}` })]));
@@ -524,6 +589,11 @@ export function createNavDrawer(): HTMLElement {
       parts.push(el('div', { class: `nv-eta${rival ? ' bad' : ''}`, textContent: helmState() ? `OFF ${planet(pos.to!).name} · WAITING TO LAND` : `ARRIVAL IN ${fmtWatches(pos.len - pos.progress).toUpperCase()}${rival ? ` · ${regime(rival).short} SPACE: AMBUSHES & JAMMING` : ''}` }));
       if (!isShiftRunning()) parts.push(el('div', { class: 'nv-row' }, [btn('COME ABOUT', () => reverseCourse(), 'small', false, `Turn back to ${planet(pos.from!).name}`)]));
     }
+    const call = distressCall();
+    if (call && away?.id !== call.id) parts.push(el('div', { class: 'nv-sos' }, [
+      el('span', { textContent: `SOS · ${call.name} (${regime(call.regime).short}) IS OUT OF FUEL · TUGS IN ${mmss(call.leftMs)}` }),
+      btn('SHOW', () => { centreOn(call.x, call.y, true); callCard(call.id); }, 'small', false, 'Find her on the chart'),
+    ]));
     parts.push(el('div', { class: 'nv-fuel' }, [
       ico(goodIcon('fuel')), fuelBar(tripNeed),
       el('span', { class: 'nv-fuel-v', textContent: tripNeed ? `${pct(fuel.get())} · needs ${pct(tripNeed)}${!pos.at && fuel.autopilot() ? ' on autopilot' : ''}` : pct(fuel.get()) }),
@@ -853,8 +923,8 @@ export function createNavDrawer(): HTMLElement {
     }
     if (e.type === 'contact' && d.isOpen()) renderPanel();
     if (e.type === 'campaign-tick') {
-      const lost = Boolean(adriftState());   // off her lane: watch her go
-      if (d.isOpen() && (++ticks % 3 === 0 || lost)) { renderChart(); if (isShiftRunning() || lost) renderCourse(); }
+      const lost = Boolean(adriftState() || detourState());   // off her lane: watch her go
+      if (d.isOpen() && (++ticks % 3 === 0 || lost)) { renderChart(); if (isShiftRunning() || lost || distressCall()) renderCourse(); }
       return;
     }
     if (e.type === 'campaign') {

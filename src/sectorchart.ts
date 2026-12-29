@@ -4,11 +4,11 @@
  * and where they are heading, and the ATLAS-VII. Used by the NAV drawer and,
  * small and still, by the campaign's ending screen.
  */
-import { adriftState, campaign, dockedAt, laneRival, shipPosition } from './campaign';
+import { adriftState, campaign, detourState, dockedAt, laneRival, moverSpot, shipPosition } from './campaign';
 import { driftTrack } from './adrift';
 import {
   CH, CW, FLEET, LANES, PLANETS, REGIMES, along, laneBetween, laneCurve, lenText, neighbours, qPath, regime, seeded, split,
-  type Planet, type PlanetId,
+  isPatrol, type Planet, type PlanetId,
 } from './sector';
 
 function glyph(w: Planet, i: number): string {
@@ -39,7 +39,7 @@ function glyph(w: Planet, i: number): string {
 function ownerRing(p: Planet): string {
   const ps = campaign.planet(p.id);
   const col = ps.owner ? regime(ps.owner).color : '#8b9198';
-  const pressers = campaign.fleet().filter((m) => m.at === p.id && m.regime !== ps.owner);
+  const pressers = campaign.fleet().filter((m) => m.at === p.id && !m.aside && !isPatrol(m.id) && m.regime !== ps.owner);
   const r = p.kind === 'nebula' ? 34 : p.kind === 'giant' ? 28 : p.kind === 'belt' ? 30 : 25;
   const dash = ps.owner ? '' : ' stroke-dasharray="3 4"';
   let s = `<circle cx="${p.x}" cy="${p.y}" r="${r}" class="nv-own" stroke="${col}"${dash}>`;
@@ -59,6 +59,9 @@ function ownerRing(p: Planet): string {
 export const OPEN_SPACE = 1000;
 /** Grown about its own middle as the chart is zoomed far out (nav.ts sets --nvp), so it stays readable. */
 const grow = (x: number, y: number) => `style="transform: translate(${x}px, ${y}px) scale(var(--nvp, 1)) translate(${-x}px, ${-y}px)"`;
+
+/** Ships are small, so they grow faster than the planets do (--nvs). */
+const SHIP_GROW = 'style="transform: scale(var(--nvs, 1))"';
 
 export interface ChartOpts { interactive?: boolean; hover?: PlanetId | null }
 
@@ -91,6 +94,7 @@ export function chartSvg(o: ChartOpts = {}): string {
 
   const pos = shipPosition();
   const lost = adriftState();   // out of fuel: off her lane
+  const detour = detourState();   // off it under power, to or from a rescue
   const docked = dockedAt();
   const course = campaign.ship().course;
   const choices = docked ? new Set(neighbours(docked)) : new Set<PlanetId>();
@@ -119,22 +123,35 @@ export function chartSvg(o: ChartOpts = {}): string {
 
   if (lost) lanes += `<path d="${driftTrack(lost.drift)}" class="nv-drift"/><path d="M${lost.drift.x - 5} ${lost.drift.y - 5}l10 10m0 -10l-10 10" class="nv-drift-x"/><text x="${lost.drift.x.toFixed(1)}" y="${(lost.drift.y - 10).toFixed(1)}" text-anchor="middle" class="nv-drift-t">FUEL OUT</text>`;
 
+  // the way she is flying off her lane, and the way a ship is coming to help her
+  const helper = lost?.helper ? campaign.fleet().find((m) => m.id === lost.helper!.id) : null;
+  const seg = (a: { x: number; y: number }, b: { x: number; y: number }, cls: string) => `<path d="M${a.x.toFixed(1)} ${a.y.toFixed(1)}L${b.x.toFixed(1)} ${b.y.toFixed(1)}" class="nv-rescue ${cls}"/>`;
+  if (detour) lanes += seg(detour, detour.goal, detour.leg);
+  if (helper && lost) lanes += seg(moverSpot(helper), lost, 'help');
+
   // fleets: their lanes, where they are heading, and who they are pressing
   let fleets = '';
   const atPlanet = new Map<PlanetId, number>();
   for (const m of campaign.fleet()) {
     const rg = regime(m.regime);
     let x: number, y: number, ang = 0, title: string;
-    if (m.at) {
+    let tag = '';
+    if (m.drift || m.aside) {
+      ({ x, y, ang } = moverSpot(m));
+      const helping = m === helper;
+      title = `${shipName(m.id)} · ${rg.short} · ${m.drift ? 'out of fuel, calling for help' : helping ? 'coming to help' : 'heading back'}`;
+      if (m.drift) tag = `<circle r="9" class="nv-sos-ring"><animate attributeName="r" values="11;28" dur="1.4s" repeatCount="indefinite"/><animate attributeName="opacity" values="1;0" dur="1.4s" repeatCount="indefinite"/></circle><text y="-17" text-anchor="middle" class="nv-sos-t">SOS · ${shipName(m.id)}</text>`;
+      else if (helping) tag = `<text y="27" text-anchor="middle" class="nv-help-t">${shipName(m.id)} · COMING TO HELP</text>`;
+    } else if (m.at) {
       const k = atPlanet.get(m.at) ?? 0;
       atPlanet.set(m.at, k + 1);
       const P = PLANETS.find((p) => p.id === m.at)!;
       const a = -2.2 + k * 0.9;
       x = P.x + Math.cos(a) * 36; y = P.y + Math.sin(a) * 36;
       ang = (a * 180) / Math.PI + 180;
-      const own = campaign.planet(m.at).owner === m.regime;
+      const own = isPatrol(m.id) || campaign.planet(m.at).owner === m.regime;   // a patrol only calls there
       title = own ? `${shipName(m.id)} · ${rg.short} · in port at ${P.name}` : `${shipName(m.id)} · ${rg.short} · pressing ${P.name} (loyalty ${Math.round(campaign.planet(m.at).loyalty)} %)`;
-      if (!own) fleets += `<text x="${x.toFixed(1)}" y="${(y - 9).toFixed(1)}" text-anchor="middle" class="nv-taking" style="fill:${rg.color}">TAKING</text>`;
+      if (!own) fleets += `<text x="${x.toFixed(1)}" y="${(y - 14).toFixed(1)}" text-anchor="middle" class="nv-taking" style="fill:${rg.color}">TAKING</text>`;
     } else {
       const lane = laneBetween(m.from!, m.to!)!;
       const c = laneCurve(m.from!, m.to!);
@@ -144,7 +161,7 @@ export function chartSvg(o: ChartOpts = {}): string {
       fleets += `<path d="${qPath(ahead)}" class="nv-fleet-path" style="stroke:${rg.color}"/>`;
       title = `${shipName(m.id)} · ${rg.short} · bound for ${PLANETS.find((p) => p.id === m.to)!.name}`;
     }
-    fleets += `<g class="nv-fleet" data-ship="${m.id}" data-x="${x.toFixed(1)}" data-y="${y.toFixed(1)}" transform="translate(${x.toFixed(1)} ${y.toFixed(1)})"><g ${grow(0, 0)}><circle r="11" class="nv-hit"/>${o.interactive ? '' : `<title>${title}</title>`}<path d="M6 0L-4 -4L-2 0L-4 4Z" transform="rotate(${ang.toFixed(1)})" style="fill:${rg.color}"/></g></g>`;
+    fleets += `<g class="nv-fleet${m.drift ? ' sos' : ''}" data-ship="${m.id}" data-x="${x.toFixed(1)}" data-y="${y.toFixed(1)}" transform="translate(${x.toFixed(1)} ${y.toFixed(1)})"><g ${SHIP_GROW}><circle r="15" class="nv-hit"/>${o.interactive ? '' : `<title>${title}</title>`}<path d="M12 0L-8 -8L-4 0L-8 8Z" transform="rotate(${ang.toFixed(1)})" style="fill:${rg.color}"/>${tag}</g></g>`;
   }
 
   // the ATLAS-VII
@@ -156,15 +173,17 @@ export function chartSvg(o: ChartOpts = {}): string {
       x = P.x + 30; y = P.y + 22; ang = -30;
     } else if (lost) {
       ({ x, y, ang } = lost);
+    } else if (detour) {
+      ({ x, y, ang } = detour);
     } else {
       const at = along(laneCurve(pos.from!, pos.to!), Math.min(1, pos.progress / pos.len));
       x = at.x; y = at.y; ang = at.ang;
     }
     ship = `<g class="nv-ship${lost ? ' lost' : ''}" data-ship="atlas" data-x="${x.toFixed(1)}" data-y="${y.toFixed(1)}" transform="translate(${x.toFixed(1)} ${y.toFixed(1)})">
-      <g ${grow(0, 0)}><circle r="14" class="nv-hit"/>
-      <circle r="10" class="nv-pulse"><animate attributeName="r" values="7;22" dur="2s" repeatCount="indefinite"/><animate attributeName="opacity" values="0.9;0" dur="2s" repeatCount="indefinite"/></circle>
-      <path d="M9 0L-6 -6L-3 0L-6 6Z" transform="rotate(${ang.toFixed(1)})" class="nv-shipmark"/>
-      <text y="-13" text-anchor="middle" class="nv-here">ATLAS-VII${lost ? ' · ADRIFT' : ''}</text></g>
+      <g ${SHIP_GROW}><circle r="18" class="nv-hit"/>
+      <circle r="10" class="nv-pulse"><animate attributeName="r" values="11;30" dur="2s" repeatCount="indefinite"/><animate attributeName="opacity" values="0.9;0" dur="2s" repeatCount="indefinite"/></circle>
+      <path d="M14 0L-9.5 -9.5L-5 0L-9.5 9.5Z" transform="rotate(${ang.toFixed(1)})" class="nv-shipmark"/>
+      <text ${pos.at ? 'x="19" y="3"' : 'y="-18" text-anchor="middle"'} class="nv-here">ATLAS-VII${lost ? ' · ADRIFT' : ''}</text></g>
     </g>`;
   }
 

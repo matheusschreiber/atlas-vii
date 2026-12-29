@@ -150,8 +150,9 @@ export const chapters: Chapter[] = [
         symptoms: [
           'The {FUEL} gauge shows what is left in the tank. Only *sailing* burns it: every watch of lane takes *30 %*, on your shift or the crew’s. In port it holds still. The gauge reads on when you are off shift. The red zone starts at *20 %*.',
           'The *START PLOTTED JOURNEY* button on the NAV chart shows what the trip needs and what you have. It turns *red* when the tank will not get you there.',
-          '[AUTOPILOT] keeps the {HORIZON} level by itself, whatever the levers say, but burns *half as much again*: *45 %* a watch. It only counts while it is engaged.',
+          '[AUTOPILOT] keeps the {HORIZON} level by itself, whatever the levers say, but burns *half as much again*: *45 %* a watch. It only counts while it is engaged: the gauge then flashes *BURN ×1.5*.',
           'If the fuel will not last to port, the crew warn you and the *CREW WATCH* screen reads *FUEL SHORT*. Releasing [AUTOPILOT] may be enough.',
+          'Out of fuel under way, a friendly ship may come to your *rescue*, if one is near (VI-2b).',
           'The *FUEL* lamp in the STATUS module: *green* is fine, *amber* (LOW) is in the red zone or not enough to reach port, *red* (EMPTY) is a dry tank.',
         ],
         figure: { kind: 'gauge', label: 'FUEL', value: 14, redline: 20, below: true, caption: 'Fig. 2a: In the red. One more watch is out of reach.' },
@@ -754,6 +755,23 @@ export const chapters: Chapter[] = [
         note: 'Read the chapter for the place you are sailing into before the watch, not during it.',
       },
       {
+        id: 'regime-rescue',
+        code: 'VI-2b',
+        title: 'Distress Calls',
+        symptoms: [
+          'Run dry and your distress call goes out by itself. If a *Directorate* ship is near, or one of a regime at *+30* relations or better, it leaves its lane to bring you fuel. It calls on the radio, and you can watch it come on the NAV chart.',
+          'It gives you enough to reach port. The levers wake up and she flies back to her lane. With nobody near, she drifts until a port’s tugs catch her, and it may not be the port you were bound for.',
+          'Other ships run dry too. A call comes over the radio, and *SOS* flashes over the ship on the chart. Tugs reach her after *12 minutes*.',
+        ],
+        steps: [
+          'Click the drifting ship on the chart. Her card shows how far she is and the fuel it takes.',
+          'Press *GO AND HELP HER*. From port you take off first (II-5). The ship leaves her lane, flies over and gives her *20 %* of your tank.',
+          'She then flies back to the lane by herself. *TURN BACK* calls it off on the way out.',
+        ],
+        note: 'Helping another regime’s ship raises relations by *20*. A Directorate ship only thanks you.',
+        never: 'Do not give away the fuel you need yourself. The card warns you when you would not make port.',
+      },
+      {
         id: 'regime-contested',
         code: 'VI-3',
         title: 'Contested Space',
@@ -794,7 +812,7 @@ export const chapters: Chapter[] = [
         code: 'VI-5a',
         title: 'Ships in the Lane',
         symptoms: [
-          'Sailing a lane, you may come within hailing range of another ship on it. The pilot calls it out and a *CONTACT* tab lights up on the right edge.',
+          'Sailing a lane, you may come within hailing range of another ship on it. Every regime has war fleets, which take planets, and *patrols*, which only fly the lanes. The pilot calls it out and a *CONTACT* tab lights up on the right edge.',
           '*WAVE*: friendly colours. Relations with that government rise (*+8*). *ATTACK*: with the hull at *70 %* or better she goes down, for a few points of hull. Under *70 %* she outguns you: every system shuts down. On shift the watch fails; off shift the engines stay dead for four minutes.',
           'Relations run from *−100* to *+100* and show on the regime cards in NAV. Friends charge less tariff and search your hold less; enemies charge more and search harder. The Synod trades with you at *+50*.',
           'Directorate ships can only be saluted. Firing on your own navy is mutiny.',

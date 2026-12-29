@@ -17,7 +17,7 @@ import { WATCH_MS, crew, crewActivity, crewInfo } from './crew';
 import { repairStatus } from './repairs';
 import { refitTiles } from './layout';
 import { MANEUVER_STEPS, currentManeuver } from './maneuver';
-import { CREW_SAIL_S, adriftState, campaign, fuel, helmState, shipPosition } from './campaign';
+import { AUTOPILOT_BURN, CREW_SAIL_S, adriftState, campaign, detourState, fuel, helmState, shipPosition } from './campaign';
 import { laneBetween, planet } from './sector';
 
 const mmss = (ms: number) => { const s = Math.max(0, Math.ceil(ms / 1000)); return `${String(Math.floor(s / 60)).padStart(2, '0')}:${String(s % 60).padStart(2, '0')}`; };
@@ -138,9 +138,9 @@ export function crewWatchScreen(): HTMLElement {
     if (lost) {
       // the warning covers the route: she is not on it any more
       voyage.dataset.mode = 'port';
-      set(vInfo, `⚠ NO FUEL · ADRIFT ${mmss(lost.leftMs)}`);
+      set(vInfo, lost.helper ? `ADRIFT · HELP IN ${mmss(lost.helper.leftMs)}` : `⚠ NO FUEL · ADRIFT ${mmss(lost.leftMs)}`);
       if (state === 'ok') {
-        set(now, `NOW ▸ ${lost.port ? `DRIFTING TOWARDS ${short(lost.port)}` : 'DRIFTING OFF COURSE'}`);
+        set(now, `NOW ▸ ${lost.helper ? `${lost.helper.name} IS BRINGING FUEL` : lost.port ? `DRIFTING TOWARDS ${short(lost.port)}` : 'DRIFTING OFF COURSE'}`);
         state = 'bad';
       }
     } else if (pos.at) {
@@ -159,7 +159,9 @@ export function crewWatchScreen(): HTMLElement {
       vDone.style.width = `${f * 100}%`; vShip.style.left = `${f * 100}%`;
       voyage.dataset.mode = onShift ? 'you' : 'crew';
       const pct = `${Math.round(f * 100)}%`;
-      set(vInfo, left < 0.02 ? `${pct} · ARRIVING` : `${pct} · ETA ${mmss(etaMs(left, onShift))} · ${fuel.toGo() > fuel.get() + 0.5 ? '⚠ FUEL SHORT' : onShift ? 'FULL SPEED' : 'CREW PACE'}`);
+      const away = detourState();
+      if (away) set(vInfo, away.leg === 'out' ? `HELPING ${away.name} · ${mmss(away.leftMs)}` : `BACK TO HER LANE · ${mmss(away.leftMs)}`);
+      else set(vInfo, left < 0.02 ? `${pct} · ARRIVING` : `${pct} · ETA ${mmss(etaMs(left, onShift))} · ${fuel.toGo() > fuel.get() + 0.5 ? '⚠ FUEL SHORT' : fuel.thirsty() ? `AUTOPILOT: FUEL ×${AUTOPILOT_BURN}` : onShift ? 'FULL SPEED' : 'CREW PACE'}`);
     }
     // a takeoff or landing: who has it, and how long the crew needs (or which step you are on)
     const helm = helmState(), flying = currentManeuver();

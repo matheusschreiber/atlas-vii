@@ -7300,6 +7300,27 @@ body {
 .nv-drift-x { stroke: #ff7a5c; stroke-width: 2; }
 .nv-drift-t { fill: #ff7a5c; font-family: var(--font-mono); font-size: 8px; letter-spacing: 1px; }
 .nv-ship.lost .nv-here { fill: #ff7a5c; }
+/* the autopilot is on and drinking: a lit flag on the dial, under the needle */
+.fuel-burn {
+  position: absolute; left: 50%; top: 50%; translate: -50% -50%; display: none; flex-direction: column; align-items: center; gap: 1px;
+  padding: 2px 5px; border: 1px solid #2a1503; border-radius: 2px; background: linear-gradient(180deg, #ffb84d, #e07a12); color: #1f0e02;
+  font-family: var(--font-mono); line-height: 1.1; white-space: nowrap; box-shadow: 0 0 8px rgba(255, 150, 40, 0.75);
+}
+.fuel-burn-k { font-size: 6.5px; letter-spacing: 1px; }
+.fuel-burn-v { font-size: 10px; font-weight: 700; letter-spacing: 0.5px; }
+.gauge.thirsty .fuel-burn { display: flex; animation: fuel-burn 1.2s ease-in-out infinite; }
+@keyframes fuel-burn { 50% { opacity: 0.55; } }
+@media (prefers-reduced-motion: reduce) { .gauge.thirsty .fuel-burn { animation: none; } }
+/* rescues: a ship calling for help, one coming to help, and the way there */
+.nv-fleet.sos { cursor: pointer; }
+.nv-sos-ring { fill: none; stroke: #ff7a5c; stroke-width: 1.6; pointer-events: none; }
+.nv-sos-t, .nv-help-t { font-family: var(--font-mono); font-size: 10px; paint-order: stroke; stroke: #060e1a; stroke-width: 3px; letter-spacing: 1px; fill: #ff9a80; pointer-events: none; }
+.nv-help-t { fill: #7fe0a8; }
+.nv-rescue { fill: none; stroke: #7fe0a8; stroke-width: 1.4; stroke-dasharray: 5 4; }
+.nv-rescue.back { stroke: #ffd27a; opacity: 0.7; }
+.nv-card.pinned { pointer-events: auto; }
+.nv-sos-go { width: 100%; margin-top: 8px; }
+.nv-sos { display: flex; align-items: center; justify-content: space-between; gap: 8px; padding: 5px 8px; border: 1px solid rgba(255, 122, 92, 0.55); border-radius: 2px; background: rgba(255, 90, 58, 0.12); font-family: var(--font-mono); font-size: 9px; line-height: 1.4; letter-spacing: 0.5px; color: #ff9a80; }
 /* no fuel: the levers are dead */
 .adrift .lever { filter: grayscale(1) brightness(0.6); }
 .adrift .lever .grip { cursor: not-allowed; }

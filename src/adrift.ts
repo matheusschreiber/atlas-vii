@@ -3,13 +3,15 @@
  * wanders, swinging from side to side, until some port's tugs catch her: often not the one she was
  * bound for. Pure geometry; campaign.ts decides when it starts and what happens at the end.
  */
-import { PLANETS, planet, seeded, type PlanetId } from './sector';
+import { PLANETS, along, laneCurve, planet, seeded, type PlanetId } from './sector';
 
 export interface Adrift {
   x: number; y: number;      // where the fuel ran out (sector units)
   to: PlanetId;              // the port that will catch her
   t: number; total: number;  // seconds drifted, and until she is caught
   seed: number;
+  asked?: number;            // seconds since her distress call went out
+  alone?: boolean;           // nobody was near enough to answer it
 }
 
 /** The port that catches her: one of the four nearest, seldom the one she was bound for. */
@@ -41,4 +43,14 @@ export function driftPoint(d: Adrift, t = d.t): { x: number; y: number; ang: num
 export function driftTrack(d: Adrift): string {
   const n = Math.max(1, Math.ceil((d.t / d.total) * 60));
   return Array.from({ length: n + 1 }, (_, i) => { const p = driftPoint(d, (d.t * i) / n); return `${i ? 'L' : 'M'}${p.x.toFixed(1)} ${p.y.toFixed(1)}`; }).join('');
+}
+/** The point of a lane nearest to (x, y), short of either port: where a ship off her lane joins it again. */
+export function nearestOnLane(a: PlanetId, b: PlanetId, x: number, y: number): { t: number; x: number; y: number; dist: number } {
+  const c = laneCurve(a, b);
+  let best = { t: 0, x: 0, y: 0, dist: Infinity };
+  for (let k = 1; k < 50; k++) {
+    const p = along(c, k / 50), dist = Math.hypot(p.x - x, p.y - y);
+    if (dist < best.dist) best = { t: k / 50, x: p.x, y: p.y, dist };
+  }
+  return best;
 }

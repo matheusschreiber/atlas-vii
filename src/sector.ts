@@ -217,7 +217,7 @@ export function along(c: [P, P, P], t: number): { x: number; y: number; ang: num
 export const qPath = ([p0, p1, p2]: [P, P, P]) => `M${p0[0].toFixed(1)} ${p0[1].toFixed(1)} Q${p1[0].toFixed(1)} ${p1[1].toFixed(1)} ${p2[0].toFixed(1)} ${p2[1].toFixed(1)}`;
 
 /* ---- fleets at the start of a campaign ---------------------------------------------- */
-export interface FleetShip { id: string; name: string; regime: RegimeId; home: PlanetId }
+export interface FleetShip { id: string; name: string; regime: RegimeId; home: PlanetId; patrol?: boolean /* only flies the lanes: takes no planets */ }
 export const FLEET: FleetShip[] = [
   { id: 'vigil', name: 'DNS VIGIL', regime: 'directorate', home: 'kestrel' },
   { id: 'resolute', name: 'DNS RESOLUTE', regime: 'directorate', home: 'atlas' },
@@ -228,7 +228,26 @@ export const FLEET: FleetShip[] = [
   { id: 'lantern', name: 'SV LANTERN', regime: 'synod', home: 'cassia' },
   { id: 'dividend', name: 'CMV DIVIDEND', regime: 'cartel', home: 'argent' },
   { id: 'surety', name: 'CMV SURETY', regime: 'cartel', home: 'tessera' },
+  // patrols: they keep the lanes busy, and leave the balance of the campaign alone
+  { id: 'steadfast', name: 'DNS STEADFAST', regime: 'directorate', home: 'atlas', patrol: true },
+  { id: 'concord', name: 'DNS CONCORD', regime: 'directorate', home: 'kestrel', patrol: true },
+  { id: 'sentinel', name: 'DNS SENTINEL', regime: 'directorate', home: 'esker', patrol: true },
+  { id: 'valiant', name: 'DNS VALIANT', regime: 'directorate', home: 'atlas', patrol: true },
+  { id: 'ironside', name: 'IJS IRONSIDE', regime: 'junta', home: 'galloway', patrol: true },
+  { id: 'warden', name: 'IJS WARDEN', regime: 'junta', home: 'brandt', patrol: true },
+  { id: 'rampart', name: 'IJS RAMPART', regime: 'junta', home: 'shoals', patrol: true },
+  { id: 'sabre', name: 'IJS SABRE', regime: 'junta', home: 'galloway', patrol: true },
+  { id: 'vesper', name: 'SV VESPER', regime: 'synod', home: 'solace', patrol: true },
+  { id: 'candle', name: 'SV CANDLE', regime: 'synod', home: 'cassia', patrol: true },
+  { id: 'pilgrim', name: 'SV PILGRIM', regime: 'synod', home: 'thule', patrol: true },
+  { id: 'psalm', name: 'SV PSALM', regime: 'synod', home: 'solace', patrol: true },
+  { id: 'premium', name: 'CMV PREMIUM', regime: 'cartel', home: 'argent', patrol: true },
+  { id: 'ledger', name: 'CMV LEDGER', regime: 'cartel', home: 'tessera', patrol: true },
+  { id: 'margin', name: 'CMV MARGIN', regime: 'cartel', home: 'veil', patrol: true },
+  { id: 'windfall', name: 'CMV WINDFALL', regime: 'cartel', home: 'argent', patrol: true },
 ];
+const PATROLS = new Set(FLEET.filter((f) => f.patrol).map((f) => f.id));
+export const isPatrol = (id: string) => PATROLS.has(id);
 
 /** Deterministic random, so the stars stay put between visits. */
 export function seeded(seed: number) {
