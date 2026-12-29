@@ -153,10 +153,11 @@ export function crewWatchScreen(): HTMLElement {
     }
     // a takeoff or landing: who has it, and how long the crew needs (or which step you are on)
     const helm = helmState(), flying = currentManeuver();
-    if (flying) set(vInfo, `${flying.training ? 'TRAINING ' : ''}${flying.kind.toUpperCase()} · STEP ${flying.step + 1} OF ${MANEUVER_STEPS[flying.kind]}`);
+    if (flying?.left.length) set(vInfo, `STILL ON · ${flying.left.slice(0, 2).join(', ')}${flying.left.length > 2 ? ` +${flying.left.length - 2}` : ''}`);
+    else if (flying) set(vInfo, `${flying.training ? 'TRAINING ' : ''}${flying.kind.toUpperCase()} · STEP ${flying.step + 1} OF ${MANEUVER_STEPS[flying.kind]}`);
     else if (helm?.crew) set(vInfo, `${helm.crew.name} · ${helm.kind === 'takeoff' ? 'TAKING OFF' : 'LANDING'} · ${Math.ceil(helm.crew.left / 1000)} S`);
     else if (helm) set(vInfo, helm.kind === 'takeoff' ? 'READY FOR TAKEOFF · YOU HAVE THE HELM' : `100% · HOLDING OFF ${short(helm.to)} · YOURS TO LAND`);
-    if (flying && onShift) set(now, `NOW ▸ ${flying.kind === 'takeoff' ? 'TAKING OFF' : 'LANDING'} · II-2`);
+    if (flying && onShift) set(now, `NOW ▸ ${flying.kind === 'takeoff' ? 'TAKING OFF' : 'LANDING'} · II-5`);
     voyage.classList.toggle('helm', Boolean(flying || helm));
     if (horizon) set(vInfo, horizon === 'strain' ? '⚠ HORIZON CRITICAL' : '⚠ HORIZON OFF LEVEL');
     screen.dataset.state = state;

@@ -10,7 +10,7 @@ import holtImg from './assets/crew/holt.jpg';
 import riosImg from './assets/crew/rios.jpg';
 
 const IMAGES: Record<CrewId, string> = { okafor: okaforImg, holt: holtImg, rios: riosImg };
-const ALT: Record<CrewId, string> = { okafor: 'Lt. Imani Okafor', holt: 'Chief Bram Holt', rios: 'Dr. Sefa Ríos' };
+const ALT: Record<CrewId, string> = { okafor: 'Operator Imani Okafor', holt: 'Captain Bram Holt', rios: 'Chief Sefa Ríos' };
 
 /**
  * The portrait in its brass frame; `bare` gives just the picture, edge to edge,

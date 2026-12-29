@@ -7,7 +7,7 @@
  * Sawtooth (manual II-1):
  *   MIX < 30 → AUTOPILOT on → hold three clean cycles. Never touch MAIN.
  *
- * Flatline (manual II-3):
+ * Flatline (manual II-2):
  *   BAND = SATCOM → DECODE → RELAY → relink countdown (10 s). If the link
  *   does not come back, key this shift's relink code (watch orders, orders.ts) and press SEND.
  *
@@ -16,16 +16,16 @@
  *   → RCS ≥ 50 → TRACK on and keep still for a 5 s hull scan.
  *   Never CLOAK (drops the shields). 15 s without progress = hull damage.
  *
- * Growing oscillation (manual II-5, critical, six steps, in order):
+ * Growing oscillation (manual II-7, critical, six steps, in order):
  *   NARROW on (clears static) → AUX to 0 → FINE TUNE onto the hidden
  *   resonance (wave narrows) → GRAV GEN off, wait DAMP 3…0 → GRAV GEN on
  *   → FLIGHT MODE = ORBIT. MAIN / BOOST feed the swing. 15 s idle = mistake.
  *
- * Slow drift (manual II-6, caution, three steps, in order):
+ * Slow drift (manual II-3, caution, three steps, in order):
  *   IGNITION → ACC → crank AUX IGNITION to START, hands off for RECAL 3…0
  *   → IGNITION → ON. Cranking the main key or the line bottoming out = mistake.
  *
- * Carrier slip (manual II-10, caution, read on the SIGNAL module):
+ * Carrier slip (manual II-6, caution, read on the SIGNAL module):
  *   FINE TUNE until FREQUENCY is back on 118.500 → RF GAIN until SIGNAL % is
  *   80 or more (too much gain drowns it again) → TRACK, LOCK 3…0.
  *   TRACK too early, or losing the signal while it locks = mistake.
@@ -310,7 +310,7 @@ const sawtooth: Fault = (() => {
   };
 })();
 
-/* ---- II-3 flatline ----------------------------------------------------- */
+/* ---- II-2 flatline ----------------------------------------------------- */
 
 const flatline: Fault = (() => {
   const ctx = ctxFor('flatline');
@@ -582,7 +582,7 @@ const spikes: Fault = (() => {
   };
 })();
 
-/* ---- II-5 growing oscillation (critical) ------------------------------- */
+/* ---- II-7 growing oscillation (critical) ------------------------------- */
 
 const oscillation: Fault = (() => {
   const ctx = ctxFor('oscillation');
@@ -723,7 +723,7 @@ const oscillation: Fault = (() => {
   };
 })();
 
-/* ---- II-6 slow drift (caution) ----------------------------------------- */
+/* ---- II-3 slow drift (caution) ----------------------------------------- */
 
 const drift: Fault = (() => {
   const ctx = ctxFor('drift');
@@ -810,7 +810,7 @@ const drift: Fault = (() => {
   };
 })();
 
-/* ---- II-7 core overheat (critical emergency) ---------------------------- */
+/* ---- II-8 core overheat (critical emergency) ---------------------------- */
 
 const overheat: Fault = (() => {
   const ctx = ctxFor('overheat');
@@ -923,7 +923,7 @@ const overheat: Fault = (() => {
   };
 })();
 
-/* ---- II-8 radiation alarm (critical emergency) ------------------------- */
+/* ---- II-9 radiation alarm (critical emergency) ------------------------- */
 
 const radiation: Fault = (() => {
   const ctx = ctxFor('radiation');
@@ -1021,7 +1021,7 @@ const radiation: Fault = (() => {
   };
 })();
 
-/* ---- II-9 collision course (critical failure) --------------------------- */
+/* ---- II-10 collision course (critical failure) --------------------------- */
 
 const collision: Fault = (() => {
   const ctx = ctxFor('collision');
@@ -1154,7 +1154,7 @@ const collision: Fault = (() => {
   };
 })();
 
-/* ---- II-10 carrier slip (caution) ---------------------------------------- */
+/* ---- II-6 carrier slip (caution) ---------------------------------------- */
 
 /** The ship's own carrier: what FREQUENCY reads when all is well, and how far off still counts as on it (MHz). */
 export const CARRIER = { mhz: 118.5, tolerance: 0.0101, minSignal: 80 };

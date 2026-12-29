@@ -830,7 +830,7 @@
   text-decoration-color: #23407a;
 }
 
-/* hostile contact in radar figures (II-9) */
+/* hostile contact in radar figures (II-10) */
 .g-radar-hostile circle { fill: #ff5a3a; filter: drop-shadow(0 0 3px #ff3a1f); }
 .g-radar-hostile line { stroke: rgba(255, 106, 74, 0.85); stroke-width: 1; stroke-dasharray: 2 2; }
 .g-radar-hostile path { fill: none; stroke: #ffd27a; stroke-width: 1.2; }

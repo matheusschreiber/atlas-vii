@@ -1187,7 +1187,7 @@ setFaultBias((f) => { const b = faultBias(f.name); return b.region * b.rival; })
 setPaceScale(() => REGIONS[shipRegion().id].pace * (shipRival() ? 0.85 : 1));
 
 /* ---- the place makes itself felt: radio on entering it, a word when its trouble breaks out ---- */
-/** Who speaks up about a kind of place: the pilot for traffic and rocks, the engineer for heat and lines, the scientist for the rest. */
+/** Who speaks up about a kind of place: the pilot for traffic and rocks, the captain for heat and lines, the scientist for the rest. */
 const SPOTTER: Record<RegionId, CrewId> = {
   belt: 'okafor', station: 'okafor', yard: 'okafor', fortress: 'okafor',
   outpost: 'holt', foundry: 'holt', giant: 'rios', nebula: 'rios', relay: 'rios', planet: 'rios', deep: 'rios',

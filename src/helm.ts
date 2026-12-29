@@ -1,5 +1,5 @@
 /**
- * HELM: the tab for a takeoff or a landing (manual II-2). It lights up on the right edge,
+ * HELM: the tab for a takeoff or a landing (manual II-5). It lights up on the right edge,
  * like CONTACT, when a journey is ordered (START TAKEOFF) or the ship reaches the end of her lane
  * (START LANDING), and shows how far along the procedure is. Below the rank for it, it shows
  * which officer is flying instead, and for how long; from Officer up you can DELEGATE it to them. campaign.ts decides when one is due,
@@ -116,6 +116,7 @@ export function initHelm() {
         head(kind, flying.training ? 'TRAINING · NOTHING MOVES ON THE CHART' : route, NAME[kind], `Step ${flying.step + 1} of ${MANEUVER_STEPS[kind]} · ${flying.mistakes} ${flying.mistakes === 1 ? 'mistake' : 'mistakes'}`),
         dots,
         el('div', { class: 'ct-hull' }, [el('span', { textContent: 'STATUS' }), el('b', { className: 'ok', textContent: flying.label })]),
+        ...(flying.left.length ? [el('div', { class: 'hm-left-on' }, [el('span', { textContent: 'STILL ON' }), el('b', { textContent: flying.left.join(' · ') })])] : []),
         button('plain', 'CALL OFF', 'start again when ready', () => { sfx.tick(); abortManeuver(); }),
       );
     } else if (due?.crew) {
@@ -172,7 +173,7 @@ export function initHelm() {
         last = null;
         const how = mistakes ? `with ${mistakes} ${mistakes === 1 ? 'mistake' : 'mistakes'}` : 'without a mistake';
         showResult(kind, e.value === 'drilled' ? `Training ${kind} flown ${how}.` : `${kind === 'takeoff' ? 'Airborne' : 'Landed'} ${how}.`);
-        if (kind === 'landing') shutDownConsole();   // the cycle closes: everything back to 0
+        if (kind === 'landing') shutDownConsole();   // the rest with it: the band selector, knobs behind a bolted plate, a lever a hair off 0
         if (e.value === 'done') completeManeuver(kind);
         // practice: a moment to see how she was left, then the console is yours again (before the lights go out)
         else putBackTimer = window.setTimeout(putBack, 3500);

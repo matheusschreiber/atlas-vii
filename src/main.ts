@@ -95,7 +95,7 @@ function makeConsole() {
   triggersDrawer = createTriggersDrawer([
     { title: 'TASKS', caption: 'Manual ch. II · Faults and their procedures', items: tasks },
     { title: 'ATTITUDE', caption: 'Manual I-2 · Artificial horizon', items: [horizonTrigger()] },
-    { title: 'HELM', caption: 'Manual II-2 · Practice only: nothing moves on the chart', items: [maneuverTrigger('takeoff', 'II-2'), maneuverTrigger('landing', 'II-2')] },
+    { title: 'HELM', caption: 'Manual II-5 · Practice only: nothing moves on the chart', items: [maneuverTrigger('takeoff', 'II-5'), maneuverTrigger('landing', 'II-5')] },
   ]);
   statsDrawer = createStatsBoard();
   repairsDrawer = createRepairsDrawer();
@@ -175,7 +175,7 @@ function leftPanel(): HTMLElement {
     showSignal(e.value == null ? 82 : Number(e.value));
     signalQuality.classList.toggle('fault-msg', e.value != null && Number(e.value) < CARRIER.minSignal);
   });
-  // the carrier slips off its frequency in II-10; null puts it back
+  // the carrier slips off its frequency in II-6; null puts it back
   bus.on((e) => {
     if (e.type !== 'frequency') return;
     const mhz = e.value == null ? CARRIER.mhz : Number(e.value);
@@ -456,7 +456,7 @@ function radarDisplay(): HTMLElement {
   const threatVector = svg.querySelector('.threat-vector') as SVGLineElement;
   let threatShown = false;
   let threatLabel = '';
-  /** Collision contact (II-9): drawn every frame from the fault controller. */
+  /** Collision contact (II-10): drawn every frame from the fault controller. */
   const drawThreat = () => {
     const show = radarOn && radarThreat.active;
     if (show !== threatShown) {
@@ -498,7 +498,7 @@ function radarDisplay(): HTMLElement {
     bus.emit({ type: 'radar', source: 'radar', value: radarOn });
   });
   applyPower();
-  // Only the collision contact (II-9) needs drawing per frame; it returns
+  // Only the collision contact (II-10) needs drawing per frame; it returns
   // straight away while there is none.
   const scan = () => {
     drawThreat();
@@ -771,7 +771,7 @@ function timeSeriesChart(): HTMLElement {
       signal += (target - signal) * 0.12;
       target += (pressureSignal() - target) * 0.018;
       // Nominal trace: slow drift + medium wobble + fine grain, so a dead
-      // flatline (II-3) is unmistakable next to it.
+      // flatline (II-2) is unmistakable next to it.
       sampleIndex++;
       const wander =
         0.07 * Math.sin(sampleIndex * 0.021) +

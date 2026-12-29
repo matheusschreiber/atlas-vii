@@ -3,8 +3,8 @@
  * read the manual instead of playing from memory. Drawn when a shift starts
  * and typed on the orders slip at the front of the manual.
  *
- *   code     the relink code keyed on the KEYPAD when a flatline will not relink (II-3)
- *   coolant  the subsystem whose coolant loop is shared with the core (II-7)
+ *   code     the relink code keyed on the KEYPAD when a flatline will not relink (II-2)
+ *   coolant  the subsystem whose coolant loop is shared with the core (II-8)
  */
 import { bus } from './utils';
 import { persist } from './persist';

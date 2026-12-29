@@ -287,14 +287,14 @@ function radarFigure(contacts: Extract<Figure, { kind: 'radar' }>['contacts']): 
 /** Each fault type's entry in the manual, for the clearance table. */
 const FAULT_ENTRY: Record<Pattern, { code: string; title: string; id: string }> = {
   sawtooth: { code: 'II-1', title: 'Sawtooth', id: 'trace-sawtooth' },
-  flatline: { code: 'II-3', title: 'Flatline', id: 'trace-flatline' },
+  flatline: { code: 'II-2', title: 'Flatline', id: 'trace-flatline' },
+  drift: { code: 'II-3', title: 'Pressure Bleed', id: 'trace-drift' },
   spikes: { code: 'II-4', title: 'Hull Strike', id: 'trace-spikes' },
-  oscillation: { code: 'II-5', title: 'Resonance', id: 'trace-oscillation' },
-  drift: { code: 'II-6', title: 'Pressure Bleed', id: 'trace-drift' },
-  overheat: { code: 'II-7', title: 'Core Overheat', id: 'core-overheat' },
-  radiation: { code: 'II-8', title: 'Radiation', id: 'radiation' },
-  collision: { code: 'II-9', title: 'Collision', id: 'collision' },
-  carrier: { code: 'II-10', title: 'Carrier Slip', id: 'carrier-slip' },
+  carrier: { code: 'II-6', title: 'Carrier Slip', id: 'carrier-slip' },
+  oscillation: { code: 'II-7', title: 'Resonance', id: 'trace-oscillation' },
+  overheat: { code: 'II-8', title: 'Core Overheat', id: 'core-overheat' },
+  radiation: { code: 'II-9', title: 'Radiation', id: 'radiation' },
+  collision: { code: 'II-10', title: 'Collision', id: 'collision' },
   gravity: { code: 'II-11', title: 'Gravity Well', id: 'gravity-well' },
 };
 
@@ -304,7 +304,7 @@ const ENTRY_FAULT: Record<string, Pattern> = Object.fromEntries(Object.entries(F
 function ranksFigure(): string {
   const rows = RANKS.map((r, i) => {
     const clears = i === MANEUVER_RANK
-      ? '<button type="button" class="g-rank-fault" data-entry-goto="takeoff-landing"><span class="g-code">II-2</span> Takeoff &amp; Landing</button>'
+      ? '<button type="button" class="g-rank-fault" data-entry-goto="takeoff-landing"><span class="g-code">II-5</span> Takeoff &amp; Landing</button>'
       : r.unlocks.length
       ? r.unlocks.map((p) => `<button type="button" class="g-rank-fault" data-entry-goto="${FAULT_ENTRY[p].id}"><span class="g-code">${FAULT_ENTRY[p].code}</span> ${esc(FAULT_ENTRY[p].title)}</button>`).join('')
       : `<span class="g-rank-none">${i === RANKS.length - 1 ? 'the top of the ladder' : 'no new fault'}</span>`;
@@ -333,7 +333,7 @@ function renderFigure(f: Figure): string {
   else if (f.kind === 'receiver') art = receiverFigure(f.mhz, f.signal);
   else if (f.kind === 'orbit') art = orbitFigure();
   else if (f.kind === 'ranks') art = ranksFigure();
-  else if (f.kind === 'crew') art = `<div class="g-photo g-crew-card">${[['okafor', 'Lt. Okafor', 'Pilot'], ['holt', 'Chief Holt', 'Engineer'], ['rios', 'Dr. Ríos', 'Science']]
+  else if (f.kind === 'crew') art = `<div class="g-photo g-crew-card">${[['okafor', 'Opr. Okafor', 'Pilot'], ['holt', 'Capt. Holt', 'Shipmaster'], ['rios', 'Chief Ríos', 'Science Dept.']]
     .map(([id, n, r]) => `<span class="g-crew">${portraitSvg(id as any, 'g-crew-face')}<b>${n}</b><em>${r}</em></span>`).join('')}</div>`;
   else if (f.kind === 'grime') art = `<div class="g-photo g-grime-card">
       <div class="g-grime-panel">
@@ -469,8 +469,8 @@ function contentsGroup(): Group {
       {
         cls: 'g-orders',
         html: `<div class="g-orders-head">WATCH ORDERS<span>change every shift</span></div>
-          <div class="g-orders-row"><span>Relink code (II-3)</span><span class="g-toc-dots"></span><em data-order="code"></em></div>
-          <div class="g-orders-row"><span>Core coolant loop (II-7)</span><span class="g-toc-dots"></span><em data-order="coolant"></em></div>`,
+          <div class="g-orders-row"><span>Relink code (II-2)</span><span class="g-toc-dots"></span><em data-order="code"></em></div>
+          <div class="g-orders-row"><span>Core coolant loop (II-8)</span><span class="g-toc-dots"></span><em data-order="coolant"></em></div>`,
       },
       { keep: true, html: '<h4>Contents</h4>' },
       ...rows.map((row, i) => ({ html: `<ol class="g-toc${i < rows.length - 1 ? ' g-toc-part' : ''}">${row}</ol>` })),

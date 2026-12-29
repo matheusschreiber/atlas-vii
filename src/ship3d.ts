@@ -160,6 +160,7 @@ interface Spot { id: string; label: string; at: (ring: number) => V }
 const fixed = (p: V) => () => p;
 const SPOTS: Spot[] = [
   { id: 'bridge', label: 'CONTROL ROOM', at: fixed([2.85, 0.98, 0]) },
+  { id: 'command', label: 'COMMAND DECK', at: fixed([-0.9, 1.0, 0]) },
   { id: 'engine', label: 'ENGINE ROOM', at: fixed([-3.9, 0.95, 0]) },
   { id: 'sensors', label: 'SENSOR BAY', at: fixed([0.7, 0.9, 0]) },
   { id: 'galley', label: 'GALLEY', at: fixed([-1.9, 0.9, 0]) },
@@ -175,9 +176,9 @@ const SPOTS: Spot[] = [
   { id: 'ring', label: 'HAB RING', at: (r) => rotX([RING_X, 0, RING_R + 0.22], r) },
 ];
 const spot = (id: string) => SPOTS.find((s) => s.id === id)!;
-const HOME: Record<CrewId, string> = { okafor: 'airlock', holt: 'engine', rios: 'sensors' };
+const HOME: Record<CrewId, string> = { okafor: 'airlock', holt: 'command', rios: 'sensors' };
 /** Where each station is repaired. */
-const STATION_SPOT: Record<CrewId, string> = { okafor: 'flight', holt: 'engine', rios: 'sensors' };
+const STATION_SPOT: Record<CrewId, string> = { okafor: 'flight', holt: 'command', rios: 'sensors' };
 
 interface Walker { id: CrewId; from: string; to: string; t0: number; dur: number; idleUntil: number; head: HTMLElement; tag: HTMLElement }
 

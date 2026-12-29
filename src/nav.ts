@@ -20,7 +20,7 @@ import {
   SLOT_UNITS, UPGRADES, bestKnownSale, buy, buyUpgrade, campaign, colonize, colonizeTerms, condFactor, deliverOrder,
   AI_WATCH_S, dockedAt, dump, helmState, startJourney, heldOf, holdUnits, laneRival, newCampaign, plotCourse, regionOf, shipRegion, quote, reverseCourse, roomFor, sell, shipPosition, shipRival, type How,
 } from './campaign';
-import { chartSvg } from './sectorchart';
+import { OPEN_SPACE, chartSvg } from './sectorchart';
 import { GOOD_COLOR, goodIcon, sectionIcon, type SectionIcon } from './icons';
 import { emblemSvg, leaderSvg } from './leaders';
 import { CW, CH, FLEET, lenText, GOODS, OURS, PLANETS, REGIMES, REGIONS, good, isFragile, laneBetween, neighbours, planet, regime, type GoodId, type PlanetId } from './sector';
@@ -85,7 +85,7 @@ export function createNavDrawer(): HTMLElement {
     zoomBtn('+', 'Zoom in', () => zoomAt(0.8, 0.5, 0.5)),
     zoomBtn('−', 'Zoom out', () => zoomAt(1.25, 0.5, 0.5)),
     zoomBtn('', 'Centre on the ATLAS-VII', () => centreOnShip(), 'locate'),
-    zoomBtn('', 'Zoom all the way out', () => { const cx = target.x + target.w / 2; target.w = MAX_W; target.x = cx - MAX_W / 2; target.y = 0; glide(); }, 'fit'),
+    zoomBtn('', 'Show the whole sector', () => { target.w = MAX_W; target.x = (CW - MAX_W) / 2; target.y = (CH - MAX_W * ASPECT) / 2; glide(); }, 'fit'),
   ]);
   // the chart is shown on a monitor: a bezel with screws, a recessed curved screen, a chin with its keys
   // a course plotted in port: the order to cast off, right on the chart
@@ -176,7 +176,8 @@ export function createNavDrawer(): HTMLElement {
   /* ---- the chart: a window onto the sector, dragged and zoomed ------------------------- */
   const ASPECT = 1.2;                        // the stage is 5:6: half the drawer's width, the old height
   const MIN_W = 380;
-  const MAX_W = Math.min(CW, CH / ASPECT);   // the whole height of the sector fits
+  const MAX_W = CW + 240;                    // the whole sector, rim to rim
+  const FAR_W = CH / ASPECT;                 // from here out, names and planets grow to stay readable
   const OVERSCROLL = 260;                     // how far past the edge of the sector you can pan (sector units)
   const view = { x: 0, y: 0, w: 640 };
   const vh = () => view.w * ASPECT;
@@ -186,7 +187,7 @@ export function createNavDrawer(): HTMLElement {
   function clampView(v: View = view) {
     v.w = Math.max(MIN_W, Math.min(MAX_W, v.w));
     // some slack past the sector's edges, so panning runs out into open space instead of stopping dead
-    const padX = Math.max(OVERSCROLL, v.w * 0.45), padY = Math.max(OVERSCROLL, v.w * ASPECT * 0.45);
+    const padX = Math.min(OPEN_SPACE, Math.max(OVERSCROLL, v.w * 0.45)), padY = Math.min(OPEN_SPACE, Math.max(OVERSCROLL, v.w * ASPECT * 0.45));
     v.x = Math.max(-padX, Math.min(CW - v.w + padX, v.x));
     v.y = Math.max(-padY, Math.min(CH - v.w * ASPECT + padY, v.y));
   }
@@ -199,7 +200,12 @@ export function createNavDrawer(): HTMLElement {
   }
   function applyView() {
     moving();
-    host.querySelector('svg')?.setAttribute('viewBox', `${view.x.toFixed(2)} ${view.y.toFixed(2)} ${view.w.toFixed(2)} ${vh().toFixed(2)}`);
+    const svg = host.querySelector('svg');
+    svg?.setAttribute('viewBox', `${view.x.toFixed(2)} ${view.y.toFixed(2)} ${view.w.toFixed(2)} ${vh().toFixed(2)}`);
+    const far = Math.max(0, Math.min(1, (view.w - FAR_W) / (MAX_W - FAR_W)));
+    svg?.style.setProperty('--nvp', (1 + far * 0.6).toFixed(2));    // planets and ships
+    svg?.style.setProperty('--nvt', (1 + far * 1.4).toFixed(2));    // names, on top of that
+    svg?.classList.toggle('far', far > 0.45);                       // the small print goes
     placeCard();
   }
   /** Jump straight there (dragging, first open): the target follows. */
@@ -669,8 +675,8 @@ export function createNavDrawer(): HTMLElement {
       ]);
     };
     box.append(el('div', { class: 'nv-opts' }, [
-      opt('aid', 'BY AID', 'Food, medicine and promises. Dearer, but the planet joins willingly (loyalty 72) and Dr. Ríos approves.'),
-      opt('force', 'BY FORCE', 'A garrison and the guns to back it. Cheaper, but costs hull and leaves the planet resentful (loyalty 38). Lt. Okafor loves it; Dr. Ríos will not.'),
+      opt('aid', 'BY AID', 'Food, medicine and promises. Dearer, but the planet joins willingly (loyalty 72) and Chief Ríos approves.'),
+      opt('force', 'BY FORCE', 'A garrison and the guns to back it. Cheaper, but costs hull and leaves the planet resentful (loyalty 38). Operator Okafor loves it; Chief Ríos will not.'),
     ]));
     return box;
   }

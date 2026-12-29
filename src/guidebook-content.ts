@@ -36,7 +36,7 @@ export type Figure =
 
 export interface Entry {
   id: string;
-  code: string;          // e.g. "II-8"
+  code: string;          // e.g. "II-9"
   title: string;
   severity?: Severity;
   heading?: string;      // over the symptoms, when "Symptoms" does not suit
@@ -197,7 +197,7 @@ export const chapters: Chapter[] = [
     pagePerEntry: true,
     tint: '#2f5a46',
     intro:
-      'The {SIGNAL TRACE} screen draws the ship\'s heartbeat. Most faults announce themselves here *before* any gauge moves: match the shape, then follow the procedure. Five more (II-7 to II-11) show on the *gauges, lamps and displays* instead. *Takeoff and landing* (II-2) are not faults: they begin and end every journey. When a red lamp lights, do not think: *act*. Work each procedure in order. Skipping steps is the most common cause of console loss.',
+      'The {SIGNAL TRACE} screen draws the ship\'s heartbeat. Most faults announce themselves here *before* any gauge moves: match the shape, then follow the procedure. Five more (II-6, II-8 to II-11) show on the *gauges, lamps and displays* instead. *Takeoff and landing* (II-5) are not faults: they begin and end every journey. When a red lamp lights, do not think: *act*. Work each procedure in order. Skipping steps is the most common cause of console loss.',
     entries: [
       {
         id: 'trace-nominal',
@@ -226,8 +226,65 @@ export const chapters: Chapter[] = [
         note: 'Autopilot engaged too early just fights the pressure. Release it, lower the mix, then engage again. Three mistakes and it goes critical!',
       },
       {
-        id: 'takeoff-landing',
+        id: 'trace-flatline',
         code: 'II-2',
+        title: 'Flatline: Sensor Dropout',
+        severity: 'caution',
+        symptoms: [
+          'The trace goes perfectly flat. No grain, no wander.',
+          '{SIGNAL %} drops to *00* and {STATUS} reads *NO SIGNAL*.',
+        ],
+        figure: { kind: 'trace', pattern: 'flatline', caption: 'Fig. 5: Dead-flat signal.' },
+        steps: [
+          'Set [BAND] to *SATCOM*. {STATUS} reads *SATCOM*.',
+          'Press [DECODE], then [RELAY]. The relay tries to relink: {STATUS} counts down *RELINK 10*.',
+          'If the trace has not returned when the countdown ends ({STATUS} reads *NO LINK*), key the relink code for this shift, %code%, on the [KEYPAD] and press [SEND]. It changes every shift (see the *Watch Orders* slip at the front).',
+        ],
+        never: 'Never engage [RELAY] before [DECODE]. An undecoded relay floods the bus.',
+        note: 'Do not send the code while the relay is still counting down, and never change band mid-procedure. Each mistake sinks the line further. Three and it goes critical!',
+      },
+      {
+        id: 'trace-drift',
+        code: 'II-3',
+        title: 'Slow Drift: Pressure Bleed',
+        severity: 'caution',
+        symptoms: [
+          'The line keeps its texture but sinks steadily and never recovers.',
+          '{STATUS} reads *DRIFT*. The secondary bus has lost calibration.',
+        ],
+        figure: { kind: 'trace', pattern: 'slow-drift', caption: 'Fig. 6: Steady loss of pressure.' },
+        steps: [
+          'Turn the [IGNITION] key back to *ACC* to put the main bus on standby.',
+          'Crank [AUX IGNITION] all the way to *START*. Hands off both keys while {STATUS} counts *RECAL 3* down.',
+          'When {STATUS} reads *RECAL OK*, turn [IGNITION] back to *ON*.',
+        ],
+        never: 'Never crank the main [IGNITION] to START during a drift. A cold restart counts as a mistake.',
+        note: 'Click a key to turn it clockwise, right-click to turn it back, or click a position name to go straight there. If the line hits the floor, that is a mistake too.',
+      },
+      {
+        id: 'trace-spikes',
+        code: 'II-4',
+        title: 'Spike Bursts: Hull Strike',
+        severity: 'critical',
+        symptoms: [
+          'Tall, narrow spikes in clusters over a calm line. The console shudders with every strike.',
+          '{HULL} lamp flashes red and {STATUS} reads *BREACH*.',
+        ],
+        figure: { kind: 'trace', pattern: 'spikes', caption: 'Fig. 7: Clustered spikes over a calm line.' },
+        steps: [
+          'Raise [SHIELDS] immediately.',
+          'Pull [MAIN] to *0*.',
+          'Engage [PRIORITY] to route reserve power to the hull plating.',
+          'Hold [BOOST] for *three seconds* ({STATUS} counts *BOOST 1/3* to *3/3*) to clear the debris field. The spikes stop.',
+          'Raise [RCS] to *50* or above to steady the ship.',
+          'Engage [TRACK] to run a hull scan. Touch *nothing* until {STATUS} has counted *SCAN 5* down to the end.',
+        ],
+        never: 'Never engage [CLOAK] during a hull strike. It drops the shields and you start over.',
+        note: 'Every fifteen seconds without progress costs hull plating, and that counts as a mistake. Be quick, but stay in order!',
+      },
+      {
+        id: 'takeoff-landing',
+        code: 'II-5',
         title: 'Takeoff & Landing',
         heading: 'When',
         symptoms: [
@@ -259,7 +316,8 @@ export const chapters: Chapter[] = [
               'Raise [RCS] to *60* or above to brake the descent.',
               'Set [FLIGHT MODE] to *LANDING*. Hands off the levers while {STATUS} counts *DOWN 3*.',
               'Ease [RCS] back to *30* or below.',
-              'Turn [IGNITION] to *OFF*. The whole console shuts down with it: levers and knobs at *0*, keys released, ready for the next takeoff.',
+              'Turn [IGNITION] to *OFF*.',
+              'Turn everything else off: every lever and knob to *0*, every key released, every switch down, [AUX IGNITION] to *OFF*. {STATUS} counts what is left and *CREW WATCH* names it.',
             ],
             never: 'Never touch [BOOST] or cut [IGNITION] in the air.',
           },
@@ -267,54 +325,33 @@ export const chapters: Chapter[] = [
         note: 'No faults break out while you fly either one. A bounce sends you back to REENTRY: just pick LANDING again.',
       },
       {
-        id: 'trace-flatline',
-        code: 'II-3',
-        title: 'Flatline: Sensor Dropout',
+        id: 'carrier-slip',
+        code: 'II-6',
+        title: 'Carrier Slip',
         severity: 'caution',
         symptoms: [
-          'The trace goes perfectly flat. No grain, no wander.',
-          '{SIGNAL %} drops to *00* and {STATUS} reads *NO SIGNAL*.',
+          '{FREQUENCY} slides off *118.500* and turns red, {SIGNAL %} drops and the *LOCK* lamp goes dark.',
+          '{STATUS} reads *OFF FREQ*. The receiver has lost the ship’s carrier.',
         ],
-        figure: { kind: 'trace', pattern: 'flatline', caption: 'Fig. 5: Dead-flat signal.' },
+        figure: { kind: 'receiver', mhz: '118.365', signal: 14, caption: 'Fig. 8: Off frequency, signal nearly gone.' },
         steps: [
-          'Set [BAND] to *SATCOM*. {STATUS} reads *SATCOM*.',
-          'Press [DECODE], then [RELAY]. The relay tries to relink: {STATUS} counts down *RELINK 10*.',
-          'If the trace has not returned when the countdown ends ({STATUS} reads *NO LINK*), key the relink code for this shift, %code%, on the [KEYPAD] and press [SEND]. It changes every shift (see the *Watch Orders* slip at the front).',
+          'Turn [FINE TUNE] until {FREQUENCY} is back on *118.500*, give or take *0.010*. {STATUS} reads *WEAK*.',
+          'Turn [RF GAIN] until {SIGNAL %} reads *80* or more. {STATUS} reads *CARRIER*.',
+          'Engage [TRACK]. The *LOCK* lamp flashes and {STATUS} counts *LOCK 3* down. Hands off both knobs.',
         ],
-        never: 'Never engage [RELAY] before [DECODE]. An undecoded relay floods the bus.',
-        note: 'Do not send the code while the relay is still counting down, and never change band mid-procedure. Each mistake sinks the line further. Three and it goes critical!',
-      },
-      {
-        id: 'trace-spikes',
-        code: 'II-4',
-        title: 'Spike Bursts: Hull Strike',
-        severity: 'critical',
-        symptoms: [
-          'Tall, narrow spikes in clusters over a calm line. The console shudders with every strike.',
-          '{HULL} lamp flashes red and {STATUS} reads *BREACH*.',
-        ],
-        figure: { kind: 'trace', pattern: 'spikes', caption: 'Fig. 6: Clustered spikes over a calm line.' },
-        steps: [
-          'Raise [SHIELDS] immediately.',
-          'Pull [MAIN] to *0*.',
-          'Engage [PRIORITY] to route reserve power to the hull plating.',
-          'Hold [BOOST] for *three seconds* ({STATUS} counts *BOOST 1/3* to *3/3*) to clear the debris field. The spikes stop.',
-          'Raise [RCS] to *50* or above to steady the ship.',
-          'Engage [TRACK] to run a hull scan. Touch *nothing* until {STATUS} has counted *SCAN 5* down to the end.',
-        ],
-        never: 'Never engage [CLOAK] during a hull strike. It drops the shields and you start over.',
-        note: 'Every fifteen seconds without progress costs hull plating, and that counts as a mistake. Be quick, but stay in order!',
+        never: 'Never engage [TRACK] before {STATUS} reads *CARRIER*.',
+        note: 'Too much gain drowns the carrier in noise: if the signal falls, turn back. 25 seconds without progress is a mistake.',
       },
       {
         id: 'trace-oscillation',
-        code: 'II-5',
+        code: 'II-7',
         title: 'Resonance: Growing Oscillation',
         severity: 'critical',
         symptoms: [
           'A wave whose swings grow wider every cycle, half-buried in static.',
           '{STATUS} reads *RESONANT*.',
         ],
-        figure: { kind: 'trace', pattern: 'growing-oscillation', caption: 'Fig. 7: Each swing larger than the last.' },
+        figure: { kind: 'trace', pattern: 'growing-oscillation', caption: 'Fig. 9: Each swing larger than the last.' },
         steps: [
           'Engage [NARROW] to filter the static. The wave becomes clean.',
           'Pull [AUX] to *0* to unload the frame.',
@@ -327,33 +364,15 @@ export const chapters: Chapter[] = [
         note: 'If the wave gets wider, you are turning the wrong way! Resonance left alone for fifteen seconds counts as a mistake.',
       },
       {
-        id: 'trace-drift',
-        code: 'II-6',
-        title: 'Slow Drift: Pressure Bleed',
-        severity: 'caution',
-        symptoms: [
-          'The line keeps its texture but sinks steadily and never recovers.',
-          '{STATUS} reads *DRIFT*. The secondary bus has lost calibration.',
-        ],
-        figure: { kind: 'trace', pattern: 'slow-drift', caption: 'Fig. 8: Steady loss of pressure.' },
-        steps: [
-          'Turn the [IGNITION] key back to *ACC* to put the main bus on standby.',
-          'Crank [AUX IGNITION] all the way to *START*. Hands off both keys while {STATUS} counts *RECAL 3* down.',
-          'When {STATUS} reads *RECAL OK*, turn [IGNITION] back to *ON*.',
-        ],
-        never: 'Never crank the main [IGNITION] to START during a drift. A cold restart counts as a mistake.',
-        note: 'Click a key to turn it clockwise, right-click to turn it back, or click a position name to go straight there. If the line hits the floor, that is a mistake too.',
-      },
-      {
         id: 'core-overheat',
-        code: 'II-7',
+        code: 'II-8',
         title: 'Core Overheat',
         severity: 'critical',
         symptoms: [
           '{CORE TEMP} needle climbs into the red arc.',
           '{TEMP} lamp flashes red and {STATUS} reads *OVERHEAT*.',
         ],
-        figure: { kind: 'gauge', label: 'CORE TEMP', value: 176, redline: 160, max: 200, caption: 'Fig. 9: Needle in the red. Act now.' },
+        figure: { kind: 'gauge', label: 'CORE TEMP', value: 176, redline: 160, max: 200, caption: 'Fig. 10: Needle in the red. Act now.' },
         steps: [
           'Pull [MAIN] below *40*.',
           'Lean [MIX] to *20* or below.',
@@ -367,7 +386,7 @@ export const chapters: Chapter[] = [
       },
       {
         id: 'radiation',
-        code: 'II-8',
+        code: 'II-9',
         title: 'Radiation Alarm',
         severity: 'critical',
         symptoms: [
@@ -381,7 +400,7 @@ export const chapters: Chapter[] = [
             { label: 'TEMP', color: 'green' },
             { label: 'RAD', color: 'red', blink: 'fast' },
           ],
-          caption: 'Fig. 10: RAD lamp in fast flash.',
+          caption: 'Fig. 11: RAD lamp in fast flash.',
         },
         steps: [
           'Confirm [LIFE SUPP] is *ON*.',
@@ -396,7 +415,7 @@ export const chapters: Chapter[] = [
       },
       {
         id: 'collision',
-        code: 'II-9',
+        code: 'II-10',
         title: 'Collision Course',
         severity: 'critical',
         symptoms: [
@@ -410,7 +429,7 @@ export const chapters: Chapter[] = [
             { angle: 210, range: 0.85 },
             { angle: 330, range: 0.55, hostile: true },
           ],
-          caption: 'Fig. 11: Contact in the upper half: dive under it.',
+          caption: 'Fig. 12: Contact in the upper half: dive under it.',
         },
         steps: [
           'If the radar is dark, switch [RADAR PWR] on. Already running? Go straight to the next step.',
@@ -422,24 +441,6 @@ export const chapters: Chapter[] = [
         ],
         never: 'Never press [BOOST] with a contact closing. It drives you straight at it.',
         note: 'The wrong way brings it closer! If it reaches the centre, the hull takes the hit and a new contact appears from another side.',
-      },
-      {
-        id: 'carrier-slip',
-        code: 'II-10',
-        title: 'Carrier Slip',
-        severity: 'caution',
-        symptoms: [
-          '{FREQUENCY} slides off *118.500* and turns red, {SIGNAL %} drops and the *LOCK* lamp goes dark.',
-          '{STATUS} reads *OFF FREQ*. The receiver has lost the ship’s carrier.',
-        ],
-        figure: { kind: 'receiver', mhz: '118.365', signal: 14, caption: 'Fig. 12: Off frequency, signal nearly gone.' },
-        steps: [
-          'Turn [FINE TUNE] until {FREQUENCY} is back on *118.500*, give or take *0.010*. {STATUS} reads *WEAK*.',
-          'Turn [RF GAIN] until {SIGNAL %} reads *80* or more. {STATUS} reads *CARRIER*.',
-          'Engage [TRACK]. The *LOCK* lamp flashes and {STATUS} counts *LOCK 3* down. Hands off both knobs.',
-        ],
-        never: 'Never engage [TRACK] before {STATUS} reads *CARRIER*.',
-        note: 'Too much gain drowns the carrier in noise: if the signal falls, turn back. 25 seconds without progress is a mistake.',
       },
       {
         id: 'gravity-well',
@@ -574,7 +575,7 @@ export const chapters: Chapter[] = [
           'A *Cadet* is cleared for one fault, the *Sawtooth* (II-1), and only for the panels it needs: {SIGNAL TRACE}, *CREW WATCH*, *THROTTLES* and *MASTER*.',
           'Every other console section is bolted shut behind a *RESTRICTED* plate that names the rank it needs.',
           'On promotion the bolts come out and the plates drop away. The newly cleared faults can occur from the next shift.',
-          'From *Chief* the takeoffs and landings (II-2) are yours to fly, and from *Officer* you may delegate them.',
+          'From *Chief* the takeoffs and landings (II-5) are yours to fly, and from *Officer* you may delegate them.',
           'In the Triggers tab, faults above your clearance are padlocked.',
         ],
         never: 'Do not study only the faults you have already met. Read the entries for your next rank *before* the promotion.',
@@ -607,11 +608,11 @@ export const chapters: Chapter[] = [
         code: 'V-1',
         title: 'Who Is Aboard',
         symptoms: [
-          '*Lt. Imani Okafor*, pilot, *FLIGHT DECK*. Cocky and fast. On watch she clears faults quickly but *slips* now and then, more often when tired.',
-          '*Chief Bram Holt*, chief engineer, *ENGINE ROOM*. Gruff and practical. Slow and steady on watch: patches the hull between faults and spends parts doing it. Tired, he can *doze off* mid-job.',
-          '*Dr. Sefa Ríos*, science officer, *SENSOR BAY*. Curious and nervous. Careful with cautions and logs survey data that pays, but often *freezes* on a critical and leaves it for you.',
+          '*Operator Imani Okafor*, pilot, *FLIGHT DECK*. Cocky and fast. On watch she clears faults quickly but *slips* now and then, more often when tired.',
+          '*Captain Bram Holt*, shipmaster, *COMMAND DECK*. Gruff and practical. Slow and steady on watch: patches the hull between faults and spends parts doing it. Tired, he can *doze off* mid-job.',
+          '*Chief Sefa Ríos*, chief of science, *SENSOR BAY*. Curious and nervous. Careful with cautions and logs survey data that pays, but often *freezes* on a critical and leaves it for you.',
         ],
-        figure: { kind: 'crew', caption: 'Fig. 16: The officers of the ATLAS-VII.' },
+        figure: { kind: 'crew', caption: 'Fig. 16: The crew of the ATLAS-VII.' },
       },
       {
         id: 'crew-watch',
@@ -710,7 +711,7 @@ export const chapters: Chapter[] = [
         title: 'Plotting a Course',
         symptoms: [
           'In port, click a neighbouring planet on the chart (or pick a lane under *LANES OUT*) to plot the next lane. The number on a lane is how many watches it takes.',
-          'Then press *START PLOTTED JOURNEY* on the chart. The journey begins with the *takeoff* and ends with the *landing* (II-2): you fly them from *Chief*, the crew does below that. On your shift she sails at full speed: a full watch moves the ship *1* watch along, a clean one *1¼*, standing down early the share served, a failed one nothing.',
+          'Then press *START PLOTTED JOURNEY* on the chart. The journey begins with the *takeoff* and ends with the *landing* (II-5): you fly them from *Chief*, the crew does below that. On your shift she sails at full speed: a full watch moves the ship *1* watch along, a clean one *1¼*, standing down early the share served, a failed one nothing.',
           'Off shift the crew keeps her sailing at a *third* of your pace (one watch of lane every 15 minutes at the console). At *100 %* she holds off the planet until she is landed. They never leave on their own: leaving port is always your order.',
           'Under way, between shifts, *COME ABOUT* turns the ship back.',
         ],
@@ -763,7 +764,7 @@ export const chapters: Chapter[] = [
           'Goods a regime bans can only be sold in its space on the *black market* (✶), for about twice what they are worth.',
           'Their customs search the hold when you dock, and their patrols board you on their lanes. What they find is *seized*, with a fine.',
         ],
-        never: 'Do not let Chief Holt find out you are smuggling.',
+        never: 'Do not let Captain Holt find out you are smuggling.',
       },
       {
         id: 'regime-contact',
@@ -786,7 +787,7 @@ export const chapters: Chapter[] = [
           '*By aid*: dearer, and it needs two officers who trust you (*40+*). The planet joins willingly (loyalty *72*).',
           '*By force*: cheaper, and two officers who are not cold will do, but it costs hull, needs *40 %* of it to start, and the planet resents you (loyalty *38*).',
           'Either way it needs *supplies* (credits). Aid also needs a good record (your last watch not failed, or the last three for a rival’s planet); force does not care what your record says. A rival’s planet costs more, the more loyal it is.',
-          'Lt. Okafor loves the glory, Chief Holt just wants the ship in one piece, Dr. Ríos is uneasy about all of it. Their trust follows how you do it.',
+          'Operator Okafor loves the glory, Captain Holt just wants the ship in one piece, Chief Ríos is uneasy about all of it. Their trust follows how you do it.',
         ],
       },
       {

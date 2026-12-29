@@ -1,6 +1,6 @@
 /**
  * The crew: three people aboard the ATLAS-VII with you, each running a
- * station (flight deck, engine room, sensor bay).
+ * station (flight deck, command deck, sensor bay).
  *
  *  - Each has a station (its condition), how rested they are, a trust level
  *    and one request at a time (send credits, repair their station, or fly
@@ -48,11 +48,11 @@ export interface CrewInfo {
   helps: string;
 }
 export const CREW: CrewInfo[] = [
-  { id: 'okafor', name: 'Lt. Imani Okafor', call: 'LT. OKAFOR', initials: 'IO', role: 'Pilot', station: 'FLIGHT DECK', voice: 210, color: '#e0703a',
+  { id: 'okafor', name: 'Operator Imani Okafor', call: 'OPR. OKAFOR', initials: 'IO', role: 'Pilot', station: 'FLIGHT DECK', voice: 210, color: '#e0703a',
     blurb: 'Cocky and fast. Flies the ATLAS-VII like a racing skiff.', watchStyle: 'On watch: clears faults fast, but slips now and then (more when tired).', helps: 'Trusted: banks the ship clear of the first critical hit of a shift.' },
-  { id: 'holt', name: 'Chief Bram Holt', call: 'CHIEF HOLT', initials: 'BH', role: 'Chief engineer', station: 'ENGINE ROOM', voice: 112, color: '#c9a23f',
-    blurb: 'Gruff and practical. Keeps the old boilers alive with spit and spare parts.', watchStyle: 'On watch: slow and steady, patches things, spends parts.', helps: 'Trusted: talks you through it when you slip.' },
-  { id: 'rios', name: 'Dr. Sefa Ríos', call: 'DR. RÍOS', initials: 'SR', role: 'Science officer', station: 'SENSOR BAY', voice: 175, color: '#5fb7c9',
+  { id: 'holt', name: 'Captain Bram Holt', call: 'CAPT. HOLT', initials: 'BH', role: 'Shipmaster', station: 'COMMAND DECK', voice: 112, color: '#c9a23f',
+    blurb: 'Gruff and practical. Runs the old ship on discipline, spit and spare parts.', watchStyle: 'On watch: slow and steady, patches things, spends parts.', helps: 'Trusted: talks you through it when you slip.' },
+  { id: 'rios', name: 'Chief Sefa Ríos', call: 'CHIEF RÍOS', initials: 'SR', role: 'Chief of Science', station: 'SENSOR BAY', voice: 175, color: '#5fb7c9',
     blurb: 'Curious and nervous. Happiest with her instruments.', watchStyle: 'On watch: careful with cautions, freezes on criticals, logs survey data.', helps: 'Trusted: names a critical and its first step the moment it hits.' },
 ];
 export const crewInfo = (id: CrewId) => CREW.find((c) => c.id === id)!;
@@ -178,9 +178,9 @@ const REQUESTS: Record<CrewId, (s: CrewState) => Omit<Request, 'issuedAt' | 'exp
     return { kind: 'clean', text: 'Fly your next watch clean. Not one slip. Show me how it is done.' };
   },
   holt: (s) => {
-    if (s.condition < 65) return { kind: 'repair', text: 'The engine room is leaking steam from places it should not. Lend a hand with the welder.' };
+    if (s.condition < 65) return { kind: 'repair', text: 'The command deck is leaking steam from places it should not. Lend a hand with the welder.' };
     if (Math.random() < 0.55) { const cost = Math.round(rand(40, 75)); return { kind: 'credits', cost, text: `Need spare parts for the tow winch. ${'$'}${cost} covers it.` }; }
-    return { kind: 'memory', text: 'Clear one fault next watch without the book. Real engineers know it by heart.' };
+    return { kind: 'memory', text: 'Clear one fault next watch without the book. A real operator knows it by heart.' };
   },
   rios: (s) => {
     if (s.condition < 65) return { kind: 'repair', text: 'There is a crack in the sensor bay housing. Could you help me seal it? Please?' };
@@ -274,11 +274,11 @@ const COLD_LINES: Record<CrewId, string[]> = {
   rios: ['Okay.', 'I see.', '…fine.'],
 };
 const BICKER: [CrewId, string, CrewId, string][] = [
-  ['okafor', 'Holt, your boilers are rattling the whole flight deck again.', 'holt', 'And who keeps redlining them, Okafor?'],
-  ['holt', 'Ríos, stop pinging my engines with your scanner.', 'rios', 'It is calibration, Chief. It does not hurt.'],
-  ['rios', 'Imani, could you fly a little less… dramatically?', 'okafor', 'Dramatic is my cruising speed, Doc.'],
+  ['okafor', 'Captain, your pipe smoke is drifting onto the flight deck again.', 'holt', 'And who keeps redlining my engines, Okafor?'],
+  ['holt', 'Ríos, stop pinging the command deck with your scanner.', 'rios', 'It is calibration, Captain. It does not hurt.'],
+  ['rios', 'Imani, could you fly a little less… dramatically?', 'okafor', 'Dramatic is my cruising speed, Chief.'],
   ['okafor', 'Bet I could clear a hull strike faster than the operator.', 'holt', 'Bet you would strip every bolt on the way.'],
-  ['holt', 'Who keeps leaving coffee rings on the console?', 'okafor', 'No idea. Ask the doctor.'],
+  ['holt', 'Who keeps leaving coffee rings on the console?', 'okafor', 'No idea. Ask the chief.'],
 ];
 
 function onShiftEnded() {
@@ -456,7 +456,7 @@ const REST_PER_SEC = 0.4;
 const WAKE_TRUST = 8;
 const SLEEP_LINES: Record<CrewId, { night: string; up: string; woken: string }> = {
   okafor: { night: 'Finally. Wake me if we hit anything interesting.', up: 'Rise and shine! Back in the game.', woken: 'Seriously? I was dreaming about a beach.' },
-  holt: { night: 'About time. Do not touch my tools.', up: 'Right. Slept like a rock. Back to work.', woken: 'This had better be important.' },
+  holt: { night: 'About time. Do not touch my chair.', up: 'Right. Slept like a rock. Back to work.', woken: 'This had better be important.' },
   rios: { night: 'Thank you. Good night, everyone.', up: 'Good morning! I feel so much better.', woken: 'Oh! I… yes, I am up. I am up.' },
 };
 
@@ -630,7 +630,7 @@ let activity: Activity = { kind: 'calm', left: 20000, total: 20000 };
 let workGlow: HTMLElement | null = null;
 
 /* ---- dialogue: what the others say to whoever has the console --------------- */
-const NICK: Record<CrewId, string> = { okafor: 'Okafor', holt: 'Chief', rios: 'Doc' };
+const NICK: Record<CrewId, string> = { okafor: 'Okafor', holt: 'Captain', rios: 'Chief' };
 const TALK: Record<'start' | 'slip' | 'clean' | 'freeze' | 'reply' | 'handover' | 'takeover', Record<CrewId, string[]>> = {
   start: {
     okafor: ['{name}, that is a {fault}. Move it!', 'Want me to take it, {name}?', 'Faster, {name}, faster!'],
@@ -648,8 +648,8 @@ const TALK: Record<'start' | 'slip' | 'clean' | 'freeze' | 'reply' | 'handover' 
     rios: ['Well done, {name}!', 'Lovely work, {name}.'],
   },
   freeze: {
-    okafor: ['Doc? Doc! You are frozen again.', 'Somebody poke the doctor.'],
-    holt: ['Leave it, Doc. The operator will sort it.', 'Breathe, Doc. Step away from it.'],
+    okafor: ['Chief? Chief! You are frozen again.', 'Somebody poke the chief.'],
+    holt: ['Leave it, Chief. The operator will sort it.', 'Breathe, Chief. Step away from it.'],
     rios: ['…'],
   },
   reply: {
@@ -826,7 +826,7 @@ function endSituation(f: FaultInfo, freeze: boolean, ms: number, cheers = 0) {
   ghost(tile, who, ev.text + (ev.hull ? ` · ${ev.hull > 0 ? '+' : ''}${ev.hull.toFixed(1)}% hull` : ''), ev.tone);
   chime(freeze ? 'freeze' : ev.tone === 'bad' ? 'slip' : 'clean', f, freeze || ev.tone === 'bad' ? 0.9 : 0.45);
 
-  // a battered hull, or the Chief on duty: some repair work next
+  // a battered hull, or Holt on duty: some repair work next
   if (hull.get() < 100 && (who === 'holt' ? Math.random() < 0.6 : hull.get() < 70 && Math.random() < 0.4)) {
     const t = rand(15000, 25000);
     activity = { kind: 'repair', left: t, total: t };
@@ -877,10 +877,10 @@ export function cheer(): { ok: boolean; text: string } {
   sfx.cheer();
   if (a.cheers >= MAX_CHEERS) { bubble(who, CHEER_ENOUGH[who], 0, 3000); return { ok: false, text: `GO, ${NICK[who].toUpperCase()}!` }; }
   a.cheers++;
-  // quicker: the Chief most of all
+  // quicker: Holt most of all
   const cut = a.left * (who === 'holt' ? 0.22 : 0.15);
   a.left -= cut; a.total -= cut;
-  // the doctor finds her nerve
+  // Ríos finds her nerve
   if (a.freeze && Math.random() < 0.45) { a.freeze = false; a.left += a.total; a.total *= 2; bubble(who, 'Wait… I know this one!', 1800); }
   addTrust(who, 1);
   store.crew[who].rest = clamp(store.crew[who].rest + 2, 0, 100);

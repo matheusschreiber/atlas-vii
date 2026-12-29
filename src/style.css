@@ -3942,7 +3942,7 @@ body {
 .panel.spread > .panel-section { display: flex; flex-direction: column; gap: inherit; }
 /* THROTTLES and MASTER share a row when they are neighbours and fit; else they wrap */
 
-/* Collision contact on the radar (failure II-9) */
+/* Collision contact on the radar (failure II-10) */
 .radar-threat .threat-blip { fill: #ff5a3a; filter: drop-shadow(0 0 5px #ff3a1f); }
 .radar-threat .threat-ring {
   fill: none;
@@ -4500,7 +4500,7 @@ body.blackout #app { animation: bo-die 3.6s ease-in forwards; }
    moves the console with transform only; the light change is this overlay's opacity */
 .ffx-flash { position: absolute; inset: 0; opacity: 0; will-change: opacity; }
 
-/* II-3 flatline: static and tearing */
+/* II-2 flatline: static and tearing */
 .ffx-static {
   position: absolute;
   inset: -60px;
@@ -4513,7 +4513,7 @@ body.blackout #app { animation: bo-die 3.6s ease-in forwards; }
   0% { transform: translate(0, 0); } 25% { transform: translate(-40px, 30px); }
   50% { transform: translate(50px, -20px); } 75% { transform: translate(-20px, -50px); }
 }
-/* II-10 carrier slip: the same hiss, much fainter */
+/* II-6 carrier slip: the same hiss, much fainter */
 .ffx-carrier .ffx-static { opacity: 0.035; }
 .ffx-flatline .seg-screen, .ffx-flatline .time-series-screen { animation: ffx-screen-flicker 0.9s steps(1) infinite; }
 /* (steps(1): the filter changes only twice per cycle, cheap) */
@@ -4522,14 +4522,14 @@ body.blackout #app { animation: bo-die 3.6s ease-in forwards; }
 /* swaying / listing moves the console as one GPU layer instead of repainting it */
 .ffx-oscillation .console, .ffx-drift .console { will-change: translate, rotate; }
 
-/* II-5 oscillation: the console sways; --sway (px) grows with the resonance */
+/* II-7 oscillation: the console sways; --sway (px) grows with the resonance */
 .ffx-oscillation .console { animation: ffx-sway 1.8s ease-in-out infinite; }
 @keyframes ffx-sway {
   0%, 100% { translate: calc(var(--sway, 3) * -1px) 0; rotate: calc(var(--sway, 3) * 0.025deg); }
   50% { translate: calc(var(--sway, 3) * 1px) 0; rotate: calc(var(--sway, 3) * -0.025deg); }
 }
 
-/* II-6 drift: the ship lists slowly */
+/* II-3 drift: the ship lists slowly */
 .ffx-drift .console { animation: ffx-list 7s ease-in-out infinite; }
 @keyframes ffx-list { 0%, 100% { rotate: 0deg; translate: 0 0; } 30% { rotate: -0.35deg; translate: -4px 2px; } 70% { rotate: 0.3deg; translate: 3px 1px; } }
 
@@ -4537,7 +4537,7 @@ body.blackout #app { animation: bo-die 3.6s ease-in forwards; }
 .ffx-gravity .console { will-change: translate; animation: ffx-sink 4.5s ease-in-out infinite; }
 @keyframes ffx-sink { 0%, 100% { translate: 0 0; } 60% { translate: 0 6px; } 75% { translate: 0 5px; } }
 
-/* II-7 overheat: heat haze, stronger as the core heats up */
+/* II-8 overheat: heat haze, stronger as the core heats up */
 .ffx-haze {
   position: absolute;
   inset: 0;
@@ -4558,7 +4558,7 @@ body.blackout #app { animation: bo-die 3.6s ease-in forwards; }
 }
 @keyframes ffx-wobble { from { transform: scaleY(1); opacity: 0.6; } to { transform: scaleY(1.06) translateY(-6px); opacity: 1; } }
 
-/* II-8 radiation: green grain */
+/* II-9 radiation: green grain */
 .ffx-grain {
   position: absolute;
   inset: -60px;
@@ -4569,7 +4569,7 @@ body.blackout #app { animation: bo-die 3.6s ease-in forwards; }
 }
 .ffx-radiation .ffx-vignette { box-shadow: inset 0 0 0 3px rgba(var(--ffx), 0.55), inset 0 0 110px rgba(90, 255, 120, 0.3); }
 
-/* II-9 collision: red light sweeping around the beacon bulb (--bx/--by: its centre) */
+/* II-10 collision: red light sweeping around the beacon bulb (--bx/--by: its centre) */
 .ffx-beacon {
   position: absolute;
   left: var(--bx, 50%);
@@ -5534,13 +5534,18 @@ body:has(.side-drawer.right.open) .side-drawer.right:not(.open) .side-handle { t
 .nv-pin:hover .nv-wp, .nv-pin:focus .nv-wp { stroke: rgba(255, 210, 120, 0.8); }
 .nv-pin.next .nv-wp { stroke: rgba(200, 225, 255, 0.55); }
 .nv-pin.ahead .nv-g { opacity: 0.6; }
-.nv-name { fill: #e8f1f8; font-size: 12px; letter-spacing: 1.5px; font-family: var(--font-mono); }
+.nv-name { fill: #e8f1f8; font-size: calc(12px * var(--nvt, 1)); letter-spacing: 1.5px; font-family: var(--font-mono); }
 .nv-kind { fill: rgba(160, 195, 225, 0.7); font-size: 9px; letter-spacing: 1px; font-family: var(--font-mono); }
 .nv-pin.visited .nv-kind { fill: #ffb347; }
 .nv-pin.ahead .nv-name { fill: rgba(220, 232, 245, 0.6); }
 .nv-shipmark { fill: #ffd27a; stroke: #3a2208; stroke-width: 1; }
 .nv-pulse { fill: none; stroke: #ffd27a; stroke-width: 1.5; }
 .nv-here { fill: #ffd27a; font-size: 9px; letter-spacing: 1.5px; font-family: var(--font-mono); }
+.nv-svg.far .nv-kind, .nv-svg.far .nv-here, .nv-svg.far .nv-lane-len.dim { display: none; }
+.nv-svg.far .nv-lane-len { font-size: 34px; }
+.nv-svg.far .nv-name { letter-spacing: 0; }
+.nv-name.below { transform: translateY(calc((var(--nvt, 1) - 1) * 6px)); }
+.nv-svg.far :is(.nv-lane, .nv-route, .nv-fleet-path) { stroke-width: 3; }
 .nv-ship { pointer-events: none; }
 .nv-legend rect { fill: rgba(5, 12, 22, 0.75); stroke: rgba(150, 190, 230, 0.25); }
 .nv-legend text { fill: rgba(200, 220, 240, 0.75); font-size: 10px; font-family: var(--font-mono); }
@@ -7145,6 +7150,8 @@ body {
 .hm-steps span { height: 7px; border-radius: 2px; background: #0c1212; box-shadow: inset 0 0 0 1px rgba(255, 255, 255, 0.12); }
 .hm-steps .done { background: #3fae66; }
 .hm-steps .now { background: #ffd166; box-shadow: 0 0 8px rgba(255, 209, 102, 0.7); }
+.hm-left-on { display: grid; gap: 3px; font-size: 10px; line-height: 1.5; color: #8d9a94; letter-spacing: 1px; }
+.hm-left-on b { color: #ffd166; font-weight: 600; }
 .hm-count { align-items: center; }
 .hm-bar { flex: 1; height: 8px; border-radius: 4px; overflow: hidden; background: #0c1212; box-shadow: inset 0 0 0 1px rgba(255, 255, 255, 0.12); }
 .hm-fill { display: block; width: 0; height: 100%; background: var(--ct); transition: width 0.25s linear; }

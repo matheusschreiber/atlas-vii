@@ -1,5 +1,5 @@
 /**
- * TAKEOFF and LANDING: the two procedures that begin and end a journey (manual II-2).
+ * TAKEOFF and LANDING: the two procedures that begin and end a journey (manual II-5).
  * They are flown on the real controls like a fault's procedure, but they are not faults: nothing
  * breaks, they score nothing, and a mistake only costs the step it was made on.
  *
@@ -7,8 +7,8 @@
  *          crank IGNITION to START → MIX 40–60 → MAIN ≥ 70 → FLIGHT MODE = LAUNCH → hold BOOST 3 s
  *          → MAIN ≤ 40 → FLIGHT MODE = CRUISE.
  * Landing: MAIN ≤ 20 → FLIGHT MODE = REENTRY → RCS ≥ 60 → FLIGHT MODE = LANDING, hands off the
- *          levers for DOWN 3…0 → RCS ≤ 30 → IGNITION to OFF,
- *          and the rest of the console shuts down with it.
+ *          levers for DOWN 3…0 → RCS ≤ 30 → IGNITION to OFF
+ *          → everything else off by hand: levers and knobs to 0, keys released, switches down (leftOn).
  *
  * campaign.ts decides when one is due and what it does to the voyage; helm.ts is its tab. On the
  * bus: 'maneuver', source = which one, value = started | step | mistake | done |
@@ -17,10 +17,10 @@
 import { bus } from './utils';
 import { persist } from './persist';
 import { sfx } from './sfx';
-import { controls } from './widgets';
+import { controlPositions, controlValues, controls } from './widgets';
 
 export type Maneuver = 'takeoff' | 'landing';
-export const MANEUVER_STEPS: Record<Maneuver, number> = { takeoff: 7, landing: 6 };
+export const MANEUVER_STEPS: Record<Maneuver, number> = { takeoff: 7, landing: 7 };
 const MODES = ['LAUNCH', 'ORBIT', 'CRUISE', 'REENTRY', 'LANDING'];
 const COUNT = 3;               // seconds of BOOST at takeoff, and of hands off at touchdown
 const THRUST = 70, EASED = 40; // MAIN to lift off, and to level out
@@ -64,17 +64,37 @@ function step(r: Run): number {
     return input.main > EASED ? 5 : 6;
   }
   if (!r.done) return r.count ? 3 : input.main > CUT ? 0 : input.mode !== 'REENTRY' ? 1 : input.rcs < BRAKE ? 2 : 3;
-  return input.rcs > RELAXED ? 4 : 5;
+  return input.rcs > RELAXED ? 4 : controlValues.get('ign:IGNITION')?.() ? 5 : 6;
+}
+/**
+ * What still has to be turned off to leave the ship shut down, by name. Not asked for: the radar and
+ * planetary screens (their own power), the selectors (one key is always in) and knobs behind a bolted plate.
+ */
+function leftOn(): string[] {
+  const left: string[] = [];
+  const name = (key: string) => key.slice(key.indexOf(':') + 1);
+  const bolted = document.querySelector('.tile[data-tile-id="TUNING"].restricted') !== null;
+  controlPositions.forEach((get, key) => {
+    if (key.startsWith('radio:') || (bolted && key.startsWith('knob:'))) return;
+    // FINE TUNE has its 0 in the middle, with no stop to rest against
+    if (Math.abs(get()) > (key === 'knob:FINE TUNE' ? 2.5 : 0.5)) left.push(name(key));
+  });
+  controlValues.forEach((get, key) => { if (!key.endsWith(':on') && get()) left.push(name(key)); });
+  return left;
 }
 const LABELS: Record<Maneuver, string[]> = {
   takeoff: ['IGNITION', 'FUEL MIX', 'THROTTLE', 'LAUNCH', 'BOOST', 'EASE OFF', 'CRUISE'],
-  landing: ['CUT MAIN', 'REENTRY', 'BRAKE', 'LANDING', 'EASE RCS', 'SHUT DOWN'],
+  landing: ['CUT MAIN', 'REENTRY', 'BRAKE', 'LANDING', 'EASE RCS', 'IGNITION OFF', 'SHUT DOWN'],
 };
-const label = (r: Run) => (r.count ? `${r.kind === 'takeoff' ? 'BURN' : 'DOWN'} ${r.count}` : LABELS[r.kind][step(r)]);
+const shuttingDown = (r: Run) => r.kind === 'landing' && step(r) === 6;
+function label(r: Run): string {
+  if (r.count) return `${r.kind === 'takeoff' ? 'BURN' : 'DOWN'} ${r.count}`;
+  return LABELS[r.kind][step(r)] + (shuttingDown(r) ? ` ${leftOn().length}` : '');   // how many to go
+}
 
 /** The procedure being flown right now, or null. */
-export function currentManeuver(): { kind: Maneuver; training: boolean; step: number; label: string; mistakes: number } | null {
-  return run && { kind: run.kind, training: run.training, step: step(run), label: label(run), mistakes: run.mistakes };
+export function currentManeuver(): { kind: Maneuver; training: boolean; step: number; label: string; mistakes: number; left: string[] /* still to be turned off, on the last step of a landing */ } | null {
+  return run && { kind: run.kind, training: run.training, step: step(run), label: label(run), mistakes: run.mistakes, left: shuttingDown(run) ? leftOn() : [] };
 }
 
 const tell = (kind: Maneuver, value: string) => bus.emit({ type: 'maneuver', source: kind, value });
@@ -161,6 +181,11 @@ function finish(how: 'done' | 'aborted') {
   tell(r.kind, how === 'done' && r.training ? 'drilled' : how);
 }
 export const abortManeuver = () => finish('aborted');
+/** On the ground: down to the last control turned off, the landing is over. */
+function settle(r: Run) {
+  if (shuttingDown(r) && !leftOn().length) finish('done');
+  else show();
+}
 
 bus.on((e) => {
   if (e.type === 'lever' && e.source === 'MAIN') input.main = Number(e.value);
@@ -174,6 +199,7 @@ bus.on((e) => {
   if (e.type === 'status' && e.source === 'fault') { shown = ''; queueMicrotask(show); return; }
   if (setting) return;
   const r = run;
+  if (r.kind === 'landing' && r.done && !relighting && (['lever', 'knob', 'toggle', 'button'].includes(e.type) || (e.type === 'ignition' && (e.source !== 'IGNITION' || e.value === 'ON')))) { settle(r); return; }
 
   if (e.type === 'lever' && ['MAIN', 'RCS', 'MIX'].includes(e.source)) {
     if (r.count && r.kind === 'landing' && e.source !== 'MIX') { bounce(r); return; }
@@ -211,7 +237,7 @@ bus.on((e) => {
       else if (e.value !== 'ON' && !r.done) { if (r.count) mistake('BURN CUT'); r.lit = false; }
       show();
     } else if (e.value === 'ACC' || e.value === 'OFF') {
-      if (r.done && input.rcs <= RELAXED) { if (e.value === 'OFF') finish('done'); return; }
+      if (r.done && input.rcs <= RELAXED) { settle(r); return; }
       // the manual's "never": the engines go straight back on
       if (r.done) mistake('EASE RCS');
       else if (r.count) bounce(r, 'ENGINES OUT');

@@ -28,7 +28,7 @@ const CAPTAIN_LINES: Record<number, string> = {
   6: 'Quartermaster. When the crew is in doubt, they look at you now. Your commission is on the desk.',
   7: 'Officer. The Director signed this one personally. Your commission is on the desk.',
   8: 'Lieutenant. The crew salutes you now, so stand up straight. The bridge is yours when I am off it.',
-  9: 'Captain. That makes two of us aboard, so mind whose chair you sit in. One step left, and you know which.',
+  9: 'Captain. The ship is getting crowded with those, so mind whose chair you sit in. One step left, and you know which.',
   10: 'Commander. There is nothing more I can teach you. It has been an honour. Your commission is on the desk.',
 };
 
@@ -46,7 +46,7 @@ export function certificate(rank: number, at: number | null, shiftNo: number | n
   ];
   if (u.faults.length) perks.push(`Cleared for ${u.faults.map((n) => `${info(n).code} ${info(n).label.toLowerCase()}`).join(', ')}.`);
   if (u.tiles.length) perks.push(`The ${listTiles(u.tiles)} panel${u.tiles.length > 1 ? 's are' : ' is'} unbolted.`);
-  if (rank === MANEUVER_RANK) perks.push('Takeoffs and landings (II-2) are yours to fly.');
+  if (rank === MANEUVER_RANK) perks.push('Takeoffs and landings (II-5) are yours to fly.');
   if (rank === DELEGATE_RANK) perks.push('You may delegate takeoffs and landings to the crew.');
   return el('div', { class: 'cm-cert' }, [
     el('div', { class: 'cm-line', textContent: 'THE DIRECTORATE · FLEET SERVICE · ATLAS-VII' }),

@@ -54,6 +54,11 @@ function ownerRing(p: Planet): string {
   return s;
 }
 
+/** How far the drawn space runs on past the sector's edges. */
+export const OPEN_SPACE = 1000;
+/** Grown about its own middle as the chart is zoomed far out (nav.ts sets --nvp), so it stays readable. */
+const grow = (x: number, y: number) => `style="transform: translate(${x}px, ${y}px) scale(var(--nvp, 1)) translate(${-x}px, ${-y}px)"`;
+
 export interface ChartOpts { interactive?: boolean; hover?: PlanetId | null }
 
 export function chartSvg(o: ChartOpts = {}): string {
@@ -65,7 +70,7 @@ export function chartSvg(o: ChartOpts = {}): string {
   }
   let grid = '';
   // the grid runs on past the sector's edge, into the open space around it
-  const M = 800;
+  const M = OPEN_SPACE;
   for (let x = -M; x < CW + M; x += 50) if (x) grid += `<path d="M${x} ${-M}V${CH + M}" class="nv-grid${x % 250 ? '' : ' major'}${x < 0 || x > CW ? ' out' : ''}"/>`;
   for (let y = -M; y < CH + M; y += 50) if (y) grid += `<path d="M${-M} ${y}H${CW + M}" class="nv-grid${y % 250 ? '' : ' major'}${y < 0 || y > CH ? ' out' : ''}"/>`;
   // a few faint stars out there too
@@ -135,7 +140,7 @@ export function chartSvg(o: ChartOpts = {}): string {
       fleets += `<path d="${qPath(ahead)}" class="nv-fleet-path" style="stroke:${rg.color}"/>`;
       title = `${shipName(m.id)} · ${rg.short} · bound for ${PLANETS.find((p) => p.id === m.to)!.name}`;
     }
-    fleets += `<g class="nv-fleet" data-ship="${m.id}" data-x="${x.toFixed(1)}" data-y="${y.toFixed(1)}" transform="translate(${x.toFixed(1)} ${y.toFixed(1)})"><circle r="11" class="nv-hit"/>${o.interactive ? '' : `<title>${title}</title>`}<path d="M6 0L-4 -4L-2 0L-4 4Z" transform="rotate(${ang.toFixed(1)})" style="fill:${rg.color}"/></g>`;
+    fleets += `<g class="nv-fleet" data-ship="${m.id}" data-x="${x.toFixed(1)}" data-y="${y.toFixed(1)}" transform="translate(${x.toFixed(1)} ${y.toFixed(1)})"><g ${grow(0, 0)}><circle r="11" class="nv-hit"/>${o.interactive ? '' : `<title>${title}</title>`}<path d="M6 0L-4 -4L-2 0L-4 4Z" transform="rotate(${ang.toFixed(1)})" style="fill:${rg.color}"/></g></g>`;
   }
 
   // the ATLAS-VII
@@ -150,24 +155,24 @@ export function chartSvg(o: ChartOpts = {}): string {
       x = at.x; y = at.y; ang = at.ang;
     }
     ship = `<g class="nv-ship" data-ship="atlas" data-x="${x.toFixed(1)}" data-y="${y.toFixed(1)}" transform="translate(${x.toFixed(1)} ${y.toFixed(1)})">
-      <circle r="14" class="nv-hit"/>
+      <g ${grow(0, 0)}><circle r="14" class="nv-hit"/>
       <circle r="10" class="nv-pulse"><animate attributeName="r" values="7;22" dur="2s" repeatCount="indefinite"/><animate attributeName="opacity" values="0.9;0" dur="2s" repeatCount="indefinite"/></circle>
       <path d="M9 0L-6 -6L-3 0L-6 6Z" transform="rotate(${ang.toFixed(1)})" class="nv-shipmark"/>
-      <text y="-13" text-anchor="middle" class="nv-here">ATLAS-VII</text>
+      <text y="-13" text-anchor="middle" class="nv-here">ATLAS-VII</text></g>
     </g>`;
   }
 
   let pins = '';
   PLANETS.forEach((p, k) => {
     const ps = campaign.planet(p.id);
-    const below = p.y < CH - 80;
+    const below = p.y < CH - 80 && p.id !== 'kestrel';   // Atlas Yards is just under Kestrel
     const ly = below ? p.y + 46 : p.y - 44;
     const cls = `nv-pin${choices.has(p.id) ? ' choice' : ''}${course === p.id ? ' plotted' : ''}${docked === p.id ? ' docked' : ''}${o.hover === p.id ? ' hover' : ''}`;
-    pins += `<g class="${cls}" data-id="${p.id}"${o.interactive ? ' tabindex="0"' : ''}>
+    pins += `<g class="${cls}" data-id="${p.id}" ${grow(p.x, p.y)}${o.interactive ? ' tabindex="0"' : ''}>
       <circle cx="${p.x}" cy="${p.y}" r="40" class="nv-hit"/>
       ${ownerRing(p)}
       ${glyph(p, k)}
-      <text x="${p.x}" y="${ly}" text-anchor="middle" class="nv-name">${p.name}</text>
+      <text x="${p.x}" y="${ly}" text-anchor="middle" class="nv-name${below ? ' below' : ''}">${p.name}</text>
       <text x="${p.x}" y="${ly + 12}" text-anchor="middle" class="nv-kind" style="fill:${ps.owner ? regime(ps.owner).color : '#8b9198'}">${ps.owner ? regime(ps.owner).short : 'INDEPENDENT'} · ${Math.round(ps.loyalty)}%</text>
     </g>`;
   });
@@ -183,7 +188,7 @@ export function chartSvg(o: ChartOpts = {}): string {
       <radialGradient id="nvNebula"><stop offset="0" stop-color="#b65fd0" stop-opacity="0.45"/><stop offset="0.6" stop-color="#5a3c9a" stop-opacity="0.18"/><stop offset="1" stop-color="#2a1d55" stop-opacity="0"/></radialGradient>
       ${tints}${terr}
     </defs>
-    <rect x="-800" y="-800" width="${CW + 1600}" height="${CH + 1600}" class="nv-bg out"/>
+    <rect x="${-M}" y="${-M}" width="${CW + 2 * M}" height="${CH + 2 * M}" class="nv-bg out"/>
     <rect width="${CW}" height="${CH}" class="nv-bg"/>
     <rect width="${CW}" height="${CH}" class="nv-edge"/>
     ${grid}${stars}${territory}

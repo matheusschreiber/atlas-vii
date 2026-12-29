@@ -42,10 +42,14 @@ export const CATALOG: FaultInfo[] = [
     controls.get('lever:MIX')?.(78);
     controls.get('btn:AUTOPILOT')?.(false);
   } },
-  { name: 'flatline', label: 'FLATLINE', code: 'II-3', severity: 'caution', scramble: () => {
+  { name: 'flatline', label: 'FLATLINE', code: 'II-2', severity: 'caution', scramble: () => {
     controls.get('radio:BAND')?.(0); // VHF
     controls.get('btn:DECODE')?.(false);
     controls.get('btn:RELAY')?.(false);
+  } },
+  { name: 'drift', label: 'DRIFT', code: 'II-3', severity: 'caution', scramble: () => {
+    controls.get('ign:IGNITION')?.(2);      // ON
+    controls.get('ign:AUX IGNITION')?.(0);  // OFF: must be turned through to START
   } },
   { name: 'spikes', label: 'HULL STRIKE', code: 'II-4', severity: 'critical', scramble: () => {
     controls.get('tog:SHIELDS')?.(false);
@@ -55,38 +59,34 @@ export const CATALOG: FaultInfo[] = [
     controls.get('lever:RCS')?.(10);
     controls.get('btn:TRACK')?.(false);
   } },
-  { name: 'oscillation', label: 'RESONANCE', code: 'II-5', severity: 'critical', scramble: () => {
+  { name: 'carrier', label: 'CARRIER SLIP', code: 'II-6', severity: 'caution', scramble: () => {
+    controls.get('knob:FINE TUNE')?.(0);
+    controls.get('knob:RF GAIN')?.(20);
+    controls.get('btn:TRACK')?.(false);
+  } },
+  { name: 'oscillation', label: 'RESONANCE', code: 'II-7', severity: 'critical', scramble: () => {
     controls.get('btn:NARROW')?.(false);
     controls.get('lever:AUX')?.(70);
     controls.get('knob:FINE TUNE')?.(0);
     controls.get('tog:GRAV GEN')?.(true);
     controls.get('radio:FLIGHT MODE')?.(2); // CRUISE
   } },
-  { name: 'drift', label: 'DRIFT', code: 'II-6', severity: 'caution', scramble: () => {
-    controls.get('ign:IGNITION')?.(2);      // ON
-    controls.get('ign:AUX IGNITION')?.(0);  // OFF: must be turned through to START
-  } },
-  { name: 'overheat', label: 'OVERHEAT', code: 'II-7', severity: 'critical', scramble: () => {
+  { name: 'overheat', label: 'OVERHEAT', code: 'II-8', severity: 'critical', scramble: () => {
     controls.get('lever:MAIN')?.(70);
     controls.get('lever:MIX')?.(70);
     controls.get(`tog:${orders.coolant()}`)?.(true); // this shift's coolant loop (watch orders)
   } },
-  { name: 'radiation', label: 'RADIATION', code: 'II-8', severity: 'critical', scramble: () => {
+  { name: 'radiation', label: 'RADIATION', code: 'II-9', severity: 'critical', scramble: () => {
     controls.get('tog:LIFE SUPP')?.(false);
     controls.get('btn:ABORT')?.(false);
     controls.get('knob:RF GAIN')?.(80);
   } },
-  { name: 'collision', label: 'COLLISION', code: 'II-9', severity: 'critical', scramble: () => {
+  { name: 'collision', label: 'COLLISION', code: 'II-10', severity: 'critical', scramble: () => {
     // the radar is left as it is: a dark radar has to be switched on, a running one just carries on
     controls.get('btn:SCAN')?.(false);
     controls.get('btn:AUTOPILOT')?.(true);
     controls.get('lever:RCS')?.(15);
     controls.get('radio:FLIGHT MODE')?.(2); // CRUISE
-  } },
-  { name: 'carrier', label: 'CARRIER SLIP', code: 'II-10', severity: 'caution', scramble: () => {
-    controls.get('knob:FINE TUNE')?.(0);
-    controls.get('knob:RF GAIN')?.(20);
-    controls.get('btn:TRACK')?.(false);
   } },
   { name: 'gravity', label: 'GRAVITY WELL', code: 'II-11', severity: 'critical', scramble: () => {
     // the planetary view is left as it is; the fault picks a planet that is not on it
