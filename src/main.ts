@@ -1,3 +1,4 @@
+import './saveslots';   // first: it may change which game the others read
 import './style.css';
 import './analytics';
 import { sfx } from './sfx';
@@ -25,6 +26,7 @@ import { horizonCleared, horizonDisplay, isHorizonDrill, setHorizonDrill } from 
 import { initFaultFx } from './faultfx';
 import { initFeedback } from './feedback';
 import { initCabin, restoreControls } from './cabin';
+import { createSavesButton } from './saves';
 import { createRankBadge, initClearance } from './clearance';
 import { initPromotion } from './promotion';
 import { campaign, drainFuel, fillFuel, fuel, teleport, teleportTo, teleportShip, AUTOPILOT_BURN, distressCall, testDistress, initCampaign } from './campaign';
@@ -85,6 +87,7 @@ function makeConsole() {
   const trigger = (f: FaultInfo) => faultTrigger(f.name, f.label, f.code, f.severity, f.scramble);
   const tasks = CATALOG.map(trigger);
   actions.append(
+    createSavesButton(),
     createHullMeter(),
     createWalletChip(),
     createShiftButton({

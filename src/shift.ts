@@ -862,7 +862,7 @@ export function createHullMeter(): HTMLElement {
 }
 
 /** What the spacebar leaves alone: dialogs over the console (their own buttons take it), the boot screen, edit mode. */
-const SPACE_BLOCKED = '.boot, .shift-report, .cm-overlay, .cp-ending, body.edit-layout';
+const SPACE_BLOCKED = '.sv-overlay, .boot, .shift-report, .cm-overlay, .cp-ending, body.edit-layout';
 
 /**
  * Top-bar START SHIFT / countdown button. Click twice to stand down early. Key: Space (always twice to end).
