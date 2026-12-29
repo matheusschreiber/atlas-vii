@@ -245,7 +245,7 @@ export type RegionId = Kind | 'deep';
 export interface Region {
   label: string;           // "THE SHOALS" style heading uses the planet; this is the kind of place
   hazards: string;         // in words, for the NAV and the radio
-  faults: Partial<Record<'sawtooth' | 'flatline' | 'spikes' | 'oscillation' | 'drift' | 'overheat' | 'radiation' | 'collision', number>>;
+  faults: Partial<Record<'sawtooth' | 'flatline' | 'spikes' | 'oscillation' | 'drift' | 'overheat' | 'radiation' | 'collision' | 'carrier', number>>;
   pace: number;
   warn: string;            // the radio line on entering it ({name}: the place)
 }
@@ -256,7 +256,7 @@ export const REGIONS: Record<RegionId, Region> = {
     warn: '{name}’s magnetosphere is lighting up the counters. Expect radiation alarms, and keep an eye on the core.' },
   nebula: { label: 'Nebula', hazards: 'Sensor drift, resonance', faults: { drift: 4, oscillation: 3.5, flatline: 1.5 }, pace: 0.9,
     warn: 'Into {name}. The gas plays tricks on the instruments: drift and resonance, mostly.' },
-  relay: { label: 'Comms relay', hazards: 'Signal dropouts', faults: { flatline: 4, sawtooth: 1.5 }, pace: 1.1,
+  relay: { label: 'Comms relay', hazards: 'Signal dropouts', faults: { flatline: 4, carrier: 4, sawtooth: 1.5 }, pace: 1.1,
     warn: 'Near {name}. The mast floods every band: expect the sensors to drop out.' },
   outpost: { label: 'Frontier moon', hazards: 'Pressure swings', faults: { sawtooth: 4 }, pace: 1.1,
     warn: 'Cold out here by {name}. The lines freeze and the pressure cycles: watch the mix.' },
@@ -264,7 +264,7 @@ export const REGIONS: Record<RegionId, Region> = {
     warn: 'Traffic around {name}. Tugs everywhere: watch the radar.' },
   yard: { label: 'Shipyard', hazards: 'Yard traffic', faults: { collision: 1.8, sawtooth: 1.5 }, pace: 1.25,
     warn: 'Inside the {name} traffic zone. Quiet enough, if the tugs keep clear.' },
-  fortress: { label: 'Fortified moon', hazards: 'Jamming, patrol traffic', faults: { flatline: 3, collision: 2 }, pace: 0.95,
+  fortress: { label: 'Fortified moon', hazards: 'Jamming, patrol traffic', faults: { flatline: 3, carrier: 3, collision: 2 }, pace: 0.95,
     warn: 'Gun platforms around {name} are jamming every band. Expect dropouts.' },
   foundry: { label: 'Foundry world', hazards: 'Heat, smelter radiation', faults: { overheat: 3.5, radiation: 2 }, pace: 1,
     warn: '{name}’s smelters are cooking the whole sky. Mind the core temperature.' },

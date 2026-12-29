@@ -13,6 +13,7 @@
  *   radiation    green grain and a Geiger counter crackle
  *   collision    the beacon bulb by the gauges lights up and sweeps red light
  *                around the room from where it sits; a proximity beeper
+ *   carrier      a faint hiss of static over the console
  *
  * Motion effects are skipped for people who ask for reduced motion.
  */
@@ -119,6 +120,9 @@ export function initFaultFx() {
       case 'flatline':
         scene.append(el('div', { class: 'ffx-static' }));
         every(1200, 3200, () => pulse('glitch'));
+        break;
+      case 'carrier':
+        scene.append(el('div', { class: 'ffx-static' }));
         break;
       case 'oscillation': {
         // the sway is a CSS animation (.ffx-oscillation .console); here we only

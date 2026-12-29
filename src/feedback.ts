@@ -60,7 +60,7 @@ type Who = CrewId | 'any';
 /** Who answers for which fault: the officer whose station it touches. */
 const OWNER: Record<Pattern, CrewId> = {
   sawtooth: 'holt', flatline: 'rios', spikes: 'rios', oscillation: 'holt', drift: 'okafor',
-  overheat: 'holt', radiation: 'rios', collision: 'okafor',
+  overheat: 'holt', radiation: 'rios', collision: 'okafor', carrier: 'rios',
 };
 
 const LINES = {

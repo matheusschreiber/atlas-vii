@@ -6,7 +6,7 @@ import { initLayout, isEditingLayout, setEditingLayout } from './layout';
 import { createWorkspaceTab } from './workspaces';
 import { el, bus, cabinPower } from './utils';
 import { persist } from './persist';
-import { cancelAllFaults, core, isFaultActive, radarThreat, traceFault } from './faults';
+import { CARRIER, cancelAllFaults, core, isFaultActive, radarThreat, traceFault } from './faults';
 import {
   pushButton, toggle, knob, lever, radioGroup, gauge, led, segmentDisplay, ignitionKey,
   controls, controlValues,
@@ -153,7 +153,7 @@ function leftPanel(): HTMLElement {
   panel.append(divider('SIGNAL'));
   // one receiver faceplate: frequency, signal strength with its bars, and the lamps. It lays itself
   // out for the shape of its tile (style.css)
-  const freq = segmentDisplay('118.500', 'FREQUENCY MHz');
+  const freq = segmentDisplay(CARRIER.mhz.toFixed(3), 'FREQUENCY MHz') as HTMLElement & { setText?: (s: string) => void };
   freq.classList.add('rx-freq');
   const signalQuality = segmentDisplay('82', 'SIGNAL %') as HTMLElement & { setText?: (s: string) => void };
   signalQuality.classList.add('rx-signal');
@@ -167,12 +167,28 @@ function leftPanel(): HTMLElement {
   bus.on((e) => {
     if (e.type !== 'signal') return;
     showSignal(e.value == null ? 82 : Number(e.value));
-    signalQuality.classList.toggle('fault-msg', e.value != null);
+    signalQuality.classList.toggle('fault-msg', e.value != null && Number(e.value) < CARRIER.minSignal);
+  });
+  // the carrier slips off its frequency in II-9; null puts it back
+  bus.on((e) => {
+    if (e.type !== 'frequency') return;
+    const mhz = e.value == null ? CARRIER.mhz : Number(e.value);
+    freq.setText?.(mhz.toFixed(3));
+    freq.classList.toggle('fault-msg', Math.abs(mhz - CARRIER.mhz) > CARRIER.tolerance);
+  });
+  // LOCK: lit on the carrier, dark once it is lost, flashing while it locks on again
+  const lock = led({ label: 'LOCK', color: 'amber' });
+  bus.on((e) => {
+    if (e.type !== 'carrier-lock') return;
+    const dot = lock.querySelector('.led')!;
+    dot.classList.toggle('on', e.value !== 'lost');
+    dot.classList.toggle('b-fast', e.value === 'locking');
+    dot.classList.toggle('b-off', e.value !== 'locking');
   });
   const lamps = el('div', { class: 'rx-lamps' }, [
     led({ label: 'TX', color: 'red', blink: 'fast', on: false }),
     led({ label: 'RX', color: 'green', blink: 'pulse' }),
-    led({ label: 'LOCK', color: 'amber' }),
+    lock,
     led({ label: 'ENC', color: 'blue', blink: 'slow' }),
   ]);
   panel.append(el('div', { class: 'rx-panel fill-tile' }, [el('div', { class: 'rx-face' }, [freq, signalQuality, lamps])]));
@@ -658,7 +674,7 @@ function timeSeriesChart(): HTMLElement {
   });
   const faultSample = (normal: number) => {
     // failures are read on gauges and lamps, not the trace
-    if (traceFault.pattern === 'overheat' || traceFault.pattern === 'radiation' || traceFault.pattern === 'collision') return normal;
+    if (traceFault.pattern === 'overheat' || traceFault.pattern === 'radiation' || traceFault.pattern === 'collision' || traceFault.pattern === 'carrier') return normal;
     faultMix += (traceFault.strength - faultMix) * (traceFault.strength > faultMix ? 0.04 : 0.025);
     if (faultMix < 0.002) return normal;
     let patterned: number;

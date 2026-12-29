@@ -1082,7 +1082,7 @@ function reportBox(): HTMLElement | null {
 /** How much likelier the ship's surroundings make a fault: the region's hazards, and a rival's ambushes. */
 function faultBias(name: Pattern): { region: number; rival: number } {
   const region = REGIONS[shipRegion().id].faults[name] ?? 1;
-  const rival = !shipRival() ? 1 : name === 'collision' ? 2.2 : name === 'flatline' ? 2 : name === 'spikes' ? 1.3 : 1;
+  const rival = !shipRival() ? 1 : name === 'collision' ? 2.2 : name === 'flatline' || name === 'carrier' ? 2 : name === 'spikes' ? 1.3 : 1;
   return { region, rival };
 }
 setFaultBias((f) => { const b = faultBias(f.name); return b.region * b.rival; });

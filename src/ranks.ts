@@ -25,7 +25,7 @@ export interface Rank {
 export const RANKS: Rank[] = [
   { title: 'CADET', xp: 0, unlocks: ['sawtooth'], pay: 1, bounty: 0 },
   { title: 'OPERATOR', xp: 800, unlocks: ['flatline', 'spikes'], pay: 1.1, bounty: 150 },
-  { title: 'SENIOR OPERATOR', xp: 2200, unlocks: ['drift', 'oscillation'], pay: 1.25, bounty: 300 },
+  { title: 'SENIOR OPERATOR', xp: 2200, unlocks: ['drift', 'oscillation', 'carrier'], pay: 1.25, bounty: 300 },
   { title: 'FLIGHT ENGINEER', xp: 4500, unlocks: ['overheat', 'radiation'], pay: 1.4, bounty: 500 },
   { title: 'CHIEF', xp: 8000, unlocks: ['collision'], pay: 1.6, bounty: 800 },
   { title: 'COMMANDER', xp: 14000, unlocks: [], pay: 1.8, bounty: 1200 },
@@ -71,6 +71,7 @@ export const FAULT_TILES: Record<Pattern, string[]> = {
   overheat: ['THROTTLES', 'SUBSYSTEMS', 'MASTER', 'GAUGES', 'STATUS'],
   radiation: ['SUBSYSTEMS', 'MASTER', 'TUNING', 'MODES', 'STATUS'],
   collision: ['RADAR', 'FLIGHT MODE', 'MODES', 'MASTER', 'THROTTLES'],
+  carrier: ['SIGNAL', 'TUNING', 'MODES'],
 };
 
 /** Tiles opened at a rank of their own, whether or not a later fault needs them. */

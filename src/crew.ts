@@ -612,7 +612,7 @@ bus.on((e) => {
 export const WATCH_MS = 5 * 60 * 1000;
 const FAULT_TILE: Record<Pattern, string> = {
   sawtooth: 'THROTTLES', flatline: 'BAND SELECT', spikes: 'SUBSYSTEMS', oscillation: 'TUNING', drift: 'MASTER',
-  overheat: 'GAUGES', radiation: 'SUBSYSTEMS', collision: 'RADAR',
+  overheat: 'GAUGES', radiation: 'SUBSYSTEMS', collision: 'RADAR', carrier: 'SIGNAL',
 };
 const NOTES: Record<CrewId, string[]> = {
   okafor: ['sorry about the scorch. it was like that. — I.O.', 'RCS felt sticky so I fixed it. you are welcome — I.O.', 'cleared 3 in 2 min. beat that — I.O.'],

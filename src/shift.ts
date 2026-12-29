@@ -82,6 +82,11 @@ export const CATALOG: FaultInfo[] = [
     controls.get('lever:RCS')?.(15);
     controls.get('radio:FLIGHT MODE')?.(2); // CRUISE
   } },
+  { name: 'carrier', label: 'CARRIER SLIP', code: 'II-9', severity: 'caution', scramble: () => {
+    controls.get('knob:FINE TUNE')?.(0);
+    controls.get('knob:RF GAIN')?.(20);
+    controls.get('btn:TRACK')?.(false);
+  } },
 ];
 export const info = (name: Pattern) => CATALOG.find((f) => f.name === name)!;
 

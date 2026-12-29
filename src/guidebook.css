@@ -588,6 +588,7 @@
 .g-corner.bl { bottom: -3px; left: -3px; clip-path: polygon(0 0, 100% 100%, 0 100%); }
 .g-corner.br { bottom: -3px; right: -3px; clip-path: polygon(100% 0, 100% 100%, 0 100%); }
 .g-trace { display: block; width: 100%; height: auto; }
+.g-receiver { display: block; width: 100%; height: auto; }
 .g-trace-bg { fill: #07110c; }
 .g-trace-grid { fill: none; stroke: rgba(107, 205, 145, 0.22); stroke-width: 0.7; stroke-dasharray: 2 3; }
 .g-trace-glow { fill: none; stroke: rgba(74, 255, 151, 0.35); stroke-width: 4; stroke-linejoin: round; filter: blur(2.5px); }
@@ -902,7 +903,7 @@
 .g-horizon { min-width: 0; text-align: center; }
 .g-horizon svg { display: block; width: 100%; height: auto; }
 .g-horizon b { display: block; margin-top: 4px; font: 600 9px var(--font-mono); letter-spacing: 1px; }
-/* Fig. 15: the crew portraits, pinned like photographs */
+/* the crew portraits, pinned like photographs */
 .g-crew-card { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; padding: 8px; }
 .g-crew { display: flex; flex-direction: column; align-items: center; gap: 2px; }
 .g-crew .g-crew-face { width: 100%; max-width: 92px; height: auto; display: block; }

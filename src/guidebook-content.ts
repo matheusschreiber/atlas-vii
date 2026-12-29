@@ -28,6 +28,7 @@ export type Figure =
   | { kind: 'radar'; contacts: { angle: number; range: number; lit?: boolean; hostile?: boolean }[]; caption: string }
   | { kind: 'leds'; leds: { label: string; color: 'red' | 'amber' | 'green' | 'blue'; blink?: 'slow' | 'fast' }[]; caption: string }
   | { kind: 'horizon'; views: { label: string; pitch: number; bank: number }[]; caption: string }
+  | { kind: 'receiver'; mhz: string; signal: number; caption: string }
   | { kind: 'ranks'; caption: string }
   | { kind: 'crew'; caption: string }
   | { kind: 'grime'; caption: string };
@@ -193,7 +194,7 @@ export const chapters: Chapter[] = [
     pagePerEntry: true,
     tint: '#2f5a46',
     intro:
-      'The {SIGNAL TRACE} screen draws the ship\'s heartbeat. Most faults announce themselves here *before* any gauge moves: match the shape, then follow the procedure. The last three show on the *gauges and lamps* instead. When a red lamp lights, do not think: *act*. Work each procedure in order. Skipping steps is the most common cause of console loss.',
+      'The {SIGNAL TRACE} screen draws the ship\'s heartbeat. Most faults announce themselves here *before* any gauge moves: match the shape, then follow the procedure. The last four (II-6 to II-9) show on the *gauges, lamps and displays* instead. When a red lamp lights, do not think: *act*. Work each procedure in order. Skipping steps is the most common cause of console loss.',
     entries: [
       {
         id: 'trace-nominal',
@@ -378,6 +379,24 @@ export const chapters: Chapter[] = [
         never: 'Never press [BOOST] with a contact closing. It drives you straight at it.',
         note: 'The wrong way brings it closer! If it reaches the centre, the hull takes the hit and a new contact appears from another side.',
       },
+      {
+        id: 'carrier-slip',
+        code: 'II-9',
+        title: 'Carrier Slip',
+        severity: 'caution',
+        symptoms: [
+          '{FREQUENCY} slides off *118.500* and turns red, {SIGNAL %} drops and the *LOCK* lamp goes dark.',
+          '{STATUS} reads *OFF FREQ*. The receiver has lost the ship’s carrier.',
+        ],
+        figure: { kind: 'receiver', mhz: '118.365', signal: 14, caption: 'Fig. 12: Off frequency, signal nearly gone.' },
+        steps: [
+          'Turn [FINE TUNE] until {FREQUENCY} is back on *118.500*, give or take *0.010*. {STATUS} reads *WEAK*.',
+          'Turn [RF GAIN] until {SIGNAL %} reads *80* or more. {STATUS} reads *CARRIER*.',
+          'Engage [TRACK]. The *LOCK* lamp flashes and {STATUS} counts *LOCK 3* down. Hands off both knobs.',
+        ],
+        never: 'Never engage [TRACK] before {STATUS} reads *CARRIER*.',
+        note: 'Too much gain drowns the carrier in noise: if the signal falls, turn back. 25 seconds without progress is a mistake.',
+      },
     ],
   },
   {
@@ -404,7 +423,7 @@ export const chapters: Chapter[] = [
             { label: '< 70%', color: 'amber', blink: 'slow' },
             { label: '< 35%', color: 'red', blink: 'fast' },
           ],
-          caption: 'Fig. 12: The HULL lamp at each band.',
+          caption: 'Fig. 13: The HULL lamp at each band.',
         },
         note: 'The meter jolts on every real hit. Watch it during a fault: it tells you how much your hesitation costs.',
       },
@@ -494,7 +513,7 @@ export const chapters: Chapter[] = [
         symptoms: [
           'From Cadet to Commander. Each rank lists the points it needs and the faults it clears.',
         ],
-        figure: { kind: 'ranks', caption: 'Fig. 13: Sleeve insignia and clearances. Click a fault to read its entry.' },
+        figure: { kind: 'ranks', caption: 'Fig. 14: Sleeve insignia and clearances. Click a fault to read its entry.' },
       },
       {
         id: 'rank-pay',
@@ -528,7 +547,7 @@ export const chapters: Chapter[] = [
           '*Chief Bram Holt*, chief engineer, *ENGINE ROOM*. Gruff and practical. Slow and steady on watch: patches the hull between faults and spends parts doing it. Tired, he can *doze off* mid-job.',
           '*Dr. Sefa Ríos*, science officer, *SENSOR BAY*. Curious and nervous. Careful with cautions and logs survey data that pays, but often *freezes* on a critical and leaves it for you.',
         ],
-        figure: { kind: 'crew', caption: 'Fig. 14: The officers of the ATLAS-VII.' },
+        figure: { kind: 'crew', caption: 'Fig. 15: The officers of the ATLAS-VII.' },
       },
       {
         id: 'crew-watch',
@@ -640,7 +659,7 @@ export const chapters: Chapter[] = [
         symptoms: [
           'Most watches are calm. When trouble comes, it is often the *place* that brings it.',
           '*Asteroid belts*: hull strikes and collisions. *Gas giants*: radiation, and heat in the core. *Nebulae*: drift and resonance.',
-          '*Relays* and *fortified moons* flood the bands: dropouts. *Frontier moons* bring pressure swings. *Foundry worlds* overheat the core.',
+          '*Relays* and *fortified moons* flood the bands: dropouts and carrier slips. *Frontier moons* bring pressure swings. *Foundry worlds* overheat the core.',
           'Busy *stations* and *yards* bring traffic. *Settled worlds* are calm, and the middle of a long lane (1½ watches or more), *deep space*, is the quietest place there is.',
           'The crew calls out the place as you enter it, and again when its trouble breaks out. The shift report lists the waters you crossed.',
         ],
@@ -653,7 +672,7 @@ export const chapters: Chapter[] = [
         severity: 'caution',
         symptoms: [
           'A lane touching a rival’s planet runs through *their space* (dashed in their colour). It is often the short way to their worlds.',
-          'On a watch there, faults come *faster*, and ambushes (*COLLISION*) and jamming (*FLATLINE*) are far more likely.',
+          'On a watch there, faults come *faster*, and ambushes (*COLLISION*) and jamming (*FLATLINE*, *CARRIER SLIP*) are far more likely.',
           'Patrols may board you and seize *contraband*. A *failed* watch in rival space costs the Directorate a planet.',
         ],
         never: 'Do not fly contested lanes on a weak hull.',

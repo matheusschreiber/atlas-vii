@@ -174,6 +174,26 @@ function ledsFigure(leds: Extract<Figure, { kind: 'leds' }>['leds']): string {
   return `<svg viewBox="0 0 ${w} 66" class="g-leds" aria-hidden="true">${cells}</svg>`;
 }
 
+/** The SIGNAL module in trouble: frequency, strength with its bars, and a dark LOCK lamp. */
+function receiverFigure(mhz: string, signal: number): string {
+  const bars = Array.from({ length: 10 }, (_, i) => {
+    const h = 5 + i * 2.2;
+    return `<rect x="${196 + i * 5}" y="${50 - h}" width="3.6" height="${h}" fill="${i < Math.round(signal / 10) ? '#ffb33d' : '#4a3216'}"/>`;
+  }).join('');
+  return `
+    <div class="g-photo">
+      <svg viewBox="0 0 260 96" class="g-receiver" aria-hidden="true">
+        <rect width="260" height="96" rx="4" fill="#2a3335"/>
+        <g fill="#120d08" stroke="#050707"><rect x="10" y="20" width="132" height="38" rx="3"/><rect x="150" y="20" width="100" height="38" rx="3"/></g>
+        <g fill="#d5dacf" font-size="8" font-weight="700" letter-spacing="1"><text x="10" y="14">FREQUENCY MHz</text><text x="150" y="14">SIGNAL %</text></g>
+        <g fill="#ff6a4a" font-family="'DSEG7 Classic', monospace" font-size="22" font-weight="700"><text x="76" y="47" text-anchor="middle">${esc(mhz)}</text><text x="158" y="47">${String(signal).padStart(2, '0')}</text></g>
+        ${bars}
+        <circle cx="106" cy="77" r="6" fill="#33260f" stroke="#0a0d0e" stroke-width="1.5"/>
+        <text x="118" y="81" fill="#d5dacf" font-size="10" font-weight="700" letter-spacing="1">LOCK</text>
+      </svg>
+    </div>`;
+}
+
 /** Radar screen "photographed" for the manual: rings, sweep wedge, contacts. */
 let radarFigs = 0;
 function radarFigure(contacts: Extract<Figure, { kind: 'radar' }>['contacts']): string {
@@ -239,6 +259,7 @@ const FAULT_ENTRY: Record<Pattern, { code: string; title: string; id: string }> 
   overheat: { code: 'II-6', title: 'Core Overheat', id: 'core-overheat' },
   radiation: { code: 'II-7', title: 'Radiation', id: 'radiation' },
   collision: { code: 'II-8', title: 'Collision', id: 'collision' },
+  carrier: { code: 'II-9', title: 'Carrier Slip', id: 'carrier-slip' },
 };
 
 /** The other way round: manual entry id → fault type. */
@@ -264,6 +285,7 @@ function renderFigure(f: Figure): string {
   else if (f.kind === 'gauge') art = gaugeFigure(f.label, f.value, f.redline, f.max);
   else if (f.kind === 'radar') art = radarFigure(f.contacts);
   else if (f.kind === 'horizon') art = `<div class="g-photo g-horizon-card">${f.views.map((v) => `<span class="g-horizon">${horizonSvg(v.pitch, v.bank)}<b>${esc(v.label)}</b></span>`).join('')}</div>`;
+  else if (f.kind === 'receiver') art = receiverFigure(f.mhz, f.signal);
   else if (f.kind === 'ranks') art = ranksFigure();
   else if (f.kind === 'crew') art = `<div class="g-photo g-crew-card">${[['okafor', 'Lt. Okafor', 'Pilot'], ['holt', 'Chief Holt', 'Engineer'], ['rios', 'Dr. Ríos', 'Science']]
     .map(([id, n, r]) => `<span class="g-crew">${portraitSvg(id as any, 'g-crew-face')}<b>${n}</b><em>${r}</em></span>`).join('')}</div>`;

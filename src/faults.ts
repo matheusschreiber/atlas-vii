@@ -24,6 +24,11 @@
  * Slow drift (manual II-5, caution, three steps, in order):
  *   IGNITION → ACC → crank AUX IGNITION to START, hands off for RECAL 3…0
  *   → IGNITION → ON. Cranking the main key or the line bottoming out = mistake.
+ *
+ * Carrier slip (manual II-9, caution, read on the SIGNAL module):
+ *   FINE TUNE until FREQUENCY is back on 118.500 → RF GAIN until SIGNAL % is
+ *   80 or more (too much gain drowns it again) → TRACK, LOCK 3…0.
+ *   TRACK too early, or losing the signal while it locks = mistake.
  */
 import { bus } from './utils';
 import { persist } from './persist';
@@ -31,7 +36,7 @@ import { sfx } from './sfx';
 import { controlValues, controls } from './widgets';
 import { orders } from './orders';
 
-export type Pattern = 'sawtooth' | 'flatline' | 'spikes' | 'oscillation' | 'drift' | 'overheat' | 'radiation' | 'collision';
+export type Pattern = 'sawtooth' | 'flatline' | 'spikes' | 'oscillation' | 'drift' | 'overheat' | 'radiation' | 'collision' | 'carrier';
 
 /** Read by the signal trace every sample. */
 export const traceFault = {
@@ -1124,7 +1129,118 @@ const collision: Fault = (() => {
   };
 })();
 
-const faults: Record<Pattern, Fault> = { sawtooth, flatline, spikes, oscillation, drift, overheat, radiation, collision };
+/* ---- II-9 carrier slip (caution) ---------------------------------------- */
+
+/** The ship's own carrier: what FREQUENCY reads when all is well, and how far off still counts as on it (MHz). */
+export const CARRIER = { mhz: 118.5, tolerance: 0.0101, minSignal: 80 };
+
+const carrier: Fault = (() => {
+  const ctx = ctxFor('carrier');
+  // Tuning and gain are read live, so they can be corrected at any time before the lock.
+  const MHZ_PER_UNIT = 0.005;   // one unit of FINE TUNE
+  const LOCK_MS = 3000;
+  const IDLE_MS = 25000;
+  const SLIP_MS = 1500;         // the slide away from the carrier, at the start
+
+  let fineTarget = 25;          // FINE TUNE value that puts her back on the carrier
+  let gainTarget = 70;          // RF GAIN value with the strongest signal
+  let startedAt = 0;
+  let lockStart = 0;
+  let lockShown = -1;
+  let lastProgress = 0;
+  let best = 0;                 // furthest step reached: only a new one counts as progress
+  let shown = '';
+  let tickTimer: number | undefined;
+
+  /** MHz off the carrier, rounded as the display shows it. */
+  const off = () => Math.round((inputs.fine - fineTarget) * MHZ_PER_UNIT * 1000) / 1000;
+  const tuned = () => Math.abs(off()) <= CARRIER.tolerance;
+  const signal = () => {
+    const tune = Math.max(0.15, 1 - Math.abs(inputs.fine - fineTarget) / 60);
+    const gain = Math.max(0.3, 1 - Math.abs(inputs.rfGain - gainTarget) * 0.0175);
+    return Math.round(94 * tune * gain);
+  };
+  /** 0 = off frequency, 1 = on it but weak, 2 = ready to lock. */
+  const step = () => (!tuned() ? 0 : signal() < CARRIER.minSignal ? 1 : 2);
+
+  const show = () => {
+    const slide = Math.min(1, (performance.now() - startedAt) / SLIP_MS);
+    bus.emit({ type: 'frequency', source: 'carrier', value: CARRIER.mhz + off() * slide });
+    bus.emit({ type: 'signal', source: 'carrier', value: Math.round(82 + (signal() - 82) * slide) });
+    const label = ctx.label() ?? '';
+    if (label !== shown) { shown = label; status(label); }
+  };
+  const setLock = (on: boolean) => {
+    lockStart = on ? performance.now() : 0;
+    lockShown = -1;
+    bus.emit({ type: 'carrier-lock', source: 'carrier', value: on ? 'locking' : 'lost' });
+  };
+  /** TRACK springs back out, once the press that caused it has been handled everywhere. */
+  const dropTrack = () => queueMicrotask(() => controls.get('btn:TRACK')?.(false));
+
+  const breakLock = (reason: string) => {
+    setLock(false);
+    lastProgress = performance.now();
+    show();
+    ctx.escalate(reason);
+  };
+
+  const tick = () => {
+    const now = performance.now();
+    if (now - startedAt < SLIP_MS + 200) show();
+    if (lockStart) {
+      if (now - lockStart >= LOCK_MS) { ctx.end('resolved'); return; }
+      const n = Math.floor((now - lockStart) / 1000);
+      if (n !== lockShown) { lockShown = n; sfx.tick(); show(); }
+    } else if (now - lastProgress > IDLE_MS) {
+      lastProgress = now;
+      ctx.escalate('FADING');
+    }
+  };
+
+  return {
+    name: 'carrier',
+    start() {
+      // A fresh slip each time, well away from where the two knobs stand.
+      const side = inputs.fine > 0 ? -1 : inputs.fine < 0 ? 1 : (Math.random() < 0.5 ? -1 : 1);
+      fineTarget = Math.round(side * (16 + Math.random() * 26));
+      gainTarget = Math.round(inputs.rfGain > 50 ? 25 + Math.random() * 10 : 65 + Math.random() * 20);
+      startedAt = lastProgress = performance.now();
+      best = 0;
+      shown = '';
+      setLock(false);
+      window.clearInterval(tickTimer);
+      tickTimer = window.setInterval(tick, 100);
+      show();
+    },
+    stop() {
+      window.clearInterval(tickTimer);
+      lockStart = 0;
+      for (const type of ['frequency', 'signal', 'carrier-lock']) bus.emit({ type, source: 'carrier', value: null });
+    },
+    label() {
+      if (lockStart) return `LOCK ${3 - Math.max(0, lockShown)}`;
+      return ['OFF FREQ', 'WEAK', 'CARRIER'][step()];
+    },
+    onEscalate: () => {},
+    onEvent(e) {
+      if (e.type === 'knob' && (e.source === 'FINE TUNE' || e.source === 'RF GAIN')) {
+        const now = step();
+        if (lockStart && now < 2) { breakLock('LOCK LOST'); dropTrack(); return; }
+        if (now > best) { best = now; lastProgress = performance.now(); sfx.beep(); }
+        show();
+      }
+      if (e.type === 'button' && e.source === 'TRACK') {
+        if (e.value && !lockStart) {
+          if (step() === 2) { setLock(true); show(); }
+          else { ctx.escalate('NO CARRIER'); dropTrack(); }
+        } else if (!e.value && lockStart) breakLock('TRACK OFF');
+      }
+    },
+  };
+})();
+
+const faults: Record<Pattern, Fault> = { sawtooth, flatline, spikes, oscillation, drift, overheat, radiation, collision, carrier };
 
 /* ---- wiring ------------------------------------------------------------ */
 
