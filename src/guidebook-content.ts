@@ -592,7 +592,7 @@ export const chapters: Chapter[] = [
         title: 'Clearance',
         symptoms: [
           'Only faults your rank is cleared for can break out during a shift, and only *under way*. Nothing breaks out in port.',
-          'A *Cadet* is cleared for one fault, the *Sawtooth* (II-1), and only for the panels it needs: {SIGNAL TRACE}, *CREW WATCH*, *THROTTLES* and *MASTER*.',
+          'A *Cadet* is cleared for one fault, the *Sawtooth* (II-1), and only for the panels it needs: {SIGNAL TRACE}, *CREW WATCH*, *THROTTLES* and *MASTER*. The *RADIO LOG* is open to every rank.',
           'Every other console section is bolted shut behind a *RESTRICTED* plate that names the rank it needs.',
           'On promotion the bolts come out and the plates drop away. The newly cleared faults can occur from the next shift.',
           'From *Chief* the takeoffs and landings (II-5) are yours to fly, and from *Officer* you may delegate them. The crew need the rank too: *Captain Holt* or *Chief Ríos* flies, never Operator Okafor.',
