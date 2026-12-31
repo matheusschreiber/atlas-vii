@@ -1027,7 +1027,7 @@ const collision: Fault = (() => {
   const ctx = ctxFor('collision');
   // stage = completed steps (0..5); step 6 (AUTOPILOT back on) resolves.
   const RCS_EVADE = 80;
-  const APPROACH_MS = 28000;   // edge of the scope to the ship
+  const APPROACH_MS = 33300;   // full scope radius; it hits at range 0.06, so about 31 s from the edge
   const PASS_MS = 4000;
   const LABELS = ['COLLISION', 'RADAR ON', 'LOCKED', 'MANUAL', 'RCS OK', 'CLEAR'];
 
