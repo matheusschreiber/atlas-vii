@@ -330,6 +330,7 @@ export function createNavDrawer(): HTMLElement {
     if (!id) { card.classList.remove('show'); return; }
     const p = planet(id);
     const ps = campaign.planet(id);
+    const bans = ps.owner ? regime(ps.owner).bans : [];   // set by whoever holds the planet now
     const here = shipPosition().at;
     const lane = here && here !== id ? laneBetween(here, id) : null;
     const fleets = campaign.fleet().filter((m) => !m.aside && !m.drift && (m.at === id || m.to === id));
@@ -341,7 +342,7 @@ export function createNavDrawer(): HTMLElement {
       el('dl', {}, [
         el('dt', { textContent: 'Sells cheap' }), el('dd', { textContent: p.produces.map((g) => good(g).name.toLowerCase()).join(', ') || '—' }),
         el('dt', { textContent: 'Pays well for' }), el('dd', { textContent: p.demands.map((g) => good(g).name.toLowerCase()).join(', ') || '—' }),
-        el('dt', { textContent: 'Population' }), el('dd', { textContent: ['', 'small', 'medium', 'large'][p.size] }),
+        el('dt', { textContent: 'Banned items' }), el('dd', { className: bans.length ? 'hz' : '', textContent: bans.map((g) => good(g).name.toLowerCase()).join(', ') || 'none' }),
         el('dt', { textContent: 'Space' }), el('dd', { className: Object.keys(regionOf(id).faults).length ? 'hz' : 'calm', textContent: regionOf(id).hazards }),
       ]),
     ];
