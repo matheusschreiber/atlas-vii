@@ -6,6 +6,7 @@ import '../analytics';
 import './landing.css';
 import '../loader.css';
 import { bootInto, clearBoot } from '../loader';
+import { isMobile } from '../device';
 import { emblemSvg } from '../leaders';
 import type { RegimeId } from '../sector';
 
@@ -29,6 +30,7 @@ for (const a of $$<HTMLAnchorElement>('[data-play]')) {
   a.addEventListener('click', (e) => {
     // let new-tab / modified clicks behave like a normal link
     if (e.button !== 0 || e.metaKey || e.ctrlKey || e.shiftKey || e.altKey) return;
+    if (isMobile()) return;   // straight to the notice on the game page, no boot screen
     e.preventDefault();
     bootInto(GAME_URL);
   });

@@ -172,3 +172,25 @@
 @media (prefers-reduced-motion: reduce) {
   .boot, .boot * { animation-duration: 0.01ms !important; animation-iteration-count: 1 !important; transition-duration: 0.01ms !important; }
 }
+
+/* phones and tablets: a notice in place of the boot screen (game.ts) */
+.boot.is-blocked { padding: 24px; overflow-y: auto; }
+.boot-stamp {
+  padding: 8px 16px 6px;
+  border: 3px double #d8573f;
+  color: #e8715a;
+  font-size: 17px;
+  letter-spacing: 0.14em;
+  text-transform: uppercase;
+  rotate: -2deg;
+}
+.boot-text { max-width: 34ch; margin: 0; font-size: 16px; line-height: 1.55; color: #cbb98a; }
+.boot-back {
+  padding: 14px 20px 12px;
+  border: 1px solid var(--brass);
+  border-radius: 4px;
+  color: var(--brass-hi);
+  font-size: 15px;
+  text-decoration: none;
+}
+.boot-back:focus-visible { outline: 2px solid var(--brass-hi); outline-offset: 3px; }
