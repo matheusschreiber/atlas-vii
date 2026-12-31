@@ -191,14 +191,14 @@ export function chartSvg(o: ChartOpts = {}): string {
   PLANETS.forEach((p, k) => {
     const ps = campaign.planet(p.id);
     const below = p.y < CH - 80 && p.id !== 'kestrel';   // Atlas Yards is just under Kestrel
-    const ly = below ? p.y + 46 : p.y - 44;
+    const ly = below ? p.y + 46 : p.y - 46;
     const cls = `nv-pin${choices.has(p.id) ? ' choice' : ''}${course === p.id ? ' plotted' : ''}${docked === p.id ? ' docked' : ''}${o.hover === p.id ? ' hover' : ''}`;
     pins += `<g class="${cls}" data-id="${p.id}" ${grow(p.x, p.y)}${o.interactive ? ' tabindex="0"' : ''}>
       <circle cx="${p.x}" cy="${p.y}" r="40" class="nv-hit"/>
       ${ownerRing(p)}
       ${glyph(p, k)}
       <text x="${p.x}" y="${ly}" text-anchor="middle" class="nv-name${below ? ' below' : ''}">${p.name}</text>
-      <text x="${p.x}" y="${ly + 12}" text-anchor="middle" class="nv-kind" style="fill:${ps.owner ? regime(ps.owner).color : '#8b9198'}">${ps.owner ? regime(ps.owner).short : 'INDEPENDENT'} · ${Math.round(ps.loyalty)}%</text>
+      <text x="${p.x}" y="${ly + 14}" text-anchor="middle" class="nv-kind" style="fill:${ps.owner ? regime(ps.owner).color : '#8b9198'}">${ps.owner ? regime(ps.owner).short : 'INDEPENDENT'} · ${Math.round(ps.loyalty)}%</text>
     </g>`;
   });
 

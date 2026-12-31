@@ -809,8 +809,8 @@
   letter-spacing: calc(2px * var(--tab-s));
 }
 
-/* Manual text size (settings) */
-.guide-body > .g-blk { zoom: var(--guide-text, 1); }
+/* Manual text size: everything on the page scales together, 13px body text to 15px */
+.guide-body > .g-blk { zoom: var(--guide-text, calc(15 / 13)); }
 
 /* Location hints read like links into the console */
 .g-where {
