@@ -804,7 +804,7 @@ p { margin: 0; }
 .footer-links a { font-family: var(--f-label); font-size: 13px; letter-spacing: 0.14em; text-transform: uppercase; color: var(--text); }
 .footer-links a:hover { color: var(--brass-hi); }
 .footer-fine { font-size: 15px; color: var(--text-dim); }
-.footer-motto { text-align: right; font-family: var(--f-title); font-size: 13px; letter-spacing: 0.3em; text-transform: uppercase; color: var(--brass-mid); }
+.footer-motto { text-align: right; font-family: var(--f-title); font-size: 13px; letter-spacing: 0.12em; color: var(--brass-mid); }
 
 /* ---- support: floating Ko-fi button ---------------------------------------------- */
 
