@@ -171,7 +171,7 @@ function summary(shifts: readonly ShiftLog[], faults: readonly FaultLog[]): HTML
     if (tough.errs > 0) remarks.push(`Toughest so far: ${tough.f.label.toLowerCase()}, ${tough.errs.toFixed(1)} errors on average.`);
     const fast = seen.filter((r) => r.best).sort((a, b) => a.best!.ms - b.best!.ms)[0];
     if (fast) remarks.push(`Quickest fix: ${fast.f.label.toLowerCase()} in ${secs(fast.best!.ms)}.`);
-  } else remarks.push('Nothing logged yet. Start a shift, or practise from the Dev Controls tab.');
+  } else remarks.push('Nothing logged yet. Start a shift to begin your record.');
   const next = RANKS[service.rank() + 1];
   if (next) remarks.push(`${(next.xp - service.xp()).toLocaleString('en-US')} more service points to ${titleCase(next.title)}.`);
   out.push(el('div', { class: 'st-remarks' }, remarks.map((r) => el('p', { textContent: r }))));

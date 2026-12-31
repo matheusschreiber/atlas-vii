@@ -36,7 +36,7 @@ You are the operator at the console of a brass-and-steel starship: switches, lev
 |:---:|---|:---:|---|
 | <kbd>M</kbd> | Field manual | <kbd>S</kbd> | Stats & service record |
 | <kbd>N</kbd> | NAV chart, port & market | <kbd>C</kbd> | Crew |
-| <kbd>R</kbd> | Repairs (off shift) | <kbd>D</kbd> | Dev controls |
+| <kbd>R</kbd> | Repairs (off shift) | <kbd>D</kbd> | Dev controls (only with `npm run dev`) |
 | <kbd>E</kbd> | Edit the layout | <kbd>[</kbd> <kbd>]</kbd> | Turn manual pages |
 | <kbd>Space</kbd> | Start the shift; twice to end it (or a trigger) | <kbd>W</kbd> | Workspaces (while editing) |
 

@@ -37,7 +37,7 @@ import { endPractice, flyManeuver, initHelm } from './helm';
 import { abortManeuver, currentManeuver, type Maneuver } from './maneuver';
 import { emblemSvg } from './leaders';
 import { dismissBoot } from './loader';
-import { CATALOG, canBreakOut, createHullMeter, createShiftButton, createWalletChip, hull, isSafeMode, service, setSafeMode, type FaultInfo, formatCredits, wallet } from './shift';
+import { CATALOG, canBreakOut, createHullMeter, createShiftButton, createWalletChip, hull, isSafeMode, isShiftRunning, service, setSafeMode, type FaultInfo, formatCredits, wallet } from './shift';
 import { MANEUVER_RANK, RANKS, isUnlocked, tileRank } from './ranks';
 import type { Pattern } from './faults';
 
@@ -55,7 +55,7 @@ const state = {
 };
 
 let clockEl: HTMLElement;
-let triggersDrawer!: HTMLElement;
+let triggersDrawer: HTMLElement | null = null;   // dev server only
 let statsDrawer!: HTMLElement;
 let repairsDrawer!: HTMLElement;
 let navDrawer!: HTMLElement;
@@ -80,12 +80,6 @@ function makeConsole() {
   ]);
   clockEl = topBar.querySelector('#clock') as HTMLElement;
   const actions = topBar.querySelector('.top-actions') as HTMLElement;
-  // Training triggers (manual chapter II, Tasks). Each one flashes the
-  // screen and knocks its procedure's controls out of position, so the
-  // operator has to work through the manual entry to clear it. Locked while
-  // a shift is running.
-  const trigger = (f: FaultInfo) => faultTrigger(f.name, f.label, f.code, f.severity, f.scramble);
-  const tasks = CATALOG.map(trigger);
   actions.append(
     createSavesButton(),
     createHullMeter(),
@@ -95,14 +89,23 @@ function makeConsole() {
       end: () => { cancelAllFaults(); setHorizonDrill(false); endPractice(); },
     }),
   );
-  triggersDrawer = createTriggersDrawer([
-    { title: 'FUEL', caption: 'Manual I-5 · Not practice: these change the real tank, on shift too', items: [drainTrigger(), fillTrigger()], live: true },
-    { title: 'VOYAGE', caption: 'Not practice: she really docks there, and a ship really runs dry', items: [teleportTrigger(), distressTrigger()], live: true },
-    { title: 'MONEY', caption: 'Not practice: these change your real credits', items: [moneyTrigger()], live: true },
-    { title: 'TASKS', caption: 'Manual ch. II · Faults and their procedures', items: tasks },
-    { title: 'ATTITUDE', caption: 'Manual I-2 · Artificial horizon', items: [horizonTrigger()] },
-    { title: 'HELM', caption: 'Manual II-5 · Practice only: nothing moves on the chart', items: [maneuverTrigger('takeoff', 'II-5'), maneuverTrigger('landing', 'II-5')] },
-  ]);
+  // DEV CONTROLS: only on the dev server (npm run dev). The published build does not contain it.
+  if (import.meta.env.DEV) {
+    // Training triggers (manual chapter II, Tasks). Each one flashes the
+    // screen and knocks its procedure's controls out of position, so the
+    // operator has to work through the manual entry to clear it. Locked while
+    // a shift is running.
+    const tasks = CATALOG.map((f: FaultInfo) => faultTrigger(f.name, f.label, f.code, f.severity, f.scramble));
+    triggersDrawer = createTriggersDrawer([
+      { title: 'FUEL', caption: 'Manual I-5 · Not practice: these change the real tank, on shift too', items: [drainTrigger(), fillTrigger()], live: true },
+      { title: 'VOYAGE', caption: 'Not practice: she really docks there, and a ship really runs dry', items: [teleportTrigger(), distressTrigger()], live: true },
+      { title: 'MONEY', caption: 'Not practice: these change your real credits', items: [moneyTrigger()], live: true },
+      { title: 'RANK', caption: 'Not practice: sets your real service points to the start of that rank', items: [rankTrigger()], live: true },
+      { title: 'TASKS', caption: 'Manual ch. II · Faults and their procedures', items: tasks },
+      { title: 'ATTITUDE', caption: 'Manual I-2 · Artificial horizon', items: [horizonTrigger()] },
+      { title: 'HELM', caption: 'Manual II-5 · Practice only: nothing moves on the chart', items: [maneuverTrigger('takeoff', 'II-5'), maneuverTrigger('landing', 'II-5')] },
+    ]);
+  }
   statsDrawer = createStatsBoard();
   repairsDrawer = createRepairsDrawer();
   navDrawer = createNavDrawer();
@@ -1089,6 +1092,34 @@ function moneyTrigger(): HTMLElement {
   return row;
 }
 
+/** One rank down or up. Not during a shift, a task, a manoeuvre or a horizon drill: the panels in use could be bolted shut. */
+function rankTrigger(): HTMLElement {
+  const name = el('span', { class: 'tm-balance' });
+  const busy = () => isShiftRunning() || isFaultActive() || Boolean(currentManeuver()) || isHorizonDrill();
+  const key = (text: string, label: string, step: number) => {
+    const b = el('button', { class: 'tm-key', type: 'button', textContent: text, ariaLabel: label } as any) as HTMLButtonElement;
+    b.addEventListener('click', () => {
+      if (busy()) { paint(); return; }
+      service.setRank(service.rank() + step);
+      sfx.tick();
+    });
+    return b;
+  };
+  const down = key('− RANK', 'One rank down', -1);
+  const up = key('+ RANK', 'One rank up', 1);
+  const paint = () => {
+    const r = service.rank(), locked = busy();
+    name.textContent = RANKS[r].title;
+    down.disabled = locked || r === 0;
+    up.disabled = locked || r === RANKS.length - 1;
+    down.title = locked ? 'Finish what is running first' : r > 0 ? `Down to ${RANKS[r - 1].title}` : 'Lowest rank';
+    up.title = locked ? 'Finish what is running first' : r < RANKS.length - 1 ? `Up to ${RANKS[r + 1].title}` : 'Highest rank';
+  };
+  paint();
+  bus.on((e) => { if (['shift', 'xp', 'rank-filed', 'fault-started', 'fault-ended', 'maneuver', 'horizon-drill'].includes(e.type)) paint(); });
+  return el('div', { class: 'trig-money' }, [name, down, up]);
+}
+
 /** Right-edge tab (same look as the left ones) that switches the layout edit mode on and off. Key: E. */
 function createEditTab(): HTMLElement {
   const tab = el('button', { class: 'side-handle edit-tab', type: 'button', ariaLabel: 'Toggle layout edit mode (E)' } as any, [
@@ -1115,7 +1146,7 @@ function createEditTab(): HTMLElement {
   return tab;
 }
 
-/** Left-edge tray holding the training triggers. Locked on shift. */
+/** Left-edge tray holding the training triggers. Dev server only. Locked on shift. */
 function createTriggersDrawer(groups: { title: string; caption: string; items: HTMLElement[]; live?: boolean /* works on shift and in safe mode */ }[]): HTMLElement {
   const d = createSideDrawer({
     id: 'triggers', label: 'DEV CONTROLS', key: 'D', ariaLabel: 'Dev controls',
@@ -1235,7 +1266,7 @@ bus.on((e) => {
   window.setTimeout(() => spotlight(found.target, name, found.section), 380);
 });
 document.body.appendChild(guidebook.root);
-document.body.appendChild(triggersDrawer);
+if (triggersDrawer) document.body.appendChild(triggersDrawer);
 document.body.appendChild(statsDrawer);
 document.body.appendChild(repairsDrawer);
 document.body.appendChild(navDrawer);

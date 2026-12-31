@@ -84,6 +84,7 @@ function plate(rankNeeded: number): HTMLElement {
 /** Unscrew the four bolts one by one, then let the plate drop away. */
 function unbolt(p: HTMLElement, delay: number) {
   window.setTimeout(() => {
+    if (!p.isConnected) return;   // bolted shut again meanwhile
     const bolts = [...p.querySelectorAll<HTMLElement>('.rp-bolt')];
     bolts.forEach((b, k) => window.setTimeout(() => { b.classList.add('out'); sfx.ratchet(); }, k * 260));
     window.setTimeout(() => {
@@ -119,19 +120,30 @@ export function initClearance() {
   lockTriggers();
 
   // a promotion: unbolt the newly cleared tiles once the report is out of the way
+  // (a lower rank, from DEV CONTROLS, bolts them shut again)
   const reveal = () => {
     const r = service.filedRank();
-    if (r <= shownRank) return;
+    if (r === shownRank) return;
+    const lower = r < shownRank;
     shownRank = r;
+    if (lower) {
+      for (const t of tiles()) {
+        const need = tileRank(t.dataset.tileId!);
+        if (need <= r || t.classList.contains('restricted')) continue;
+        t.querySelector(':scope > .restricted-plate')?.remove();   // one still dropping away
+        t.classList.add('restricted');
+        t.append(plate(need));
+      }
+      return;
+    }
     let delay = 500;
     for (const t of tiles()) {
       const p = t.querySelector<HTMLElement>(':scope > .restricted-plate');
-      if (!p || tileRank(t.dataset.tileId!) > r) continue;
+      if (!p || !t.classList.contains('restricted') || tileRank(t.dataset.tileId!) > r) continue;
       t.classList.remove('restricted');
       unbolt(p, delay);
       delay += 1700;
     }
-    lockTriggers();
   };
-  bus.on((e) => { if (e.type === 'rank-filed') window.setTimeout(reveal, 900); });
+  bus.on((e) => { if (e.type === 'rank-filed') { lockTriggers(); window.setTimeout(reveal, 900); } });
 }

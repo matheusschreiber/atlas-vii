@@ -217,6 +217,18 @@ export const service = {
     saveCareer();
     bus.emit({ type: 'rank-filed', source: 'shift', value: rank });
   },
+  /** DEV CONTROLS: straight to the start of a rank, up or down, with its papers filed. No ceremony, no bounty. */
+  setRank(rank: number) {
+    const to = Math.max(0, Math.min(RANKS.length - 1, rank));
+    career.xp = RANKS[to].xp;
+    career.commissions = career.commissions.filter((c) => c.rank <= to);
+    for (let k = 1; k <= to; k++) {
+      if (!career.commissions.some((c) => c.rank === k)) career.commissions.push({ rank: k, at: Date.now(), shiftNo: null });
+    }
+    career.filedRank = to;
+    saveCareer();
+    bus.emit({ type: 'rank-filed', source: 'dev', value: to });
+  },
 };
 
 /** Credits ($): earned by trade, tribute and Directorate orders; rank bounties and ribbons. */
@@ -444,7 +456,8 @@ function trigger(f: FaultInfo) {
 }
 
 /* ---- safe mode: nothing breaks while it is on (switch in the DEV CONTROLS drawer) ---- */
-let safeMode = persist.get<boolean>('safe-mode', false);
+// its switch is only there on the dev server: a save that has it on must not be stuck with it in the published game
+let safeMode = import.meta.env.DEV && persist.get<boolean>('safe-mode', false);
 export const isSafeMode = () => safeMode;
 /** On: stand down whatever is burning, off the record, and start no more faults. Off: the next one is a normal gap away. */
 export function setSafeMode(on: boolean) {
